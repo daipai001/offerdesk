@@ -25,8 +25,9 @@ OfferDesk 求职投递作战台：Spring Boot 3 + MySQL 8 + Redis 后端，微�
 新数据库依次执行：
 
 ```powershell
-mysql -uroot -p < docs/schema-v1.8(1).sql
-mysql -uroot -p < docs/schema-v1.9-admin.sql
+mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS offerdesk CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci"
+Get-Content -Raw 'docs/schema-v1.8(1).sql' | mysql -uroot -p --default-character-set=utf8mb4 offerdesk
+Get-Content -Raw 'docs/schema-v1.9-admin.sql' | mysql -uroot -p --default-character-set=utf8mb4 offerdesk
 cd backend
 ./scripts/migrate.ps1
 ```

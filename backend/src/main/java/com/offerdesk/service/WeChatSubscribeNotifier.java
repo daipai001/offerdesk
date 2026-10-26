@@ -58,7 +58,7 @@ public class WeChatSubscribeNotifier {
     public WeChatSubscribeNotifier(TaskMapper taskMapper, UserMapper userMapper, ConsentMapper consentMapper,
             ReminderMapper reminderMapper, StringRedisTemplate redis, WeChatAccessTokenProvider tokenProvider,
             WeChatSubscribeProperties properties,
-            @Value("${offerdesk.wechat.mock-login:true}") boolean mockLogin) {
+            @Value("${offerdesk.wechat.mock-login:false}") boolean mockLogin) {
         this.taskMapper = taskMapper;
         this.userMapper = userMapper;
         this.consentMapper = consentMapper;

@@ -21,6 +21,9 @@ function resolveBaseUrl() {
     return (override || DEV_BASE_URL).replace(/\/+$/, '')
   }
   const url = version === 'trial' ? TRIAL_BASE_URL : RELEASE_BASE_URL
+  if (/example\.com/i.test(url)) {
+    console.error('OfferDesk: trial/release API domain is still the placeholder, update frontend/config/index.js')
+  }
   return url.replace(/\/+$/, '')
 }
 

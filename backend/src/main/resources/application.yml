@@ -102,4 +102,5 @@ springdoc:
 logging:
   level:
     root: INFO
-    com.offerdesk: DEBUG
+    # 生产保持 INFO；本地排查时可设置 LOGGING_LEVEL_COM_OFFERDESK=DEBUG
+    com.offerdesk: ${LOGGING_LEVEL_COM_OFFERDESK:INFO}
