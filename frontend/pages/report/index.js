@@ -1,0 +1,316 @@
+// 匹配报告：展示总分、覆盖度、门槛与偏好、逐项证据、缺口和 AI 解读。
+// 报告由 POST /jobs/{id}/match 生成，读取时使用不可变的 GET /reports/{id}。
+// AI 解读只调用 /reports/{id}/ai-analysis，不重新生成报告，也不改变分数。
+const { request, getTokens, clearTokens } = require('../../utils/request')
+const { getContentTop } = require('../../utils/layout')
+
+const JUDGEMENT_TEXT = { MET: '覆盖', PARTIAL: '部分覆盖', MISSING: '缺失', UNKNOWN: '待确认' }
+const JUDGEMENT_TONE = { MET: 'green', PARTIAL: 'orange', MISSING: 'red', UNKNOWN: 'neutral' }
+const GATE_TEXT = { MET: '满足', NEAR: '接近', FAIL: '不满足' }
+const GATE_TONE = { MET: 'green', NEAR: 'orange', FAIL: 'red' }
+const CHANNELS = ['BOSS', 'OFFICIAL', 'REFERRAL', 'GROUP', 'OTHER']
+const CHANNEL_LABELS = ['BOSS 直聘', '公司官网', '内推', '求职群', '其他']
+const ABANDON_REASONS = [
+  { label: '岗位不匹配', value: 'MISMATCH' },
+  { label: '城市不合适', value: 'LOCATION' },
+  { label: '薪资不合适', value: 'SALARY' },
+  { label: '岗位已关闭', value: 'CLOSED' },
+  { label: '其他', value: 'OTHER' },
+]
+
+function percent(value) {
+  return Math.round((Number(value) || 0) * 100)
+}
+
+function scoreTone(score) {
+  if (score >= 80) return 'green'
+  if (score >= 60) return 'orange'
+  return 'red'
+}
+
+Page({
+  data: {
+    contentTop: 64,
+    id: '',
+    loading: true,
+    error: '',
+    applying: false,
+    job: {},
+    report: null,
+    score: 0,
+    rawScore: 0,
+    coveragePercent: 0,
+    gatePercent: 0,
+    capText: '',
+    tone: 'neutral',
+    gateItems: [],
+    items: [],
+    gaps: [],
+    applicationId: '',
+    aiAnalysis: null,
+    aiStrengths: [],
+    aiRisks: [],
+    aiActions: [],
+    aiLoading: false,
+  },
+
+  onLoad(options) {
+    this.setData({ contentTop: getContentTop(), id: options.id || '' })
+  },
+
+  onShow() {
+    if (!getTokens()) {
+      wx.reLaunch({ url: '/pages/login/index' })
+      return
+    }
+    this.load()
+  },
+
+  onPullDownRefresh() {
+    this.load().then(() => wx.stopPullDownRefresh())
+  },
+
+  /** 报告和岗位详情并行读取，岗位信息只用于展示标题和决策入口。 */
+  load() {
+    const id = this.data.id
+    if (!id) {
+      this.setData({ loading: false, error: '报告不存在' })
+      return Promise.resolve()
+    }
+    this.setData({ loading: true, error: '' })
+    return request(`/reports/${id}`)
+      .then(report => request(`/jobs/${report.job_id}`).then(job => ({ report, job })))
+      .then(({ report, job }) => {
+        this.applyReport(report, job)
+        // AI 解读是增强内容，读取失败不阻断报告展示。
+        this.loadAiAnalysis(report.id)
+      })
+      .catch(err => {
+        this.setData({ loading: false })
+        if (err.status === 401) {
+          clearTokens()
+          wx.reLaunch({ url: '/pages/login/index' })
+          return
+        }
+        this.setData({ error: err.message || '报告加载失败' })
+      })
+  },
+
+  applyReport(report, job) {
+    const coveragePercent = percent(report.coverage && report.coverage.ratio)
+    const gatePercent = percent(report.gate && report.gate.score)
+    const capScore = report.cap_score
+    let capText = '无封顶'
+    if (capScore) {
+      capText = report.cap_reason === 'GATE_FAIL'
+        ? `硬门槛不满足 · 总分最高 ${capScore}`
+        : `硬门槛接近 · 总分最高 ${capScore}`
+    }
+
+    const gateItems = (report.gate && report.gate.items ? report.gate.items : []).map(item => Object.assign({}, item, {
+      judgementText: GATE_TEXT[item.judgement] || item.judgement,
+      judgementTone: GATE_TONE[item.judgement] || 'neutral',
+    }))
+
+    const items = (report.items || []).map(item => Object.assign({}, item, {
+      weightText: Number(item.weight) === 3 ? '必须' : '加分',
+      judgementText: JUDGEMENT_TEXT[item.judgement] || item.judgement,
+      judgementTone: JUDGEMENT_TONE[item.judgement] || 'neutral',
+      evidenceText: item.evidence_title ? `证据：${item.evidence_title}` : '',
+    }))
+
+    this.setData({
+      loading: false,
+      error: '',
+      report,
+      job,
+      score: Number(report.score) || 0,
+      rawScore: Number(report.raw_score) || 0,
+      coveragePercent,
+      gatePercent,
+      capText,
+      tone: scoreTone(Number(report.score) || 0),
+      gateItems,
+      items,
+      gaps: report.gaps || [],
+      applicationId: job.application_id || '',
+    })
+  },
+
+  /** 读取已生成的 AI 解读；未生成时后端返回 null。 */
+  loadAiAnalysis(reportId) {
+    return request(`/reports/${reportId}/ai-analysis`)
+      .then(data => this.applyAiAnalysis(data))
+      .catch(() => {})
+  },
+
+  applyAiAnalysis(data) {
+    if (!data) {
+      this.setData({
+        aiAnalysis: null,
+        aiStrengths: [],
+        aiRisks: [],
+        aiActions: [],
+        aiLoading: false,
+      })
+      return
+    }
+    this.setData({
+      aiAnalysis: data,
+      aiStrengths: data.strengths || [],
+      aiRisks: data.risks || [],
+      aiActions: data.actions || [],
+      aiLoading: false,
+    })
+  },
+
+  /** 生成 AI 解读：只调用分析接口，不会重新生成报告或改变分数。 */
+  generateAiAnalysis() {
+    if (this.data.aiLoading || !this.data.report) return
+    this.setData({ aiLoading: true })
+    request(`/reports/${this.data.report.id}/ai-analysis`, { method: 'POST' })
+      .then(data => {
+        this.applyAiAnalysis(data)
+        wx.showToast({ title: 'AI 分析已生成', icon: 'success' })
+      })
+      .catch(err => {
+        this.setData({ aiLoading: false })
+        if (err.status === 401) {
+          clearTokens()
+          wx.reLaunch({ url: '/pages/login/index' })
+          return
+        }
+        wx.showToast({ title: err.message || 'AI 分析失败', icon: 'none' })
+      })
+  },
+
+  /** 进入岗位定制：带上报告、岗位和来源版本，优化页据此生成改写建议。 */
+  goOptimize() {
+    const report = this.data.report || {}
+    if (!report.id || !report.resume_version_id) {
+      wx.showToast({ title: '这份报告缺少简历版本信息', icon: 'none' })
+      return
+    }
+    const title = encodeURIComponent((this.data.job && this.data.job.title) || '')
+    wx.navigateTo({
+      url: `/pages/resume-optimize/index?report_id=${report.id}&job_id=${report.job_id}`
+        + `&source_version_id=${report.resume_version_id}&title=${title}`,
+    })
+  },
+
+  /** 报告页直接投递：分数和简历版本由后端从 report_id 复制。 */
+  goApply() {
+    if (this.data.applying) return
+    if (this.data.applicationId) {
+      wx.navigateTo({ url: `/pages/application-detail/index?id=${this.data.applicationId}` })
+      return
+    }
+    wx.showActionSheet({
+      itemList: CHANNEL_LABELS,
+      success: res => {
+        this.setData({ applying: true })
+        const report = this.data.report || {}
+        request('/applications', {
+          method: 'POST',
+          data: {
+            job_id: report.job_id,
+            report_id: report.id,
+            application_channel: CHANNELS[res.tapIndex],
+          },
+        })
+          .then(application => {
+            this.setData({ applying: false })
+            wx.showToast({ title: '已记录投递', icon: 'success' })
+            wx.navigateTo({ url: `/pages/application-detail/index?id=${application.id}` })
+          })
+          .catch(err => {
+            this.setData({ applying: false })
+            if (err.status === 401) {
+              clearTokens()
+              wx.reLaunch({ url: '/pages/login/index' })
+              return
+            }
+            wx.showToast({
+              title: err.code === 40902 ? '该岗位已有投递' : err.message || '记录失败',
+              icon: 'none',
+            })
+          })
+      },
+    })
+  },
+
+  /** 暂存岗位：暂存是默认状态，这里主要用于补写暂存备注。 */
+  stashJob() {
+    if (this.data.applying) return
+    const job = this.data.job || {}
+    if (job.decision === 'STASHED') {
+      wx.showToast({ title: '这个岗位已经在暂存岗', icon: 'none' })
+      return
+    }
+    wx.showModal({
+      title: '暂存这个岗位？',
+      editable: true,
+      placeholderText: '暂存原因（可选）',
+      confirmText: '暂存',
+      success: res => {
+        if (!res.confirm) return
+        this.setData({ applying: true })
+        request(`/jobs/${job.id}/stash`, { method: 'POST', data: { note: res.content || '' } })
+          .then(() => {
+            this.setData({ applying: false })
+            wx.showToast({ title: '已暂存', icon: 'success' })
+            setTimeout(() => wx.navigateBack(), 500)
+          })
+          .catch(err => this.handleDecisionError(err))
+      },
+    })
+  },
+
+  /** 放弃岗位：已有投递时后端会拒绝，需先撤销投递。 */
+  abandonJob() {
+    if (this.data.applying) return
+    const job = this.data.job || {}
+    wx.showActionSheet({
+      itemList: ABANDON_REASONS.map(item => item.label),
+      success: res => {
+        const reason = ABANDON_REASONS[res.tapIndex].value
+        wx.showModal({
+          title: '放弃这个岗位？',
+          content: '放弃后会归档，不影响历史记录。',
+          confirmText: '放弃',
+          confirmColor: '#a83b35',
+          success: confirm => {
+            if (!confirm.confirm) return
+            this.setData({ applying: true })
+            request(`/jobs/${job.id}/abandon`, { method: 'POST', data: { reason } })
+              .then(() => {
+                this.setData({ applying: false })
+                wx.showToast({ title: '已放弃', icon: 'success' })
+                setTimeout(() => wx.navigateBack(), 500)
+              })
+              .catch(err => this.handleDecisionError(err))
+          },
+        })
+      },
+    })
+  },
+
+  handleDecisionError(err) {
+    this.setData({ applying: false })
+    if (err.status === 401) {
+      clearTokens()
+      wx.reLaunch({ url: '/pages/login/index' })
+      return
+    }
+    wx.showToast({ title: err.message || '操作失败', icon: 'none' })
+  },
+
+  goBack() {
+    const pages = getCurrentPages()
+    if (pages.length > 1) {
+      wx.navigateBack()
+      return
+    }
+    wx.navigateTo({ url: `/pages/job-detail/index?id=${this.data.report ? this.data.report.job_id : ''}` })
+  },
+})

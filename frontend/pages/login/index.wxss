@@ -1,0 +1,325 @@
+page {
+  background: #f2f1ec;
+}
+
+.login {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.login-body {
+  flex: 1;
+  padding: 48rpx 48rpx 24rpx;
+  box-sizing: border-box;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+}
+
+.brand-logo {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 20rpx;
+  background: #d9f04f;
+  color: #151515;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 52rpx;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 72rpx;
+  text-align: center;
+  transform: skew(-6deg);
+}
+
+.brand-name {
+  margin-left: 16rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  letter-spacing: -0.5rpx;
+}
+
+.login-hero {
+  padding: 52rpx 0 28rpx;
+}
+
+.eyebrow {
+  display: block;
+  color: #777975;
+  font-size: 20rpx;
+  font-weight: 700;
+  letter-spacing: 4rpx;
+}
+
+.hero-title {
+  margin-top: 18rpx;
+  font-family: 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+  font-size: 92rpx;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -3rpx;
+  color: #151515;
+}
+
+.hero-title text {
+  display: block;
+}
+
+.hero-sub {
+  display: block;
+  margin-top: 24rpx;
+  color: #777975;
+  font-size: 25rpx;
+  line-height: 1.7;
+}
+
+.benefit {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12rpx;
+  padding: 20rpx;
+  background: #fffefa;
+  border: 1rpx solid #dddbd2;
+  border-radius: 20rpx;
+}
+
+.benefit-no {
+  width: 52rpx;
+  color: #a2a29c;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 24rpx;
+}
+
+.benefit-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.benefit-title {
+  display: block;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.benefit-desc {
+  display: block;
+  margin-top: 4rpx;
+  color: #777975;
+  font-size: 21rpx;
+}
+
+.benefit-tag {
+  flex: 0 0 auto;
+  margin-left: 12rpx;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: #f3f2ec;
+  color: #66675f;
+  font-size: 19rpx;
+}
+
+.privacy-card {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  margin-top: 18rpx;
+  padding: 24rpx;
+  background: #eff8b8;
+  border-radius: 32rpx;
+}
+
+.privacy-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.privacy-title {
+  display: block;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #151515;
+}
+
+.privacy-desc {
+  display: block;
+  margin-top: 8rpx;
+  color: #535744;
+  font-size: 21rpx;
+  line-height: 1.55;
+}
+
+.login-foot {
+  flex: 0 0 auto;
+  padding: 16rpx 48rpx 40rpx;
+  padding-bottom: calc(40rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  background: #f2f1ec;
+}
+
+/* 登录资料确认弹窗：头像 + 昵称卡片 */
+.sheet-profile {
+  display: flex;
+  align-items: center;
+  gap: 28rpx;
+  margin-top: 28rpx;
+  padding: 28rpx;
+  border: 1rpx solid #e3e0d6;
+  border-radius: 32rpx;
+  background: #fffefa;
+  box-sizing: border-box;
+}
+
+.sheet-avatar {
+  position: relative;
+  flex: 0 0 auto;
+  width: 136rpx;
+  height: 136rpx;
+}
+
+.sheet-avatar-img {
+  display: block;
+  width: 136rpx;
+  height: 136rpx;
+  border-radius: 50%;
+  background: #ece9df;
+}
+
+/* 未选头像时显示昵称首字，保持圆形占位 */
+.sheet-avatar-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 1rpx solid #dedbd1;
+  color: #151515;
+  font-family: 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+  font-size: 56rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* 透明按钮覆在头像上，点击即选微信头像 */
+.sheet-avatar-btn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 136rpx;
+  height: 136rpx;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+}
+
+.sheet-avatar-btn::after {
+  border: none;
+}
+
+.sheet-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.sheet-info-label {
+  display: block;
+  color: #8a8d91;
+  font-size: 20rpx;
+  letter-spacing: 1rpx;
+}
+
+.sheet-info-input {
+  width: 100%;
+  height: 64rpx;
+  min-height: 64rpx;
+  margin-top: 4rpx;
+  color: #151515;
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.sheet-info-ph {
+  color: #b3b2ab;
+  font-weight: 400;
+}
+
+.sheet-hint {
+  display: block;
+  margin-top: 16rpx;
+  padding-left: 6rpx;
+  color: #8a8d91;
+  font-size: 20rpx;
+}
+
+.sheet-confirm {
+  width: 100%;
+  height: 96rpx;
+  margin-top: 32rpx;
+  padding: 0;
+  border: none;
+  border-radius: 999rpx;
+  background: #151515;
+  color: #ffffff;
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 96rpx;
+  letter-spacing: 1rpx;
+  box-sizing: border-box;
+}
+
+.sheet-confirm::after {
+  border: none;
+}
+
+.sheet-confirm[disabled] {
+  opacity: 0.45;
+  color: #ffffff;
+}
+
+.sheet-note {
+  display: block;
+  margin-top: 18rpx;
+  color: #a2a29c;
+  font-size: 20rpx;
+  text-align: center;
+}
+
+.login-tip {
+  display: block;
+  margin-bottom: 18rpx;
+  color: #777975;
+  font-size: 20rpx;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.login-button {
+  background: #151515;
+  color: #ffffff;
+}
+
+.login-button[disabled] {
+  opacity: 0.38;
+  color: #ffffff;
+}
+
+.login-secondary {
+  margin-top: 18rpx;
+}
+
+.login-note {
+  display: block;
+  margin-top: 18rpx;
+  color: #8a8d91;
+  font-size: 19rpx;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.login-link {
+  color: #151515;
+  font-weight: 700;
+  text-decoration: underline;
+}

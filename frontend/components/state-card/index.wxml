@@ -1,0 +1,7 @@
+<view class="state {{dashed ? 'dashed' : ''}}">
+  <view wx:if="{{loading}}" class="spinner"></view>
+  <text wx:if="{{title}}" class="title">{{title}}</text>
+  <text wx:if="{{description}}" class="desc">{{description}}</text>
+  <text wx:if="{{actionText}}" class="action" bindtap="onActionTap">{{actionText}}</text>
+  <slot></slot>
+</view>

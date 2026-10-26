@@ -1,0 +1,607 @@
+page {
+  background: var(--paper);
+}
+
+.screen {
+  min-height: 100vh;
+  background: var(--paper);
+  box-sizing: border-box;
+}
+
+.app-head {
+  display: grid;
+  grid-template-columns: 68rpx 1fr 68rpx;
+  align-items: center;
+  gap: 16rpx;
+  padding: 26rpx 36rpx 18rpx;
+}
+
+.icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  color: var(--ink);
+  font-size: 46rpx;
+  line-height: 1;
+}
+
+.icon-btn.dots {
+  font-size: 36rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+
+.head-mid {
+  text-align: center;
+}
+
+.kicker {
+  display: block;
+  color: var(--muted);
+  font-size: 18rpx;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.head-title {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 32rpx;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.scroll {
+  padding: 0 36rpx calc(200rpx + env(safe-area-inset-bottom));
+}
+
+.ability-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 20rpx;
+}
+
+.ability-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 64rpx;
+  line-height: 1.16;
+}
+
+.ability-title text {
+  display: block;
+}
+
+/* 评分单独成块，避免和长标题挤在同一行被顶出屏幕 */
+.ability-score-box {
+  flex: 0 0 auto;
+  text-align: right;
+}
+
+.ability-score {
+  display: block;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 64rpx;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.ability-score-label {
+  display: block;
+  margin-top: 4rpx;
+  color: var(--muted);
+  font-size: 18rpx;
+}
+
+.ability-stats {
+  display: block;
+  margin-top: 24rpx;
+  color: var(--muted);
+  font-size: 21rpx;
+  letter-spacing: 0.02em;
+}
+
+/* 简历导入入口：窄屏时说明文字自动换行，不再挤出屏幕 */
+.import-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10rpx 16rpx;
+  margin-top: 24rpx;
+}
+
+.import-tip {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 20rpx;
+  line-height: 1.5;
+}
+
+.import-list {
+  max-height: 600rpx;
+  margin-top: 12rpx;
+  overflow-y: auto;
+}
+
+.import-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.import-check {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 36rpx;
+  height: 36rpx;
+  margin-top: 4rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 22rpx;
+  line-height: 1;
+}
+
+.import-check.on {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.import-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.import-head {
+  gap: 12rpx;
+}
+
+.import-title {
+  flex: 1;
+  min-width: 0;
+  margin-left: 12rpx;
+  color: var(--ink);
+  font-size: 25rpx;
+  font-weight: 600;
+  text-align: left;
+}
+
+.import-content {
+  display: block;
+  margin-top: 8rpx;
+  color: var(--muted);
+  font-size: 22rpx;
+  line-height: 1.55;
+}
+
+.ability-list {
+  margin-top: 28rpx;
+}
+
+.ability-card {
+  padding: 30rpx;
+}
+
+.ability-card.highlighted {
+  border-color: #b7c95a;
+  background: #fbfde9;
+}
+
+.tag-soft {
+  background: var(--paper-2);
+  color: var(--muted);
+}
+
+.tag-soft::before {
+  display: none;
+}
+
+.ability-right {
+  color: var(--muted);
+  font-size: 20rpx;
+  text-decoration: underline;
+  text-underline-offset: 4rpx;
+}
+
+/* 类型筛选与关键词搜索 */
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 18rpx;
+}
+
+.filter-chip {
+  padding: 10rpx 24rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 999rpx;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 21rpx;
+}
+
+.filter-chip.active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  height: 78rpx;
+  margin-top: 14rpx;
+  padding: 0 24rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--line);
+  border-radius: 999rpx;
+  background: var(--card);
+}
+
+.search-icon {
+  position: relative;
+  flex: 0 0 auto;
+  width: 20rpx;
+  height: 20rpx;
+  border: 3rpx solid var(--muted);
+  border-radius: 50%;
+}
+
+.search-icon::after {
+  content: '';
+  position: absolute;
+  right: -8rpx;
+  bottom: -4rpx;
+  width: 12rpx;
+  height: 3rpx;
+  background: var(--muted);
+  transform: rotate(45deg);
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 24rpx;
+}
+
+.search-placeholder {
+  color: #a2a29c;
+}
+
+.search-clear {
+  flex: 0 0 auto;
+  padding: 0 4rpx;
+  color: var(--muted);
+  font-size: 32rpx;
+  line-height: 1;
+}
+
+.ability-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16rpx;
+}
+
+.ability-edit-link {
+  color: var(--muted);
+  font-size: 20rpx;
+}
+
+.ability-card-title {
+  display: block;
+  margin-top: 16rpx;
+  font-size: 34rpx;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.ability-card-desc {
+  display: block;
+  margin-top: 10rpx;
+  color: var(--muted);
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.ability-chips {
+  margin-top: 20rpx;
+}
+
+.ability-chips .chip {
+  padding: 10rpx 18rpx;
+  border-radius: 12rpx;
+  font-size: 19rpx;
+}
+
+.ability-edit {
+  margin-top: 22rpx;
+}
+
+.add-ability {
+  position: fixed;
+  right: 36rpx;
+  bottom: calc(40rpx + env(safe-area-inset-bottom));
+  z-index: 20;
+  padding: 22rpx 32rpx;
+  border-radius: 999rpx;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 24rpx;
+  font-weight: 750;
+  box-shadow: 0 10rpx 30rpx rgba(21, 21, 21, 0.16);
+}
+
+/* 新增 / 编辑能力弹层 */
+.editor-hint {
+  display: block;
+  margin-bottom: 20rpx;
+  color: var(--muted);
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.editor-segments {
+  margin: 14rpx 0 8rpx;
+}
+
+/* 类型说明：切换四类时同步更新 */
+.category-hint {
+  display: block;
+  margin-top: 12rpx;
+  color: #8a8d91;
+  font-size: 19rpx;
+  line-height: 1.55;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.field-block {
+  display: block;
+}
+
+.field-label {
+  flex: 0 0 auto;
+  width: 100rpx;
+  color: var(--muted);
+  font-size: 23rpx;
+}
+
+.field-input {
+  flex: 1;
+  min-width: 0;
+  /* 与 textarea 保持一致，避免 iOS 聚焦缩放 */
+  font-size: 32rpx;
+  color: var(--ink);
+}
+
+.form-textarea {
+  width: 100%;
+  height: 260rpx;
+  margin-top: 14rpx;
+  padding: 20rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--line);
+  border-radius: 24rpx;
+  background: var(--paper);
+  /* 字号不小于 32rpx（16px），避免 iOS 聚焦时放大页面导致整页发虚 */
+  font-size: 32rpx;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.textarea-hint {
+  display: block;
+  margin-top: 8rpx;
+  color: #a2a29c;
+  font-size: 18rpx;
+}
+
+.tag-editor {
+  padding: 22rpx 0 18rpx;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.tag-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+}
+
+.tag-editor .field-label {
+  width: auto;
+}
+
+.tag-hint {
+  color: #a2a29c;
+  font-size: 19rpx;
+}
+
+.editor-chips {
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 14rpx;
+}
+
+/* 已添加标签：整块可点删除的圆角胶囊 */
+.tag-chip {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 10rpx 8rpx 10rpx 20rpx;
+  border: none;
+  border-radius: 999rpx;
+  background: var(--paper-2);
+  color: var(--ink);
+  font-size: 20rpx;
+  line-height: 1.2;
+}
+
+.tag-chip-text {
+  white-space: nowrap;
+}
+
+.tag-chip-x {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  background: rgba(21, 21, 21, 0.07);
+  color: var(--muted);
+  font-size: 22rpx;
+  line-height: 1;
+}
+
+/* 输入标签后按键盘「完成」键或点空白处失焦即添加 */
+.tag-input-box {
+  display: flex;
+  align-items: center;
+  height: 56rpx;
+  padding: 0 20rpx;
+  border: 1rpx dashed var(--line);
+  border-radius: 999rpx;
+  box-sizing: border-box;
+}
+
+.tag-input {
+  flex: 1;
+  min-width: 0;
+  height: 56rpx;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 20rpx;
+}
+
+.tag-input-ph {
+  color: #a2a29c;
+}
+
+.sheet-save {
+  margin-top: 28rpx;
+  border-radius: 32rpx;
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.sheet-save[disabled] {
+  opacity: 0.5;
+  color: #ffffff;
+}
+
+.delete-link {
+  display: block;
+  margin-top: 26rpx;
+  color: var(--red);
+  font-size: 23rpx;
+  text-align: center;
+}
+
+/* 批量管理入口与底部操作条 */
+.ability-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12rpx;
+}
+
+.select-entry {
+  color: var(--muted);
+  font-size: 21rpx;
+  text-decoration: underline;
+}
+
+.ability-card {
+  position: relative;
+}
+
+.ability-card.selected {
+  border-color: var(--ink);
+  background: #fbfde9;
+}
+
+.select-mark {
+  position: absolute;
+  top: 22rpx;
+  right: 24rpx;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40rpx;
+  height: 40rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: transparent;
+  font-size: 22rpx;
+  line-height: 1;
+}
+
+.select-mark.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.scroll.selecting {
+  padding-bottom: calc(260rpx + env(safe-area-inset-bottom));
+}
+
+.select-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 18rpx 36rpx calc(18rpx + env(safe-area-inset-bottom));
+  border-top: 1rpx solid var(--line);
+  background: var(--paper);
+  box-sizing: border-box;
+}
+
+.select-count {
+  flex: 1;
+  color: var(--muted);
+  font-size: 22rpx;
+}
+
+.select-actions {
+  display: flex;
+  align-items: center;
+  gap: 28rpx;
+}
+
+.select-btn {
+  color: var(--ink);
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.select-btn.danger {
+  color: var(--red);
+  font-weight: 750;
+}

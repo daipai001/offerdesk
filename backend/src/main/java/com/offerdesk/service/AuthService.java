@@ -1,0 +1,99 @@
+package com.offerdesk.service;
+
+import com.offerdesk.common.api.BizException;
+import com.offerdesk.common.api.ErrorCode;
+import com.offerdesk.mapper.UserMapper;
+import com.offerdesk.entity.UserEntity;
+import com.offerdesk.security.JwtService;
+import java.util.Arrays;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+/**
+ * 微信登录服务：换取身份、创建用户并更新协议版本。
+ */
+@Service
+public class AuthService {
+
+    private static final String DEFAULT_NICKNAME = "体验用户";
+
+    private final UserMapper userMapper;
+    private final JwtService jwtService;
+    private final WeChatClient weChatClient;
+    private final boolean mockLogin;
+
+    public AuthService(UserMapper userMapper, JwtService jwtService, WeChatClient weChatClient,
+            @Value("${offerdesk.wechat.mock-login:false}") boolean mockLogin,
+            Environment environment) {
+        this.userMapper = userMapper;
+        this.jwtService = jwtService;
+        this.weChatClient = weChatClient;
+        this.mockLogin = mockLogin;
+        boolean localLike = Arrays.stream(environment.getActiveProfiles())
+                .anyMatch(profile -> "local".equals(profile) || "dev".equals(profile) || "test".equals(profile));
+        if (mockLogin && !localLike) {
+            throw new IllegalStateException(
+                    "WECHAT_MOCK_LOGIN=true 只允许在 local/dev/test profile 下使用");
+        }
+    }
+
+    /**
+     * 微信登录：真实模式用 code 换取 openid，首次登录自动建用户；
+     * mock 模式只用于本地联调，openid 固定为 code 本身。
+     */
+    public LoginResult login(String code, String agreementVersion) {
+        String openid;
+        String unionid = null;
+
+        if (mockLogin) {
+            openid = code.startsWith("mock_") ? code : "mock_" + code;
+        } else {
+            WeChatClient.WechatSession session = weChatClient.code2Session(code);
+            openid = session.openid();
+            unionid = session.unionid();
+        }
+
+        UserEntity user = userMapper.findByOpenid(openid);
+        if (user == null) {
+            user = new UserEntity();
+            user.openid = openid;
+            user.unionid = unionid;
+            user.nickname = DEFAULT_NICKNAME;
+            user.status = "ACTIVE";
+            user.agreementVersion = agreementVersion;
+            try {
+                userMapper.insert(user);
+            } catch (DuplicateKeyException ex) {
+                user = userMapper.findByOpenid(openid);
+            }
+        }
+        if (user == null) {
+            throw new BizException(ErrorCode.INTERNAL_ERROR, "用户创建失败");
+        }
+
+        if (!agreementVersion.equals(user.agreementVersion)) {
+            userMapper.updateAgreement(user.id, agreementVersion);
+            user.agreementVersion = agreementVersion;
+        }
+
+        return new LoginResult(jwtService.issue(user.id), user);
+    }
+
+    /** 刷新令牌：旧 refresh_token 立即失效，返回新的一对令牌。 */
+    public JwtService.TokenPair refresh(String refreshToken) {
+        return jwtService.rotate(refreshToken);
+    }
+
+    /** 退出登录：撤销 refresh_token；令牌已失效也视为退出成功。 */
+    public void logout(String refreshToken) {
+        try {
+            jwtService.revokeRefresh(refreshToken);
+        } catch (BizException ignored) {
+            // 客户端仍然会清除本地令牌，不需要把失效令牌当成错误。
+        }
+    }
+
+    public record LoginResult(JwtService.TokenPair tokens, UserEntity user) {
+    }
+}

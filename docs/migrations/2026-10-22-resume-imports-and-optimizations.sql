@@ -1,0 +1,73 @@
+-- OfferDesk schema v1.8.1 migration
+-- 目标：MySQL 8.0.16+
+-- 新增：简历文件导入、异步解析、人工确认、岗位定制优化与目标版本追溯
+
+SET NAMES utf8mb4;
+
+CREATE TABLE IF NOT EXISTS resume_imports (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  original_name VARCHAR(255) NOT NULL,
+  mime_type VARCHAR(128) NOT NULL,
+  file_size BIGINT UNSIGNED NOT NULL,
+  checksum CHAR(64) NOT NULL COMMENT 'SHA-256；用于查重与完整性校验',
+  storage_key VARCHAR(512) NOT NULL COMMENT '私有对象存储中的原文件 key',
+  raw_text_key VARCHAR(512) NULL COMMENT '加密后的派生纯文本 key；确认或过期后清理',
+  agreement_version VARCHAR(32) NOT NULL COMMENT '用户同意的简历解析说明版本',
+  status VARCHAR(20) NOT NULL DEFAULT 'UPLOADED' COMMENT 'UPLOADED/PARSING/REVIEW_REQUIRED/CONFIRMED/FAILED/EXPIRED',
+  progress TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  parsed_snapshot JSON NULL COMMENT '候选项目、经历、技能及置信度，不写回报告',
+  error_code VARCHAR(32) NULL,
+  confirmed_version_id BIGINT UNSIGNED NULL,
+  expires_at DATETIME(3) NOT NULL COMMENT '原文件与派生文本的最晚清理时间',
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  confirmed_at DATETIME(3) NULL,
+  deleted_at DATETIME(3) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_id_user (id, user_id),
+  KEY idx_user_status_time (user_id, status, created_at DESC),
+  KEY idx_user_checksum (user_id, checksum),
+  KEY idx_expiry (status, expires_at),
+  KEY idx_confirmed_version_user (confirmed_version_id, user_id),
+  CONSTRAINT ck_resume_import_progress CHECK (progress <= 100),
+  CONSTRAINT ck_resume_import_status CHECK (status IN ('UPLOADED','PARSING','REVIEW_REQUIRED','CONFIRMED','FAILED','EXPIRED')),
+  CONSTRAINT fk_import_user FOREIGN KEY (user_id) REFERENCES users(id),
+  CONSTRAINT fk_import_version_user FOREIGN KEY (confirmed_version_id, user_id) REFERENCES resume_versions(id, user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS resume_optimizations (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  job_id BIGINT UNSIGNED NOT NULL,
+  report_id BIGINT UNSIGNED NOT NULL,
+  source_resume_version_id BIGINT UNSIGNED NOT NULL,
+  target_resume_version_id BIGINT UNSIGNED NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING/READY/ACCEPTED/DISCARDED/FAILED',
+  progress TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  suggestions JSON NOT NULL COMMENT '带 resume_item_id、evidence_item_ids 的单条改写建议',
+  selected_suggestion_ids JSON NULL,
+  input_snapshot JSON NOT NULL COMMENT '岗位、报告、来源版本和建议引擎输入快照',
+  engine VARCHAR(8) NOT NULL COMMENT 'LLM/RULE',
+  engine_version VARCHAR(16) NOT NULL,
+  error_code VARCHAR(32) NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  accepted_at DATETIME(3) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_id_user (id, user_id),
+  KEY idx_user_created (user_id, created_at DESC),
+  KEY idx_user_job_time (user_id, job_id, created_at DESC),
+  KEY idx_job_user_time (job_id, user_id, created_at DESC),
+  KEY idx_report_job_user (report_id, job_id, user_id),
+  KEY idx_source_version_user (source_resume_version_id, user_id),
+  KEY idx_target_version_user (target_resume_version_id, user_id),
+  CONSTRAINT ck_resume_optimization_progress CHECK (progress <= 100),
+  CONSTRAINT ck_resume_optimization_status CHECK (status IN ('PENDING','READY','ACCEPTED','DISCARDED','FAILED')),
+  CONSTRAINT ck_resume_optimization_target CHECK (status <> 'ACCEPTED' OR target_resume_version_id IS NOT NULL),
+  CONSTRAINT fk_opt_user FOREIGN KEY (user_id) REFERENCES users(id),
+  CONSTRAINT fk_opt_job_user FOREIGN KEY (job_id, user_id) REFERENCES jobs(id, user_id),
+  CONSTRAINT fk_opt_report_job_user FOREIGN KEY (report_id, job_id, user_id) REFERENCES match_reports(id, job_id, user_id),
+  CONSTRAINT fk_opt_source_version_user FOREIGN KEY (source_resume_version_id, user_id) REFERENCES resume_versions(id, user_id),
+  CONSTRAINT fk_opt_target_version_user FOREIGN KEY (target_resume_version_id, user_id) REFERENCES resume_versions(id, user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -1,0 +1,5 @@
+<!-- 切页间隙加载态：只覆盖内容区，底部 tabBar 保持可见 -->
+<view wx:if="{{visible}}" class="page-mask">
+  <view class="mask-ring"></view>
+  <text class="mask-text">正在加载，请耐心等待</text>
+</view>

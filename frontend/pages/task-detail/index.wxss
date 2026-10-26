@@ -1,0 +1,123 @@
+page {
+  background: var(--paper);
+}
+
+.screen {
+  min-height: 100vh;
+  background: var(--paper);
+  box-sizing: border-box;
+}
+
+.app-head {
+  display: grid;
+  grid-template-columns: 68rpx 1fr 68rpx;
+  align-items: center;
+  gap: 16rpx;
+  padding: 26rpx 36rpx 18rpx;
+}
+
+.icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  color: var(--ink);
+  font-size: 46rpx;
+  line-height: 1;
+}
+
+.head-mid {
+  text-align: center;
+}
+
+.kicker {
+  display: block;
+  color: var(--muted);
+  font-size: 18rpx;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.head-title {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 32rpx;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.scroll {
+  padding: 0 36rpx calc(260rpx + env(safe-area-inset-bottom));
+}
+
+.headline {
+  display: block;
+  margin-top: 16rpx;
+  font-size: 72rpx;
+  line-height: 1.14;
+}
+
+.sub {
+  display: block;
+  margin-top: 12rpx;
+}
+
+.message-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18rpx;
+  margin-top: 20rpx;
+}
+
+.result-chips {
+  margin-bottom: 20rpx;
+}
+
+.note-input {
+  min-height: 180rpx;
+}
+
+.link-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20rpx;
+  padding: 26rpx 30rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 32rpx;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+.link-arrow {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* 底部固定操作区 */
+.action-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding: 20rpx 36rpx calc(24rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--paper) 72%, rgba(241, 239, 232, 0));
+  box-sizing: border-box;
+}
+
+.action-links {
+  margin-top: 18rpx;
+  color: var(--muted);
+  font-size: 21rpx;
+}
+
+.action-links text {
+  text-decoration: underline;
+  text-underline-offset: 6rpx;
+}

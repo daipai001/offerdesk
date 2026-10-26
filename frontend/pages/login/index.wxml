@@ -1,0 +1,103 @@
+<view class="login" style="padding-top: {{statusBarHeight}}px">
+  <view class="login-body">
+    <view class="brand">
+      <view class="brand-logo">O</view>
+      <text class="brand-name">OfferDesk</text>
+    </view>
+
+    <view class="login-hero">
+      <text class="eyebrow">WELCOME</text>
+      <view class="hero-title">
+        <text>把投递管顺</text>
+        <text>别再靠记忆</text>
+      </view>
+      <text class="hero-sub">岗位、进度、跟进和复盘停在一个地方。先保存 JD，再决定值不值得投。</text>
+    </view>
+
+    <view class="benefit">
+      <text class="benefit-no">01</text>
+      <view class="benefit-body">
+        <text class="benefit-title">粘贴一段 JD</text>
+        <text class="benefit-desc">原文保留，自动拆出要求</text>
+      </view>
+      <text class="benefit-tag">30 秒</text>
+    </view>
+    <view class="benefit">
+      <text class="benefit-no">02</text>
+      <view class="benefit-body">
+        <text class="benefit-title">看差在哪里</text>
+        <text class="benefit-desc">每条结论都引用简历证据</text>
+      </view>
+      <text class="benefit-tag">可核对</text>
+    </view>
+    <view class="benefit">
+      <text class="benefit-no">03</text>
+      <view class="benefit-body">
+        <text class="benefit-title">按时跟进</text>
+        <text class="benefit-desc">站内任务优先，不依赖推送</text>
+      </view>
+      <text class="benefit-tag">不漏掉</text>
+    </view>
+
+    <view class="privacy-card">
+      <view class="privacy-text">
+        <text class="privacy-title">先保存在你的账户</text>
+        <text class="privacy-desc">数据按账号隔离；外部解析上线前会再次单独征得你的同意。</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="login-foot">
+    <text class="login-tip">登录后先导入岗位；能力库和匹配报告会在后续版本接入。</text>
+    <button
+      class="btn login-button"
+      loading="{{loggingIn}}"
+      disabled="{{loggingIn}}"
+      bindtap="openLoginSheet"
+    >微信登录并开始</button>
+    <text class="login-note">继续即表示你已阅读<text class="login-link" bindtap="showAgreement">隐私说明</text>。OfferDesk 不登录招聘 App，也不自动投递。</text>
+  </view>
+</view>
+
+<bottom-sheet
+  visible="{{profileVisible}}"
+  title="确认登录信息"
+  close-text="取消"
+  bind:close="closeLoginSheet"
+>
+  <view class="sheet-profile">
+    <!-- 头像选择：透明按钮覆盖在头像上，避免原生 button 的白底样式 -->
+    <view class="sheet-avatar">
+      <image wx:if="{{avatarPath}}" class="sheet-avatar-img" src="{{avatarPath}}" mode="aspectFill" />
+      <view wx:else class="sheet-avatar-img sheet-avatar-ph">{{nicknameInitial}}</view>
+      <button
+        class="sheet-avatar-btn"
+        open-type="chooseAvatar"
+        bindchooseavatar="onChooseAvatar"
+        style="position: absolute; left: 0; top: 0; width: 136rpx; height: 136rpx; padding: 0; margin: 0; opacity: 0;"
+      ></button>
+    </view>
+    <view class="sheet-info">
+      <text class="sheet-info-label">昵称</text>
+      <input
+        class="sheet-info-input"
+        type="nickname"
+        value="{{nickname}}"
+        maxlength="32"
+        placeholder="点击填写昵称"
+        placeholder-class="sheet-info-ph"
+        bindinput="onNicknameInput"
+      />
+    </view>
+  </view>
+
+  <text class="sheet-hint">点击头像可更换，昵称可修改</text>
+  <button
+    class="sheet-confirm"
+    loading="{{loggingIn}}"
+    disabled="{{loggingIn}}"
+    bindtap="confirmLogin"
+    style="width: 100%;"
+  >确定并登录</button>
+  <text class="sheet-note">头像和昵称可稍后在「我的」修改</text>
+</bottom-sheet>

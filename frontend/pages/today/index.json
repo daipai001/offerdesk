@@ -1,0 +1,13 @@
+{
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "今天",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "backgroundColor": "#F1EFE8",
+  "usingComponents": {
+    "status-tag": "/components/status-tag/index",
+    "state-card": "/components/state-card/index",
+    "skeleton": "/components/skeleton/index",
+    "page-mask": "/components/page-mask/index"
+  }
+}

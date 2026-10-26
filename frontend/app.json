@@ -1,0 +1,52 @@
+{
+  "pages": [
+    "pages/login/index",
+    "pages/today/index",
+    "pages/jobs/index",
+    "pages/job-detail/index",
+    "pages/report/index",
+    "pages/resume-optimize/index",
+    "pages/applications/index",
+    "pages/insights/index",
+    "pages/application-detail/index",
+    "pages/tasks/index",
+    "pages/task-detail/index",
+    "pages/resume/index",
+    "pages/profile/index",
+    "pages/export/index",
+    "pages/me/index"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#F1EFE8",
+    "navigationBarTitleText": "OfferDesk",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F1EFE8"
+  },
+  "tabBar": {
+    "custom": true,
+    "color": "#777975",
+    "selectedColor": "#151515",
+    "backgroundColor": "#F7F5EF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/today/index",
+        "text": "待办"
+      },
+      {
+        "pagePath": "pages/applications/index",
+        "text": "台账"
+      },
+      {
+        "pagePath": "pages/insights/index",
+        "text": "看板"
+      },
+      {
+        "pagePath": "pages/me/index",
+        "text": "我的"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

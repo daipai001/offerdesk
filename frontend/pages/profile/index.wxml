@@ -1,0 +1,145 @@
+<view class="screen" style="padding-top: {{contentTop}}px">
+  <view class="app-head">
+    <view class="icon-btn" bindtap="goBack">‹</view>
+    <view class="head-mid">
+      <text class="kicker">Profile</text>
+      <text class="head-title">用户画像</text>
+    </view>
+    <view class="icon-btn"></view>
+  </view>
+
+  <view class="scroll">
+    <state-card wx:if="{{loading}}" loading="{{true}}" title="正在读取画像…" />
+    <state-card wx:elif="{{error}}" title="{{error}}" action-text="重试" bind:action="load" />
+
+    <block wx:else>
+      <view class="card profile-stats">
+        <view class="stat-item">
+          <text class="stat-num">{{stats.resume_items}}</text>
+          <text class="stat-label">能力条目</text>
+        </view>
+        <view class="stat-item">
+          <text class="stat-num">{{stats.skill_count}}</text>
+          <text class="stat-label">技能标签</text>
+        </view>
+        <view class="stat-item">
+          <text class="stat-num">{{stats.applications}}</text>
+          <text class="stat-label">投递</text>
+        </view>
+        <view class="stat-item">
+          <text class="stat-num">{{stats.interviews}}</text>
+          <text class="stat-label">面试</text>
+        </view>
+      </view>
+
+      <view class="section-title"><b>匹配门槛</b></view>
+      <view class="card profile-form">
+        <view class="field">
+          <text class="field-label">经验年限</text>
+          <input
+            class="field-input"
+            type="digit"
+            value="{{form.yearsExperience}}"
+            data-field="yearsExperience"
+            bindinput="onFieldInput"
+            placeholder="如 3.5"
+          />
+          <text class="field-unit">年</text>
+        </view>
+
+        <picker mode="selector" range="{{degreeLabels}}" value="{{degreeIndex}}" bindchange="onDegreeChange">
+          <view class="field">
+            <text class="field-label">最高学历</text>
+            <text class="field-value">{{degreeLabels[degreeIndex]}}</text>
+            <text class="row-icon">›</text>
+          </view>
+        </picker>
+
+        <picker mode="selector" range="{{seniorityLabels}}" value="{{seniorityIndex}}" bindchange="onSeniorityChange">
+          <view class="field">
+            <text class="field-label">当前职级</text>
+            <text class="field-value">{{seniorityLabels[seniorityIndex]}}</text>
+            <text class="row-icon">›</text>
+          </view>
+        </picker>
+
+        <view class="field">
+          <text class="field-label">目标城市</text>
+          <input
+            class="field-input"
+            value="{{form.targetCities}}"
+            data-field="targetCities"
+            bindinput="onFieldInput"
+            maxlength="160"
+            placeholder="如 上海、杭州"
+          />
+        </view>
+
+        <view class="field">
+          <text class="field-label">期望薪资</text>
+          <input
+            class="field-input"
+            value="{{form.expectedSalary}}"
+            data-field="expectedSalary"
+            bindinput="onFieldInput"
+            maxlength="64"
+            placeholder="如 25-35K"
+          />
+        </view>
+
+        <view class="field">
+          <text class="field-label">目标岗位族</text>
+          <input
+            class="field-input"
+            value="{{form.targetFamilies}}"
+            data-field="targetFamilies"
+            bindinput="onFieldInput"
+            maxlength="200"
+            placeholder="如 后端、数据"
+          />
+        </view>
+      </view>
+
+      <view class="section-title"><b>行为画像</b></view>
+      <view class="card behavior-card">
+        <view class="behavior-rates">
+          <view class="rate-item">
+            <text class="rate-num">{{behavior.interview_rate}}%</text>
+            <text class="stat-label">面试率</text>
+          </view>
+          <view class="rate-item">
+            <text class="rate-num">{{behavior.offer_rate}}%</text>
+            <text class="stat-label">Offer 率</text>
+          </view>
+          <view class="rate-item">
+            <text class="rate-num">{{behavior.applications}}</text>
+            <text class="stat-label">投递</text>
+          </view>
+          <view class="rate-item">
+            <text class="rate-num">{{behavior.withdrawn}}</text>
+            <text class="stat-label">撤销</text>
+          </view>
+        </view>
+        <view wx:if="{{behavior.top_families.length}}" class="behavior-families">
+          <text class="behavior-label">投递最多的岗位族</text>
+          <view class="chip-row">
+            <text class="chip" wx:for="{{behavior.top_families}}" wx:key="family">{{item.text}} · {{item.count}}</text>
+          </view>
+        </view>
+        <text wx:else class="empty-text">有 3 条以上投递后，会自动形成岗位族偏好。</text>
+        <text class="behavior-note">未填写目标岗位族时，匹配会用投递最多的岗位族作为偏好。</text>
+      </view>
+
+      <view class="section-title"><b>技能画像</b></view>
+      <view class="card skill-card">
+        <view wx:if="{{skills.length}}" class="chip-row">
+          <text class="chip" wx:for="{{skills}}" wx:key="name">{{item.name}} · {{item.count}}</text>
+        </view>
+        <text wx:else class="empty-text">导入或新增能力条目后，这里会聚合技能标签。</text>
+      </view>
+
+      <button class="btn profile-save" loading="{{saving}}" disabled="{{saving}}" bindtap="save">保存画像</button>
+      <text class="profile-note">硬门槛读城市、学历、经验年限；薪资、岗位族、职级参与偏好分（占门槛分的 25%）。</text>
+    </block>
+  </view>
+</view>

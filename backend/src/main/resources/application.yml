@@ -1,0 +1,105 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: offerdesk
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  datasource:
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/offerdesk?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+      connection-init-sql: SET time_zone = '+00:00'
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DB:0}
+      timeout: 2s
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: non_null
+    time-zone: UTC
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+offerdesk:
+  jwt:
+    # 必须通过环境变量注入，长度至少 32 字节；本地开发在 config/application-local.yml 中配置
+    secret: ${JWT_SECRET:}
+    access-ttl-seconds: 7200
+    refresh-ttl-seconds: 2592000
+  wechat:
+    app-id: ${WECHAT_APP_ID:}
+    app-secret: ${WECHAT_APP_SECRET:}
+    # 仅 local/dev/test 环境允许开启 mock 登录；生产必须保持 false
+    mock-login: ${WECHAT_MOCK_LOGIN:false}
+    subscribe:
+      # 关闭时只生成站内待办，不调用微信发送接口
+      enabled: ${WECHAT_SUBSCRIBE_ENABLED:false}
+      # 在小程序后台「订阅消息」中申请模板后填写
+      template-id: ${WECHAT_SUBSCRIBE_TEMPLATE_ID:}
+      page: ${WECHAT_SUBSCRIBE_PAGE:pages/today/index}
+      miniprogram-state: ${WECHAT_SUBSCRIBE_STATE:developer}
+      cron: ${WECHAT_SUBSCRIBE_CRON:0 */5 * * * *}
+      title-key: ${WECHAT_SUBSCRIBE_TITLE_KEY:thing1}
+      time-key: ${WECHAT_SUBSCRIBE_TIME_KEY:time2}
+      remark-key: ${WECHAT_SUBSCRIBE_REMARK_KEY:thing3}
+  analyzer:
+    # 新建岗位的默认解析引擎：RULE / AUTO / LLM。AUTO 在 AI 可用时优先 AI。
+    mode: ${ANALYZER_MODE:RULE}
+  ai:
+    # AI 只做 JD 抽取和报告解读，不参与匹配打分；未配置密钥时自动走规则引擎
+    enabled: ${AI_ENABLED:false}
+    # OpenAI 兼容接口地址，DeepSeek 为 https://api.deepseek.com/v1
+    base-url: ${AI_BASE_URL:https://api.deepseek.com/v1}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:deepseek-chat}
+    timeout-ms: ${AI_TIMEOUT_MS:20000}
+    max-tokens: ${AI_MAX_TOKENS:1600}
+    temperature: ${AI_TEMPERATURE:0.2}
+    # 截图 OCR 需要视觉模型；DeepSeek 文本模型不支持图片
+    vision-enabled: ${AI_VISION_ENABLED:false}
+    vision-base-url: ${AI_VISION_BASE_URL:}
+    vision-api-key: ${AI_VISION_API_KEY:}
+    vision-model: ${AI_VISION_MODEL:}
+    vision-timeout-ms: ${AI_VISION_TIMEOUT_MS:30000}
+  reminders:
+    # 每小时第 5 分钟扫描一次，联调可用 REMINDER_CRON 覆盖
+    cron: ${REMINDER_CRON:0 5 * * * *}
+  purge:
+    # 每小时第 15 分钟清理已过冷静期账号
+    cron: ${PURGE_CRON:0 15 * * * *}
+  storage:
+    avatar-dir: ${AVATAR_DIR:./data/avatars}
+    export-dir: ${EXPORT_DIR:./data/exports}
+    resume-dir: ${RESUME_DIR:./data/resumes}
+    # 每小时清理过期导出文件与简历原文
+    cleanup-cron: ${STORAGE_CLEANUP_CRON:0 30 * * * *}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    root: INFO
+    com.offerdesk: DEBUG

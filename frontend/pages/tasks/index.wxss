@@ -1,0 +1,147 @@
+page {
+  background: var(--paper);
+}
+
+.screen {
+  min-height: 100vh;
+  background: var(--paper);
+  box-sizing: border-box;
+}
+
+.app-head {
+  display: grid;
+  grid-template-columns: 68rpx 1fr 68rpx;
+  align-items: center;
+  gap: 16rpx;
+  padding: 26rpx 36rpx 18rpx;
+}
+
+.icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  color: var(--ink);
+  font-size: 46rpx;
+  line-height: 1;
+}
+
+.head-mid {
+  text-align: center;
+}
+
+.kicker {
+  display: block;
+  color: var(--muted);
+  font-size: 18rpx;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.head-title {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 32rpx;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.scroll {
+  padding: 0 36rpx calc(80rpx + env(safe-area-inset-bottom));
+}
+
+.task-tabs {
+  margin-top: 28rpx;
+}
+
+.task-list {
+  margin-top: 24rpx;
+}
+
+.task-card {
+  display: flex;
+  align-items: center;
+  gap: 22rpx;
+  margin-bottom: 18rpx;
+  padding: 24rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 34rpx;
+  background: var(--card);
+}
+
+.task-card:active {
+  border-color: #c8c6bc;
+}
+
+.task-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 22rpx;
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.task-card.due .task-icon {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.task-card.ready .task-icon {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.task-card.warn .task-icon {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.task-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-title {
+  display: block;
+  font-size: 25rpx;
+  font-weight: 750;
+}
+
+.task-meta {
+  display: block;
+  margin-top: 6rpx;
+  color: var(--muted);
+  font-size: 20rpx;
+  line-height: 1.45;
+}
+
+.task-right {
+  flex: 0 0 auto;
+  text-align: right;
+}
+
+.task-done {
+  display: block;
+  margin-top: 10rpx;
+  color: var(--ink);
+  font-size: 19rpx;
+  text-align: right;
+}
+
+.task-state {
+  margin-top: 24rpx;
+}
+
+.task-state .inline-action {
+  display: block;
+  margin-top: 14rpx;
+}

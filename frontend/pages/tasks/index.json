@@ -1,0 +1,11 @@
+{
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "任务中心",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "backgroundColor": "#F1EFE8",
+  "usingComponents": {
+    "status-tag": "/components/status-tag/index",
+    "state-card": "/components/state-card/index"
+  }
+}

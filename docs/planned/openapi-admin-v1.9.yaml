@@ -1,0 +1,1500 @@
+openapi: 3.1.0
+info:
+  title: OfferDesk Admin API
+  version: 1.9.1
+  x-revision-date: '2026-10-24'
+  description: |
+    OfferDesk 运营管理端契约，补充用户端 OpenAPI 1.8.3，不替代用户端接口。
+    管理端使用独立 admin 账号、RBAC 和 bearer token；用户端 token 不能访问 /admin/*。
+
+    边界：
+    - 管理端不返回简历、JD 全文或模型请求原文，只返回脱敏账号、任务元数据、统计和审计记录。
+    - 删除工单必须在 7 天冷静期结束后处理，不能提前清理。
+    - 审计日志只记录操作者、资源 ID、事件类型、request_id、IP 和结果。
+
+servers:
+  - url: https://api.offerdesk.example.com/api/v1
+    description: 生产
+  - url: http://localhost:8080/api/v1
+    description: 本地
+security:
+  - bearerAuth: []
+tags:
+  - name: admin-auth
+    description: 管理员登录、刷新与退出
+  - name: admin-overview
+    description: 运营总览
+  - name: admin-users
+    description: 用户与账号状态
+  - name: admin-parses
+    description: 解析任务与降级
+  - name: admin-matches
+    description: 匹配报告复核
+  - name: admin-rules
+    description: 规则版本与发布
+  - name: admin-audit
+    description: 审计日志
+  - name: admin-requests
+    description: 导出与删除工单
+  - name: admin-settings
+    description: 系统设置与管理员角色
+
+paths:
+  /admin/auth/login:
+    post:
+      tags: [admin-auth]
+      summary: 管理员登录
+      operationId: post_admin_auth_login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 12
+                mfa_code:
+                  type: string
+                  description: 已开启 MFA 时必填
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/auth/refresh:
+    post:
+      tags: [admin-auth]
+      summary: 刷新管理员访问令牌
+      operationId: post_admin_auth_refresh
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token:
+                  type: string
+      responses:
+        '200':
+          description: 刷新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /admin/auth/logout:
+    post:
+      tags: [admin-auth]
+      summary: 退出并吊销刷新令牌
+      operationId: post_admin_auth_logout
+      responses:
+        '200':
+          description: 已退出
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
+
+  /admin/me:
+    get:
+      tags: [admin-auth]
+      summary: 当前管理员与权限
+      operationId: get_admin_me
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [admin, permissions]
+                properties:
+                  admin:
+                    $ref: '#/components/schemas/AdminUser'
+                  permissions:
+                    type: array
+                    items:
+                      type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /admin/overview:
+    get:
+      tags: [admin-overview]
+      summary: 运营总览
+      operationId: get_admin_overview
+      parameters:
+        - $ref: '#/components/parameters/date_from'
+        - $ref: '#/components/parameters/date_to'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/users:
+    get:
+      tags: [admin-users]
+      summary: 用户列表（脱敏）
+      operationId: get_admin_users
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserStatus'
+        - name: consent
+          in: query
+          schema:
+            type: string
+            enum: [EXTERNAL, WECHAT]
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+
+  /admin/users/{id}:
+    get:
+      tags: [admin-users]
+      summary: 用户详情（脱敏，不返回简历/JD）
+      operationId: get_admin_users_id
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/users/{id}/status:
+    patch:
+      tags: [admin-users]
+      summary: 禁用或启用用户
+      operationId: patch_admin_users_id_status
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [ACTIVE, DISABLED]
+                reason:
+                  type: string
+                  maxLength: 128
+      responses:
+        '200':
+          description: 状态已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSummary'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/users/{id}/exports:
+    post:
+      tags: [admin-users]
+      summary: 为用户创建导出工单
+      operationId: post_admin_users_id_exports
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                format:
+                  type: string
+                  enum: [JSON, CSV]
+                  default: JSON
+      responses:
+        '202':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportRequest'
+
+  /admin/users/{id}/deletions:
+    post:
+      tags: [admin-users]
+      summary: 为用户创建删除工单（7 天冷静期）
+      operationId: post_admin_users_id_deletions
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 255
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/parses:
+    get:
+      tags: [admin-parses]
+      summary: 解析任务列表
+      operationId: get_admin_parses
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ParseStatus'
+        - name: engine
+          in: query
+          schema:
+            type: string
+            enum: [LLM, RULE]
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParseTaskPage'
+
+  /admin/parses/{id}:
+    get:
+      tags: [admin-parses]
+      summary: 解析任务详情（脱敏摘要）
+      operationId: get_admin_parses_id
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParseTaskDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/parses/{id}/retry:
+    post:
+      tags: [admin-parses]
+      summary: 重试解析（不重复计费）
+      operationId: post_admin_parses_id_retry
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '202':
+          description: 已加入重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParseTask'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/parses/{id}/rule-mode:
+    post:
+      tags: [admin-parses]
+      summary: 切换为规则模式
+      operationId: post_admin_parses_id_rule_mode
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: 已切换
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParseTask'
+
+  /admin/matches:
+    get:
+      tags: [admin-matches]
+      summary: 匹配报告列表
+      operationId: get_admin_matches
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: review_status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ReviewStatus'
+        - name: min_score
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchReportPage'
+
+  /admin/matches/{id}:
+    get:
+      tags: [admin-matches]
+      summary: 匹配报告详情（分数、覆盖、门槛、计数）
+      operationId: get_admin_matches_id
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchReportDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/matches/{id}/review:
+    patch:
+      tags: [admin-matches]
+      summary: 复核或标记匹配报告
+      operationId: patch_admin_matches_id_review
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [review_status]
+              properties:
+                review_status:
+                  $ref: '#/components/schemas/ReviewStatus'
+                note:
+                  type: string
+                  maxLength: 255
+      responses:
+        '200':
+          description: 已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchReport'
+
+  /admin/rules:
+    get:
+      tags: [admin-rules]
+      summary: 规则版本列表
+      operationId: get_admin_rules
+      parameters:
+        - name: type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [JOB_FAMILY, SKILL_ALIAS]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleVersionPage'
+
+  /admin/rules/versions:
+    post:
+      tags: [admin-rules]
+      summary: 创建规则草稿
+      operationId: post_admin_rules_versions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, version]
+              properties:
+                type:
+                  type: string
+                  enum: [JOB_FAMILY, SKILL_ALIAS]
+                version:
+                  type: string
+                  maxLength: 16
+                note:
+                  type: string
+                  maxLength: 255
+                snapshot:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '201':
+          description: 已创建草稿
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleVersion'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/rules/versions/{id}:
+    get:
+      tags: [admin-rules]
+      summary: 规则版本详情
+      operationId: get_admin_rules_versions_id
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleVersionDetail'
+
+  /admin/rules/versions/{id}/diff:
+    get:
+      tags: [admin-rules]
+      summary: 规则版本 diff
+      operationId: get_admin_rules_versions_id_diff
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleDiff'
+
+  /admin/rules/versions/{id}/publish:
+    post:
+      tags: [admin-rules]
+      summary: 发布规则版本
+      operationId: post_admin_rules_versions_id_publish
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: 已发布
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleVersion'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/rules/versions/{id}/rollback:
+    post:
+      tags: [admin-rules]
+      summary: 回滚到指定版本（生成新的发布版本）
+      operationId: post_admin_rules_versions_id_rollback
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: 已回滚
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleVersion'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/audit:
+    get:
+      tags: [admin-audit]
+      summary: 审计日志列表
+      operationId: get_admin_audit
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: result
+          in: query
+          schema:
+            type: string
+            enum: [SUCCESS, DENIED, FAILED]
+        - $ref: '#/components/parameters/date_from'
+        - $ref: '#/components/parameters/date_to'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogPage'
+
+  /admin/audit/{id}:
+    get:
+      tags: [admin-audit]
+      summary: 审计日志详情
+      operationId: get_admin_audit_id
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLog'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/audit/export:
+    get:
+      tags: [admin-audit]
+      summary: 导出审计日志 CSV
+      operationId: get_admin_audit_export
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: result
+          in: query
+          schema:
+            type: string
+            enum: [SUCCESS, DENIED, FAILED]
+        - $ref: '#/components/parameters/date_from'
+        - $ref: '#/components/parameters/date_to'
+      responses:
+        '200':
+          description: CSV 文件
+          content:
+            text/csv:
+              schema:
+                type: string
+
+  /admin/requests/exports:
+    get:
+      tags: [admin-requests]
+      summary: 导出工单列表
+      operationId: get_admin_requests_exports
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ExportStatus'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportPage'
+
+  /admin/requests/exports/{id}:
+    get:
+      tags: [admin-requests]
+      summary: 导出工单详情
+      operationId: get_admin_requests_exports_id
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/requests/exports/{id}/retry:
+    post:
+      tags: [admin-requests]
+      summary: 重试导出
+      operationId: post_admin_requests_exports_id_retry
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '202':
+          description: 已重新排队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportRequest'
+
+  /admin/requests/exports/{id}/deliver:
+    post:
+      tags: [admin-requests]
+      summary: 标记导出已交付
+      operationId: post_admin_requests_exports_id_deliver
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: 已交付
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportRequest'
+
+  /admin/requests/deletions:
+    get:
+      tags: [admin-requests]
+      summary: 删除工单列表
+      operationId: get_admin_requests_deletions
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/DeletionStatus'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionPage'
+
+  /admin/requests/deletions/{id}:
+    get:
+      tags: [admin-requests]
+      summary: 删除工单详情
+      operationId: get_admin_requests_deletions_id
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/requests/deletions/{id}/approve:
+    post:
+      tags: [admin-requests]
+      summary: 冷静期到期后批准清理
+      operationId: post_admin_requests_deletions_id_approve
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: 已加入清理队列
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletionRequest'
+        '409':
+          description: 冷静期未结束（错误码 40905）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: 40905
+                message: 冷静期未结束
+                request_id: req_40905
+
+  /admin/settings:
+    get:
+      tags: [admin-settings]
+      summary: 读取系统设置
+      operationId: get_admin_settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSettings'
+    patch:
+      tags: [admin-settings]
+      summary: 修改系统设置
+      operationId: patch_admin_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminSettingsPatch'
+      responses:
+        '200':
+          description: 已保存
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSettings'
+
+  /admin/settings/actions:
+    post:
+      tags: [admin-settings]
+      summary: 危险操作（全局关闭外部解析 / 暂停清理任务）
+      operationId: post_admin_settings_actions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [DISABLE_EXTERNAL_PARSE, PAUSE_PURGE_JOB]
+                confirm_text:
+                  type: string
+                  description: 必须等于“确认执行”
+      responses:
+        '200':
+          description: 已执行
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSettings'
+
+  /admin/admins:
+    get:
+      tags: [admin-settings]
+      summary: 管理员与角色列表
+      operationId: get_admin_admins
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminUser'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+    limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    date_from:
+      name: from
+      in: query
+      schema:
+        type: string
+        format: date
+    date_to:
+      name: to
+      in: query
+      schema:
+        type: string
+        format: date
+
+  responses:
+    Unauthorized:
+      description: 管理员令牌缺失或失效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: 缺少权限
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: 状态冲突
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: 限流
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: integer
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties: true
+        request_id:
+          type: string
+
+    OkResponse:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+
+    AdminLoginResponse:
+      type: object
+      required: [access_token, refresh_token, expires_in, admin]
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        expires_in:
+          type: integer
+        admin:
+          $ref: '#/components/schemas/AdminUser'
+
+    AdminUser:
+      type: object
+      required: [id, email, display_name, status, roles]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        display_name:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, DISABLED]
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [OPS_ADMIN, OPS_VIEWER, SECURITY_AUDITOR]
+        mfa_enabled:
+          type: boolean
+        last_login_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    UserStatus:
+      type: string
+      enum: [ACTIVE, DISABLED, PENDING_DELETE, DELETED]
+
+    UserSummary:
+      type: object
+      required: [id, name, openid_masked, status, created_at, last_active_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        openid_masked:
+          type: string
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        created_at:
+          type: string
+          format: date-time
+        last_active_at:
+          type: string
+          format: date-time
+        jobs_count:
+          type: integer
+        applications_count:
+          type: integer
+        external_parse_consent:
+          type: boolean
+        wechat_consent:
+          type: boolean
+        pending_delete_at:
+          type: [string, 'null']
+          format: date-time
+
+    UserDetail:
+      allOf:
+        - $ref: '#/components/schemas/UserSummary'
+        - type: object
+          properties:
+            resume_items_count:
+              type: integer
+            disabled_reason:
+              type: [string, 'null']
+            recent_audit:
+              type: array
+              items:
+                $ref: '#/components/schemas/AuditLog'
+            data_requests:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+
+    UserPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserSummary'
+        next_cursor:
+          type: [string, 'null']
+        total:
+          type: integer
+
+    ParseStatus:
+      type: string
+      enum: [RUNNING, DONE, FAILED, TIMEOUT]
+
+    ParseTask:
+      type: object
+      required: [id, user_id, job_title, engine, status, confidence, latency_ms, created_at]
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+        user_name:
+          type: string
+        job_title:
+          type: string
+        engine:
+          type: string
+          enum: [LLM, RULE]
+        status:
+          $ref: '#/components/schemas/ParseStatus'
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        latency_ms:
+          type: integer
+        tokens:
+          type: integer
+        cost_cny:
+          type: number
+        error_type:
+          type: [string, 'null']
+        retry_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+
+    ParseTaskDetail:
+      allOf:
+        - $ref: '#/components/schemas/ParseTask'
+        - type: object
+          properties:
+            parse_task_id:
+              type: string
+            redacted_excerpt:
+              type: string
+              description: 脱敏摘要，不返回 JD 全文
+            request_id:
+              type: string
+
+    ParseTaskPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ParseTask'
+        next_cursor:
+          type: [string, 'null']
+        total:
+          type: integer
+
+    ReviewStatus:
+      type: string
+      enum: [PENDING, REVIEWED, FLAGGED]
+
+    MatchReport:
+      type: object
+      required: [id, user_id, job_title, score, coverage, gate_score, review_status, created_at]
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+        user_name:
+          type: string
+        job_title:
+          type: string
+        score:
+          type: integer
+        coverage:
+          type: number
+        gate_score:
+          type: number
+        evidence_count:
+          type: integer
+        engine:
+          type: string
+        review_status:
+          $ref: '#/components/schemas/ReviewStatus'
+        reviewed_by:
+          type: [string, 'null']
+        reviewed_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    MatchReportDetail:
+      allOf:
+        - $ref: '#/components/schemas/MatchReport'
+        - type: object
+          properties:
+            review_note:
+              type: [string, 'null']
+            review_history:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+
+    MatchReportPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchReport'
+        next_cursor:
+          type: [string, 'null']
+        total:
+          type: integer
+
+    RuleStatus:
+      type: string
+      enum: [DRAFT, PUBLISHED, ARCHIVED]
+
+    RuleVersion:
+      type: object
+      required: [id, type, version, status, rule_count, updated_at]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [JOB_FAMILY, SKILL_ALIAS]
+        version:
+          type: string
+        status:
+          $ref: '#/components/schemas/RuleStatus'
+        rule_count:
+          type: integer
+        note:
+          type: [string, 'null']
+        created_by:
+          type: string
+        published_by:
+          type: [string, 'null']
+        created_at:
+          type: string
+          format: date-time
+        published_at:
+          type: [string, 'null']
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    RuleVersionDetail:
+      allOf:
+        - $ref: '#/components/schemas/RuleVersion'
+        - type: object
+          properties:
+            snapshot:
+              type: object
+              additionalProperties: true
+
+    RuleDiff:
+      type: object
+      required: [added, removed]
+      properties:
+        added:
+          type: array
+          items:
+            type: string
+        removed:
+          type: array
+          items:
+            type: string
+
+    RuleVersionPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleVersion'
+        total:
+          type: integer
+
+    AuditLog:
+      type: object
+      required: [id, at, actor, action, resource, result]
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+          format: date-time
+        actor:
+          type: string
+        role:
+          type: string
+        action:
+          type: string
+        resource:
+          type: string
+        user_id:
+          type: [string, 'null']
+        request_id:
+          type: [string, 'null']
+        ip:
+          type: [string, 'null']
+        result:
+          type: string
+          enum: [SUCCESS, DENIED, FAILED]
+        meta:
+          type: object
+          additionalProperties: true
+
+    AuditLogPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+        next_cursor:
+          type: [string, 'null']
+        total:
+          type: integer
+
+    ExportStatus:
+      type: string
+      enum: [PENDING, RUNNING, DONE, DELIVERED, FAILED, EXPIRED]
+
+    ExportRequest:
+      type: object
+      required: [id, user_id, format, status, created_at]
+      properties:
+        id:
+          type: string
+        user_id:
+          type: [string, 'null']
+          description: 用户清理后为 null，仅保留脱敏导出工单
+        user_name:
+          type: [string, 'null']
+          description: 用户清理后为 null，前端显示“已匿名用户”
+        format:
+          type: string
+          enum: [JSON, CSV]
+        status:
+          $ref: '#/components/schemas/ExportStatus'
+        size_bytes:
+          type: [integer, 'null']
+        requested_by_admin:
+          type: [string, 'null']
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: [string, 'null']
+          format: date-time
+        delivered_at:
+          type: [string, 'null']
+          format: date-time
+        error_type:
+          type: [string, 'null']
+
+    ExportPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExportRequest'
+        next_cursor:
+          type: [string, 'null']
+        total:
+          type: integer
+
+    DeletionStatus:
+      type: string
+      enum: [COOLING, PURGE_QUEUED, PURGED, CANCELED]
+
+    DeletionRequest:
+      type: object
+      required: [id, user_id, status, purge_at, created_at]
+      properties:
+        id:
+          type: string
+        user_id:
+          type: [string, 'null']
+          description: 用户清理后为 null，仅保留脱敏删除工单
+        user_name:
+          type: [string, 'null']
+          description: 用户清理后为 null，前端显示“已匿名用户”
+        status:
+          $ref: '#/components/schemas/DeletionStatus'
+        reason:
+          type: [string, 'null']
+        requested_by_admin:
+          type: [string, 'null']
+        purge_at:
+          type: string
+          format: date-time
+        processed_by_admin:
+          type: [string, 'null']
+        processed_at:
+          type: [string, 'null']
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    DeletionPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeletionRequest'
+        next_cursor:
+          type: [string, 'null']
+        total:
+          type: integer
+
+    AdminSettings:
+      type: object
+      required: [flags, model, retention]
+      properties:
+        flags:
+          type: object
+          required: [externalParse, wechatPush, autoRetry, purgeJob, manualReview]
+          properties:
+            externalParse:
+              type: boolean
+            wechatPush:
+              type: boolean
+            autoRetry:
+              type: boolean
+            purgeJob:
+              type: boolean
+            manualReview:
+              type: boolean
+        model:
+          type: object
+          required: [provider, region, dailyBudgetCny, timeoutSeconds, fallback]
+          properties:
+            provider:
+              type: string
+            region:
+              type: string
+            dailyBudgetCny:
+              type: number
+            timeoutSeconds:
+              type: integer
+            fallback:
+              type: string
+              enum: [RULE, RETRY]
+        retention:
+          type: object
+          required: [auditDays, analyzerDays, backupDays]
+          properties:
+            auditDays:
+              type: integer
+            analyzerDays:
+              type: integer
+            backupDays:
+              type: integer
+        updated_at:
+          type: string
+          format: date-time
+
+    AdminSettingsPatch:
+      type: object
+      properties:
+        flags:
+          type: object
+          additionalProperties:
+            type: boolean
+        model:
+          type: object
+          additionalProperties: true
+        retention:
+          type: object
+          additionalProperties:
+            type: integer
+
+    Overview:
+      type: object
+      required: [kpis, alerts, parse_trend]
+      properties:
+        kpis:
+          type: object
+          required: [active_users, new_users, parse_success_rate, p95_latency_seconds, model_cost_cny, pending_requests]
+          properties:
+            active_users:
+              type: integer
+            new_users:
+              type: integer
+            parse_success_rate:
+              type: number
+            p95_latency_seconds:
+              type: number
+            model_cost_cny:
+              type: number
+            pending_requests:
+              type: integer
+        alerts:
+          type: array
+          items:
+            type: object
+            required: [level, title, detail]
+            properties:
+              level:
+                type: string
+                enum: [info, warn, bad]
+              title:
+                type: string
+              detail:
+                type: string
+              target:
+                type: string
+        parse_trend:
+          type: array
+          items:
+            type: object
+            required: [date, count, success_rate]
+            properties:
+              date:
+                type: string
+                format: date
+              count:
+                type: integer
+              success_rate:
+                type: number
+        error_distribution:
+          type: array
+          items:
+            type: object
+            required: [label, count]
+            properties:
+              label:
+                type: string
+              count:
+                type: integer

@@ -1,0 +1,293 @@
+.detail-title-row {
+  align-items: flex-start;
+  margin-top: 14rpx;
+}
+
+.detail-title {
+  flex: 1;
+  font-size: 66rpx;
+  line-height: 1.16;
+}
+
+.sub {
+  display: block;
+  margin-top: 12rpx;
+}
+
+/* 解析字段卡 */
+.field-card {
+  margin-top: 26rpx;
+  padding: 0 28rpx;
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 24rpx 0;
+  border-top: 1rpx solid var(--line);
+}
+
+.field-row:first-child {
+  border-top: 0;
+}
+
+.field-row .field-label {
+  flex: 0 0 auto;
+  width: 120rpx;
+  color: var(--muted);
+  font-size: 22rpx;
+}
+
+.field-value {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 25rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field-pencil {
+  flex: 0 0 auto;
+  color: var(--faint);
+  font-size: 24rpx;
+}
+
+.salary-box {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  min-width: 0;
+  padding: 10rpx 16rpx;
+  border-radius: 12rpx;
+  background: var(--orange-soft);
+}
+
+.salary-value {
+  color: var(--orange);
+  font-size: 25rpx;
+  font-weight: 700;
+}
+
+.salary-confirm {
+  flex: 0 0 auto;
+  color: var(--orange);
+  font-size: 19rpx;
+}
+
+/* 要求项 */
+.req-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+  margin-bottom: 14rpx;
+  padding: 26rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 32rpx;
+  background: var(--card);
+}
+
+.req-card:active {
+  border-color: #c8c6bc;
+}
+
+.req-pill {
+  flex: 0 0 auto;
+  padding: 6rpx 14rpx;
+  border-radius: 10rpx;
+  font-size: 18rpx;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.req-pill.required {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.req-pill.bonus {
+  background: var(--paper-2);
+  color: var(--muted);
+}
+
+.req-content {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 24rpx;
+  line-height: 1.55;
+}
+
+.req-confidence {
+  flex: 0 0 auto;
+  color: var(--faint);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 20rpx;
+}
+
+/* 操作 */
+.cta-main {
+  margin-top: 24rpx;
+}
+
+.cta-main-secondary {
+  margin-top: 16rpx;
+}
+
+.cta-secondary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18rpx;
+  margin-top: 16rpx;
+}
+
+/* 最近报告入口 */
+.report-link-card {
+  margin-top: 24rpx;
+  padding: 26rpx;
+}
+
+.report-link-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.report-link-title {
+  display: block;
+  font-size: 27rpx;
+  font-weight: 700;
+}
+
+.report-link-meta {
+  display: block;
+  margin-top: 6rpx;
+  color: var(--muted);
+  font-size: 20rpx;
+}
+
+.report-link-score {
+  flex: 0 0 auto;
+  color: var(--blue);
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+/* JD 原文 */
+.jd-card {
+  padding: 26rpx;
+}
+
+.jd-text {
+  color: var(--muted);
+  font-size: 22rpx;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* 底部弹层内容 */
+.field {
+  display: flex;
+  align-items: center;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.field .field-label {
+  flex: 0 0 auto;
+  width: 100rpx;
+  color: var(--muted);
+  font-size: 23rpx;
+}
+
+.field-input {
+  flex: 1;
+  font-size: 26rpx;
+  color: var(--ink);
+}
+
+.picker-value {
+  min-width: 240rpx;
+  color: var(--ink);
+  font-size: 25rpx;
+  text-align: right;
+}
+
+.req-input {
+  width: 100%;
+  min-height: 140rpx;
+  margin-top: 24rpx;
+  padding: 20rpx;
+  box-sizing: border-box;
+  border: 1rpx solid var(--line);
+  border-radius: 24rpx;
+  background: var(--paper);
+  font-size: 25rpx;
+  line-height: 1.6;
+}
+
+/* 拆分 / 合并选择弹层：可滚动列表 + 圆形勾选 */
+.req-select-list {
+  max-height: 560rpx;
+  margin-top: 12rpx;
+  overflow-y: auto;
+}
+
+.req-select-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 18rpx;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.req-select-check {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 36rpx;
+  height: 36rpx;
+  margin-top: 2rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 22rpx;
+  line-height: 1;
+}
+
+.req-select-check.on {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.req-select-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 25rpx;
+  line-height: 1.55;
+}
+
+.req-select-hint {
+  display: block;
+  margin-top: 18rpx;
+  color: var(--muted);
+  font-size: 20rpx;
+}
+
+.sheet-save {
+  margin-top: 28rpx;
+  border-radius: 32rpx;
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.sheet-save[disabled] {
+  opacity: 0.5;
+  color: #ffffff;
+}

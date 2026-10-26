@@ -1,0 +1,47 @@
+.page-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  /* 底部让出 tabBar 高度，切换时底部导航保持可见并直接高亮 */
+  bottom: calc(110rpx + env(safe-area-inset-bottom));
+  z-index: 1500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24rpx;
+  background: rgba(241, 239, 232, 0.97);
+  /* 停留后自动淡出，页面在遮罩后面完成淡入 */
+  animation: mask-out 0.18s ease 0.24s forwards;
+}
+
+.mask-ring {
+  width: 52rpx;
+  height: 52rpx;
+  border: 4rpx solid #ddd9cf;
+  border-top-color: #151515;
+  border-radius: 50%;
+  animation: mask-spin 0.72s linear infinite;
+}
+
+.mask-text {
+  color: #777975;
+  font-size: 22rpx;
+  letter-spacing: 1rpx;
+}
+
+@keyframes mask-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mask-out {
+  to {
+    opacity: 0;
+  }
+}

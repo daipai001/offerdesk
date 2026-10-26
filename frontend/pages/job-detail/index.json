@@ -1,0 +1,11 @@
+{
+  "navigationBarTitleText": "确认解析结果",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "backgroundColor": "#F1EFE8",
+  "usingComponents": {
+    "bottom-sheet": "/components/bottom-sheet/index",
+    "status-tag": "/components/status-tag/index",
+    "state-card": "/components/state-card/index"
+  }
+}

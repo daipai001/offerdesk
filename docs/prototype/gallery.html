@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>OfferDesk 原型 v1.2.1 · 静态设计稿（42 页）</title>
+<style>
+:root{--dark:#17181a;--accent:#d8ea4e;--muted:#8a8d91;--line:#e5e4de}
+*{margin:0;padding:0;box-sizing:border-box;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+body{background:#f2f1ec;color:#17181a}
+header{background:var(--dark);color:#fff;padding:22px 32px;display:flex;align-items:center;gap:14px}
+.logo{width:40px;height:40px;border-radius:10px;background:var(--accent);color:#111;display:flex;
+  align-items:center;justify-content:center;font-weight:800;font-style:italic}
+h1{font-size:18px}.ver{font-size:12px;color:#9aa08e;margin-top:2px}
+main{max-width:1280px;margin:0 auto;padding:26px}
+h2{font-size:15px;margin:26px 0 4px}
+h2:first-child{margin-top:0}
+h2 .n{font-size:11px;color:var(--muted);font-weight:400;margin-left:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+a.card{background:#fff;border-radius:14px;border:1px solid var(--line);padding:10px;text-decoration:none;
+  color:#17181a;transition:transform .12s,box-shadow .12s;display:block}
+a.card:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.12)}
+.card img{width:100%;border-radius:8px;display:block}
+.card .t{font-size:12.5px;font-weight:600;padding:8px 4px 2px;line-height:1.35}
+.card .fn{font-size:10px;color:var(--muted);padding:0 4px 4px}
+.pill{position:relative;float:right;top:0;background:var(--dark);color:var(--accent);font-size:10px;
+  padding:2px 8px;border-radius:20px}
+.flow{background:#fff;border:1px dashed #c9c9bf;border-radius:12px;padding:12px 16px;font-size:12.5px;
+  color:#555;line-height:2;margin-top:8px}
+.flow b{color:#17181a}
+.flowhead{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:10px}
+.flowhead h2{margin:0}
+.flowhead p{font-size:11px;color:var(--muted)}
+.flowline{display:grid;grid-template-columns:104px 1fr;gap:12px;align-items:start;padding:8px 0;border-top:1px solid #eeece4}
+.flowline:first-of-type{border-top:0;padding-top:2px}
+.flowlabel{font-size:12px;font-weight:700;line-height:24px;white-space:nowrap}
+.flowsteps{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.flowsteps a{display:inline-block;background:#f4f4ef;border:1px solid #dfded5;border-radius:14px;padding:2px 8px;
+  color:#34363a;font:10.5px/18px ui-monospace,SFMono-Regular,Consolas,monospace;text-decoration:none}
+.flowsteps a:hover{background:var(--accent);border-color:var(--accent);color:#111}
+.flowsteps i{font-style:normal;color:#a3a49f;font-size:10px}
+.flowchoice{display:inline-flex;align-items:center;gap:4px;border:1px dashed #d8d6cd;border-radius:16px;padding:2px 5px}
+.flowchoice em{font-style:normal;color:#8a8d91;font-size:10px}
+.notice{font-size:11px;color:var(--muted);line-height:1.7;margin-top:8px}
+</style>
+</head>
+<body>
+<header><div class="logo">O</div>
+  <div style="flex:1"><h1>OfferDesk 静态设计稿 · 流程版</h1><div class="ver">原型 v1.2.1 · 42 个独立页面 · 34 个移动端 + 8 个 Web 端 · 用于设计与流程对照</div></div>
+  <a class="mini" href="app.html" style="color:#b9bcbe;font-size:12px;text-decoration:none;padding:6px 12px;border:1px solid #3a3b3e;border-radius:16px">进入小程序原型 →</a>
+  <a class="mini" href="web.html#/today" style="color:#b9bcbe;font-size:12px;text-decoration:none;padding:6px 12px;border:1px solid #3a3b3e;border-radius:16px">用户端 PC 版</a>
+  <a class="mini" href="admin.html#/overview" style="background:var(--accent);color:#111;font-size:12px;text-decoration:none;padding:6px 12px;border:1px solid var(--accent);border-radius:16px;font-weight:700">进入运营管理后台 →</a>
+</header>
+<main>
+<section class="flow">
+  <div class="flowhead"><h2>推荐走查路径 <span class="n">点击页面编号直接进入</span></h2><p>每屏底部按钮可继续主路径或测试异常分支</p></div>
+  <div class="flowline"><span class="flowlabel">新用户主流程</span><div class="flowsteps"><a href="pages/p00-login.html">p00-login</a><i>→</i><a href="pages/p01-empty.html">p01-empty</a><i>→</i><a href="pages/p02-import.html">p02-import</a><i>→</i><a href="pages/p02b-parsing.html">p02b-parsing</a><i>→</i><a href="pages/p03-confirm.html">p03-confirm</a><i>→</i><a href="pages/p04-report.html">p04-report</a><i>→</i><a href="pages/p04c-decision.html">p04c-decision</a><i>→</i><a href="pages/p05b-apply.html">p05b-apply</a><i>→</i><a href="pages/p05-ledger.html">p05-ledger</a><i>→</i><a href="pages/p06-detail.html">p06-detail</a><i>→</i><a href="pages/p06b-status.html">p06b-status</a><i>→</i><a href="pages/p07-followup.html">p07-followup</a><i>→</i><a href="pages/p01-todo.html">p01-todo</a></div></div><div class="flowline"><span class="flowlabel">解析异常</span><div class="flowsteps"><a href="pages/p02-import.html">p02-import</a><i>→</i><a href="pages/p02b-parsing.html">p02b-parsing</a><i>→</i><span class="flowchoice"><a href="pages/p03b-duplicate.html">p03b-duplicate</a><em>或</em><a href="pages/p03c-fallback.html">p03c-fallback</a></span></div></div><div class="flowline"><span class="flowlabel">判重结果</span><div class="flowsteps"><a href="pages/p03b-duplicate.html">p03b-duplicate</a><i>→</i><a href="pages/p03-confirm.html">p03-confirm</a><i>→</i><a href="pages/p04-report.html">p04-report</a></div></div><div class="flowline"><span class="flowlabel">降级修复</span><div class="flowsteps"><a href="pages/p03c-fallback.html">p03c-fallback</a><i>→</i><a href="pages/p03d-requirement-edit.html">p03d-requirement-edit</a><i>→</i><a href="pages/p04-report.html">p04-report</a></div></div><div class="flowline"><span class="flowlabel">决策分流</span><div class="flowsteps"><a href="pages/p04-report.html">p04-report</a><i>→</i><a href="pages/p04c-decision.html">p04c-decision</a><i>→</i><span class="flowchoice"><a href="pages/p05b-apply.html">p05b-apply</a><em>或</em><a href="pages/p05d-stash.html">p05d-stash</a><em>或</em><a href="pages/p04b-abandon.html">p04b-abandon</a></span></div></div><div class="flowline"><span class="flowlabel">投递闭环</span><div class="flowsteps"><a href="pages/p05-ledger.html">p05-ledger</a><i>→</i><a href="pages/p06-detail.html">p06-detail</a><i>→</i><a href="pages/p06b-status.html">p06b-status</a><i>→</i><span class="flowchoice"><a href="pages/p07-followup.html">p07-followup</a><em>或</em><a href="pages/p08-review-edit.html">p08-review-edit</a></span></div></div><div class="flowline"><span class="flowlabel">异常状态</span><div class="flowsteps"><span class="flowchoice"><a href="pages/p03e-jobs-states.html">p03e-jobs-states</a><em>或</em><a href="pages/p05c-ledger-states.html">p05c-ledger-states</a><em>或</em><a href="pages/p06c-conflict.html">p06c-conflict</a><em>或</em><a href="pages/p01c-task-states.html">p01c-task-states</a></span></div></div><div class="flowline"><span class="flowlabel">复盘能力</span><div class="flowsteps"><a href="pages/p06-detail.html">p06-detail</a><i>→</i><a href="pages/p08-review-edit.html">p08-review-edit</a><i>→</i><a href="pages/p09-review-result.html">p09-review-result</a><i>→</i><a href="pages/p08b-resume-edit.html">p08b-resume-edit</a></div></div><div class="flowline"><span class="flowlabel">数据导出</span><div class="flowsteps"><a href="pages/p10-me.html">p10-me</a><i>→</i><a href="pages/p10c-export-progress.html">p10c-export-progress</a><i>→</i><a href="pages/p10d-export-result.html">p10d-export-result</a></div></div><div class="flowline"><span class="flowlabel">账号删除</span><div class="flowsteps"><a href="pages/p10-me.html">p10-me</a><i>→</i><a href="pages/p10b-delete.html">p10b-delete</a><i>→</i><a href="pages/p10e-delete-pending.html">p10e-delete-pending</a></div></div><div class="flowline"><span class="flowlabel">通知授权</span><div class="flowsteps"><a href="pages/p10-me.html">p10-me</a><i>→</i><a href="pages/p12-push.html">p12-push</a><i>→</i><a href="pages/p12b-permission.html">p12b-permission</a><i>→</i><a href="pages/p07-followup.html">p07-followup</a></div></div><div class="flowline"><span class="flowlabel">Web 导航</span><div class="flowsteps"><a href="pages/w01-ledger.html">w01-ledger</a><i>→</i><span class="flowchoice"><a href="pages/w08-today.html">w08-today</a><em>或</em><a href="pages/w03-jobs.html">w03-jobs</a><em>或</em><a href="pages/w04-compare.html">w04-compare</a><em>或</em><a href="pages/w02-insight.html">w02-insight</a><em>或</em><a href="pages/w05-resume.html">w05-resume</a><em>或</em><a href="pages/w06-review.html">w06-review</a><em>或</em><a href="pages/w07-settings.html">w07-settings</a></span></div></div>
+  <div class="notice">走查说明：登录后走主流程；解析阶段分别验证判重、规则降级和要求项编辑；报告后分别验证投递、暂存和放弃；
+  投递详情可继续状态推进、并发冲突、复盘和提醒授权。每页左上角“目录”均可返回本页。</div>
+</section>
+<h2>登录与首次使用<span class="n">2 页</span></h2><div class="grid"><a class="card" href="pages/p00-login.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p00-login.png" alt="微信登录 / 数据使用说明"><div class="t">微信登录 / 数据使用说明</div><div class="fn">p00-login.png</div></a><a class="card" href="pages/p01-empty.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p01-empty.png" alt="新用户空状态"><div class="t">新用户空状态</div><div class="fn">p01-empty.png</div></a></div><h2>岗位导入与解析<span class="n">7 页</span></h2><div class="grid"><a class="card" href="pages/p02-import.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p02-import.png" alt="粘贴导入 JD"><div class="t">粘贴导入 JD</div><div class="fn">p02-import.png</div></a><a class="card" href="pages/p02b-parsing.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p02b-parsing.png" alt="异步解析进度"><div class="t">异步解析进度</div><div class="fn">p02b-parsing.png</div></a><a class="card" href="pages/p03-confirm.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p03-confirm.png" alt="解析结果确认"><div class="t">解析结果确认</div><div class="fn">p03-confirm.png</div></a><a class="card" href="pages/p03b-duplicate.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p03b-duplicate.png" alt="疑似重复岗位确认"><div class="t">疑似重复岗位确认</div><div class="fn">p03b-duplicate.png</div></a><a class="card" href="pages/p03c-fallback.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p03c-fallback.png" alt="解析失败 / 规则模式"><div class="t">解析失败 / 规则模式</div><div class="fn">p03c-fallback.png</div></a><a class="card" href="pages/p03d-requirement-edit.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p03d-requirement-edit.png" alt="要求项编辑拆分合并"><div class="t">要求项编辑拆分合并</div><div class="fn">p03d-requirement-edit.png</div></a><a class="card" href="pages/p03e-jobs-states.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p03e-jobs-states.png" alt="岗位库加载/空/失败态"><div class="t">岗位库加载/空/失败态</div><div class="fn">p03e-jobs-states.png</div></a></div><h2>报告与决策<span class="n">3 页</span></h2><div class="grid"><a class="card" href="pages/p04-report.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p04-report.png" alt="匹配报告"><div class="t">匹配报告</div><div class="fn">p04-report.png</div></a><a class="card" href="pages/p04c-decision.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p04c-decision.png" alt="投递 / 暂存 / 放弃决策"><div class="t">投递 / 暂存 / 放弃决策</div><div class="fn">p04c-decision.png</div></a><a class="card" href="pages/p04b-abandon.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p04b-abandon.png" alt="放弃原因选择"><div class="t">放弃原因选择</div><div class="fn">p04b-abandon.png</div></a></div><h2>投递与跟进<span class="n">10 页</span></h2><div class="grid"><a class="card" href="pages/p05-ledger.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p05-ledger.png" alt="投递台账"><div class="t">投递台账</div><div class="fn">p05-ledger.png</div></a><a class="card" href="pages/p05b-apply.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p05b-apply.png" alt="创建投递"><div class="t">创建投递</div><div class="fn">p05b-apply.png</div></a><a class="card" href="pages/p05c-ledger-states.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p05c-ledger-states.png" alt="台账加载/空/失败态"><div class="t">台账加载/空/失败态</div><div class="fn">p05c-ledger-states.png</div></a><a class="card" href="pages/p05d-stash.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p05d-stash.png" alt="暂存列表"><div class="t">暂存列表</div><div class="fn">p05d-stash.png</div></a><a class="card" href="pages/p06-detail.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p06-detail.png" alt="投递详情"><div class="t">投递详情</div><div class="fn">p06-detail.png</div></a><a class="card" href="pages/p06b-status.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p06b-status.png" alt="状态推进与面试计划"><div class="t">状态推进与面试计划</div><div class="fn">p06b-status.png</div></a><a class="card" href="pages/p06c-conflict.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p06c-conflict.png" alt="并发版本冲突"><div class="t">并发版本冲突</div><div class="fn">p06c-conflict.png</div></a><a class="card" href="pages/p07-followup.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p07-followup.png" alt="跟进任务中心"><div class="t">跟进任务中心</div><div class="fn">p07-followup.png</div></a><a class="card" href="pages/p01-todo.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p01-todo.png" alt="首页待办"><div class="t">首页待办</div><div class="fn">p01-todo.png</div></a><a class="card" href="pages/p01c-task-states.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p01c-task-states.png" alt="任务加载/空/失败态"><div class="t">任务加载/空/失败态</div><div class="fn">p01c-task-states.png</div></a></div><h2>能力库与复盘<span class="n">4 页</span></h2><div class="grid"><a class="card" href="pages/p08-resume.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p08-resume.png" alt="能力库与证据"><div class="t">能力库与证据</div><div class="fn">p08-resume.png</div></a><a class="card" href="pages/p08b-resume-edit.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p08b-resume-edit.png" alt="能力条目编辑"><div class="t">能力条目编辑</div><div class="fn">p08b-resume-edit.png</div></a><a class="card" href="pages/p09-review-result.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p09-review-result.png" alt="面试复盘结果"><div class="t">面试复盘结果</div><div class="fn">p09-review-result.png</div></a><a class="card" href="pages/p08-review-edit.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p08-review-edit.png" alt="复盘编辑"><div class="t">复盘编辑</div><div class="fn">p08-review-edit.png</div></a></div><h2>我的与数据安全<span class="n">5 页</span></h2><div class="grid"><a class="card" href="pages/p10-me.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p10-me.png" alt="我的 / 账号"><div class="t">我的 / 账号</div><div class="fn">p10-me.png</div></a><a class="card" href="pages/p10b-delete.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p10b-delete.png" alt="账号删除说明"><div class="t">账号删除说明</div><div class="fn">p10b-delete.png</div></a><a class="card" href="pages/p10e-delete-pending.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p10e-delete-pending.png" alt="冷静期状态"><div class="t">冷静期状态</div><div class="fn">p10e-delete-pending.png</div></a><a class="card" href="pages/p10c-export-progress.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p10c-export-progress.png" alt="数据导出进度"><div class="t">数据导出进度</div><div class="fn">p10c-export-progress.png</div></a><a class="card" href="pages/p10d-export-result.html"><span class="pill">P0</span>
+    <img loading="lazy" src="png/p10d-export-result.png" alt="导出结果"><div class="t">导出结果</div><div class="fn">p10d-export-result.png</div></a></div><h2>P1 能力<span class="n">3 页</span></h2><div class="grid"><a class="card" href="pages/p11-combat.html"><span class="pill">P1</span>
+    <img loading="lazy" src="png/p11-combat.png" alt="单岗位作战包（P1）"><div class="t">单岗位作战包（P1）</div><div class="fn">p11-combat.png</div></a><a class="card" href="pages/p12-push.html"><span class="pill">P1</span>
+    <img loading="lazy" src="png/p12-push.png" alt="微信订阅消息（P1）"><div class="t">微信订阅消息（P1）</div><div class="fn">p12-push.png</div></a><a class="card" href="pages/p12b-permission.html"><span class="pill">P1</span>
+    <img loading="lazy" src="png/p12b-permission.png" alt="订阅未授权兜底"><div class="t">订阅未授权兜底</div><div class="fn">p12b-permission.png</div></a></div><h2>Web 用户端设计稿（非管理后台）<span class="n">8 页</span></h2><div class="notice" style="margin:0 0 10px">运营管理后台是独立入口：顶部“进入运营管理后台”，对应 admin.html。</div><div class="grid"><a class="card" href="web.html#/ledger"><span class="pill">WEB</span>
+    <img loading="lazy" src="png/w01-ledger.png" alt="投递台账"><div class="t">投递台账</div><div class="fn">w01-ledger.png · 可操作版</div></a><a class="card" href="web.html#/insights"><span class="pill">WEB</span>
+    <img loading="lazy" src="png/w02-insight.png" alt="数据看板"><div class="t">数据看板</div><div class="fn">w02-insight.png · 可操作版</div></a><a class="card" href="web.html#/jobs"><span class="pill">WEB</span>
+    <img loading="lazy" src="png/w03-jobs.png" alt="岗位库"><div class="t">岗位库</div><div class="fn">w03-jobs.png · 可操作版</div></a><a class="card" href="web.html#/compare"><span class="pill">WEB</span>
+    <img loading="lazy" src="png/w04-compare.png" alt="岗位对比"><div class="t">岗位对比</div><div class="fn">w04-compare.png · 可操作版</div></a><a class="card" href="web.html#/resume"><span class="pill">WEB</span>
+    <img loading="lazy" src="png/w05-resume.png" alt="简历版本管理"><div class="t">简历版本管理</div><div class="fn">w05-resume.png · 可操作版</div></a><a class="card" href="web.html#/review"><span class="pill">WEB</span>
+    <img loading="lazy" src="png/w06-review.png" alt="复盘中心"><div class="t">复盘中心</div><div class="fn">w06-review.png · 可操作版</div></a><a class="card" href="web.html#/settings"><span class="pill">WEB</span>
+    <img loading="lazy" src="png/w07-settings.png" alt="设置"><div class="t">设置</div><div class="fn">w07-settings.png · 可操作版</div></a><a class="card" href="web.html#/today"><span class="pill">WEB</span>
+    <img loading="lazy" src="png/w08-today.png" alt="今日任务中心"><div class="t">今日任务中心</div><div class="fn">w08-today.png · 可操作版</div></a></div>
+</main>
+</body>
+</html>

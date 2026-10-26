@@ -1,0 +1,74 @@
+<view class="screen page-enter-{{pageAnim}}" style="padding-top: {{contentTop}}px">
+  <view class="app-head">
+    <view class="icon-btn" bindtap="goToday">‹</view>
+    <view class="head-mid">
+      <text class="kicker">Applications</text>
+      <text class="head-title">投递台账</text>
+    </view>
+    <view class="icon-btn" bindtap="goImport">＋</view>
+  </view>
+
+  <view class="scroll">
+    <view class="ledger-search-row">
+      <view class="ledger-search-box">
+        <view class="search-icon"></view>
+        <input
+          class="ledger-search"
+          value="{{search}}"
+          placeholder="搜公司、岗位或备注"
+          placeholder-class="ledger-search-ph"
+          confirm-type="search"
+          bindinput="onSearch"
+        />
+        <view wx:if="{{search}}" class="search-clear" catchtap="clearSearch">×</view>
+      </view>
+      <view class="filter-icon" bindtap="showFilterHint">≡</view>
+    </view>
+
+    <view class="segmented ledger-tabs">
+      <view
+        wx:for="{{filters}}"
+        wx:key="key"
+        class="segment {{activeFilter === item.key ? 'active' : ''}}"
+        data-filter="{{item.key}}"
+        bindtap="setFilter"
+      >{{item.label}} {{item.count}}</view>
+    </view>
+
+    <skeleton wx:if="{{loading && !apps.length}}" variant="list" />
+    <state-card wx:elif="{{error}}" title="{{error}}" action-text="重试" bind:action="retry" />
+
+    <view wx:elif="{{apps.length}}" class="card ledger-list">
+      <view
+        class="app-tile"
+        wx:for="{{apps}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="goDetail"
+      >
+        <view class="avatar {{item.tone}}">{{item.initial}}</view>
+        <view class="app-tile-body">
+          <text class="title">{{item.company}}</text>
+          <text class="meta">{{item.meta}}</text>
+        </view>
+        <view class="app-tile-right">
+          <status-tag text="{{item.statusText}}" tone="{{item.statusClass}}" />
+          <text class="app-score">{{item.score}}</text>
+          <text class="app-action {{item.actionClass}}">{{item.action}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:else class="empty">
+      <view class="illus">▤</view>
+      <text class="empty-title">没有符合条件的投递</text>
+      <text class="empty-desc">换一个筛选或搜索词，或者先去岗位里记录一次投递。</text>
+      <button class="btn small" bindtap="goImport">＋ 添加岗位</button>
+    </view>
+
+    <text wx:if="{{apps.length}}" class="tiny muted ledger-note" bindtap="loadMore">{{displayText}}</text>
+  </view>
+</view>
+
+<!-- 切页间隙的加载遮罩，放在页面根节点外，不受整页淡入动画影响 -->
+<page-mask visible="{{transitionMask}}" />

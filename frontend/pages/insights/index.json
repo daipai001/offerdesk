@@ -1,0 +1,10 @@
+{
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "看板",
+  "backgroundColor": "#F1EFE8",
+  "usingComponents": {
+    "state-card": "/components/state-card/index",
+    "skeleton": "/components/skeleton/index",
+    "page-mask": "/components/page-mask/index"
+  }
+}

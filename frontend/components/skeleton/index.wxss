@@ -1,0 +1,132 @@
+.skeleton {
+  padding-top: 26rpx;
+}
+
+/* 占位块统一底色，::after 做扫光动画 */
+.sk {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12rpx;
+  background: #e6e3d9;
+}
+
+.sk::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.62) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(-100%);
+  animation: sk-shine 1.3s ease-in-out infinite;
+}
+
+@keyframes sk-shine {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.sk-kicker {
+  width: 200rpx;
+  height: 20rpx;
+}
+
+.sk-headline {
+  width: 72%;
+  height: 64rpx;
+  margin-top: 24rpx;
+  border-radius: 16rpx;
+}
+
+.sk-hero {
+  width: 100%;
+  height: 260rpx;
+  margin-top: 28rpx;
+  border-radius: 32rpx;
+}
+
+.sk-section {
+  width: 180rpx;
+  height: 32rpx;
+  margin: 30rpx 0 16rpx;
+}
+
+.sk-card {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  margin-top: 16rpx;
+  padding: 24rpx;
+  border: 1rpx solid #e7e4da;
+  border-radius: 32rpx;
+  background: #fffefa;
+  box-sizing: border-box;
+}
+
+.sk-card.tall {
+  margin-top: 8rpx;
+  padding: 30rpx;
+}
+
+.sk-avatar {
+  flex: 0 0 auto;
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+}
+
+.sk-avatar-lg {
+  flex: 0 0 auto;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 50%;
+}
+
+.sk-lines {
+  flex: 1;
+  min-width: 0;
+}
+
+.sk-line {
+  width: 80%;
+  height: 24rpx;
+}
+
+.sk-line.short {
+  width: 45%;
+  height: 20rpx;
+  margin-top: 14rpx;
+}
+
+.sk-grid {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 24rpx;
+}
+
+.sk-stat {
+  flex: 1;
+  height: 180rpx;
+  border-radius: 32rpx;
+}
+
+.sk-block {
+  width: 100%;
+  height: 220rpx;
+  margin-top: 24rpx;
+  border-radius: 32rpx;
+}
+
+.sk-block.short {
+  height: 160rpx;
+}

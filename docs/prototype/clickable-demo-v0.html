@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OfferDesk 可点击原型 v1.0（对应 PRD v0.3.8）</title>
+<style>
+:root{
+  --blue:#2b6cb0; --blue-light:#e8f1fa; --bg:#f4f6f9; --card:#ffffff;
+  --text:#1a202c; --muted:#718096; --line:#e2e8f0;
+  --green:#38a169; --orange:#dd6b20; --red:#e53e3e; --warn:#d69e2e;
+}
+*{margin:0;padding:0;box-sizing:border-box;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+body{background:#dde3ea;display:flex;justify-content:center;align-items:flex-start;padding:24px;min-height:100vh}
+#phone{width:390px;height:800px;background:var(--bg);border-radius:32px;border:10px solid #1a202c;
+  overflow:hidden;display:flex;flex-direction:column;position:relative;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+#statusbar{height:32px;background:#1a202c;color:#fff;display:flex;justify-content:space-between;align-items:center;
+  padding:0 18px;font-size:12px;flex-shrink:0}
+#screens{flex:1;position:relative;overflow:hidden}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden}
+.screen.active{display:flex}
+.scroll{flex:1;overflow-y:auto;padding:14px}
+.scroll::-webkit-scrollbar{width:0}
+#tabbar{height:56px;background:#fff;border-top:1px solid var(--line);display:flex;flex-shrink:0}
+#tabbar button{flex:1;background:none;border:none;font-size:11px;color:var(--muted);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:2px;cursor:pointer}
+#tabbar button .ico{font-size:20px}
+#tabbar button.on{color:var(--blue)}
+.pagehead{background:#fff;padding:14px 16px 10px;border-bottom:1px solid var(--line);flex-shrink:0}
+.pagehead h1{font-size:17px;display:flex;align-items:center;gap:8px}
+.pagehead .sub{font-size:12px;color:var(--muted);margin-top:3px}
+.back{border:none;background:none;font-size:20px;cursor:pointer;color:var(--text);width:28px}
+.card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.card h3{font-size:14px;margin-bottom:8px}
+.card p,.card li{font-size:13px;color:var(--text);line-height:1.6}
+.muted{color:var(--muted);font-size:12px}
+.btn{display:block;width:100%;padding:12px;border:none;border-radius:10px;font-size:15px;cursor:pointer;margin-top:10px}
+.btn.primary{background:var(--blue);color:#fff}
+.btn.ghost{background:var(--blue-light);color:var(--blue)}
+.btn.danger{background:#fde8e8;color:var(--red)}
+.btn.plain{background:#edf2f7;color:var(--text)}
+.btn.small{width:auto;display:inline-block;padding:6px 14px;font-size:13px;margin:0}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;margin:2px 4px 2px 0}
+.tag.blue{background:var(--blue-light);color:var(--blue)}
+.tag.green{background:#e6f7ef;color:var(--green)}
+.tag.orange{background:#fef3e6;color:var(--orange)}
+.tag.red{background:#fde8e8;color:var(--red)}
+.tag.gray{background:#edf2f7;color:var(--muted)}
+.tag.warn{background:#fdf6e3;color:var(--warn)}
+.list-item{background:#fff;border-radius:10px;padding:12px 14px;margin-bottom:8px;cursor:pointer;
+  display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.list-item:active{background:var(--blue-light)}
+.list-item .t{font-size:14px;font-weight:600}
+.list-item .s{font-size:12px;color:var(--muted);margin-top:2px}
+.score{font-size:22px;font-weight:700;color:var(--blue)}
+textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;
+  font-size:13px;resize:vertical;background:#fff;font-family:inherit}
+textarea:focus,input:focus{outline:1px solid var(--blue)}
+.bar-row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.bar-label{width:96px;font-size:12px;flex-shrink:0}
+.bar-track{flex:1;height:8px;background:#edf2f7;border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px}
+.bar-val{width:34px;font-size:12px;text-align:right;flex-shrink:0}
+.check{display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-size:13px;line-height:1.5}
+.check .dot{width:18px;height:18px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  font-size:11px;color:#fff;margin-top:1px}
+.ok .dot{background:var(--green)} .miss .dot{background:var(--red)} .part .dot{background:var(--warn)}
+.modal-mask{position:absolute;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:20}
+.modal-mask.show{display:flex}
+.sheet{background:#fff;width:100%;border-radius:16px 16px 0 0;padding:16px 16px 24px}
+.sheet h3{font-size:15px;margin-bottom:10px}
+.choice{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer;font-size:13px}
+.choice:active{background:var(--blue-light)}
+.choice b{font-size:14px}
+.timeline{border-left:2px solid var(--line);margin-left:6px;padding-left:14px}
+.timeline .ev{margin-bottom:14px;position:relative}
+.timeline .ev::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--blue);
+  position:absolute;left:-20px;top:5px}
+.timeline .ev .t{font-size:13px;font-weight:600}
+.timeline .ev .s{font-size:11px;color:var(--muted)}
+.toast{position:absolute;left:50%;top:120px;transform:translateX(-50%);background:rgba(26,32,44,.9);color:#fff;
+  padding:10px 18px;border-radius:8px;font-size:13px;z-index:99;display:none;white-space:nowrap}
+#docnote{width:320px;margin-left:24px;color:#333;font-size:13px;line-height:1.8}
+#docnote h2{font-size:16px;margin-bottom:8px}
+#docnote code{background:#fff;padding:1px 6px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+<div id="phone">
+  <div id="statusbar"><span>9:41</span><span>OfferDesk 原型</span><span>100%</span></div>
+  <div id="screens">
+
+    <!-- S01 登录 -->
+    <div class="screen" id="scr-login">
+      <div class="scroll" style="display:flex;flex-direction:column;justify-content:center;padding:32px">
+        <div style="text-align:center;margin-bottom:28px">
+          <div style="font-size:48px">🎯</div>
+          <h1 style="font-size:22px;margin-top:8px">OfferDesk</h1>
+          <p class="muted" style="margin-top:6px">求职投递作战台 · 以「我的投递」为中心</p>
+        </div>
+        <div class="card">
+          <p style="font-size:12px;color:var(--muted)">
+            登录即表示同意<b>数据使用说明</b>：你的 JD 原文、投递记录与能力数据仅用于为你本人提供分析与提醒服务，
+            可随时导出或删除；删除后进入 7 天冷静期，随后物理删除。</p>
+          <label class="check" style="margin-top:10px"><input type="checkbox" id="agreeChk" checked>
+            <span>我已阅读并同意数据使用说明</span></label>
+        </div>
+        <button class="btn primary" onclick="login()">微信一键登录（code2Session）</button>
+        <p class="muted" style="text-align:center;margin-top:12px">原型演示：登录后进入首页</p>
+      </div>
+    </div>
+
+    <!-- S02 首页/岗位 -->
+    <div class="screen" id="scr-home">
+      <div class="pagehead"><h1>岗位</h1>
+        <div class="sub">粘贴 JD，3 分钟内看到第一份匹配分析</div></div>
+      <div class="scroll">
+        <div class="card" style="background:linear-gradient(135deg,#2b6cb0,#4a90d9);color:#fff">
+          <h3 style="color:#fff">＋ 新建岗位</h3>
+          <p style="color:#dce9f7;font-size:12px">粘贴 JD 文本 → 自动解析 → 匹配分析 → 决策</p>
+          <button class="btn" style="background:#fff;color:var(--blue);margin-top:10px" onclick="go('jd-input')">开始粘贴 JD</button>
+        </div>
+        <div class="card" style="display:flex;justify-content:space-around;text-align:center;padding:12px">
+          <div><div class="score" id="stat-jobs">0</div><div class="muted">岗位</div></div>
+          <div><div class="score" id="stat-apps" style="color:var(--green)">0</div><div class="muted">投递中</div></div>
+          <div><div class="score" id="stat-tasks" style="color:var(--orange)">0</div><div class="muted">待办任务</div></div>
+          <div><div class="score" id="stat-stash" style="color:var(--warn)">0</div><div class="muted">暂存</div></div>
+        </div>
+        <h3 style="font-size:14px;margin:4px 0 8px">最近岗位</h3>
+        <div id="home-jobs"></div>
+        <p class="muted" style="text-align:center;padding:8px" id="home-empty">还没有岗位，先粘贴一段 JD 吧</p>
+      </div>
+    </div>
+
+    <!-- S03 粘贴 JD -->
+    <div class="screen" id="scr-jd-input">
+      <div class="pagehead"><h1><button class="back" onclick="go('home')">‹</button>新建岗位</h1>
+        <div class="sub">P0 仅支持粘贴 JD 文本；链接抓取与截图 OCR 在 P1</div></div>
+      <div class="scroll">
+        <div class="card">
+          <h3>① JD 原文（必填，原文不改写）</h3>
+          <textarea id="jd-text" rows="7" placeholder="粘贴职位描述文本……&#10;例如：后端开发工程师 · 杭州 · 15-25K&#10;要求：本科及以上，3 年 Java 经验，熟悉 Spring Boot / MySQL / Redis……"></textarea>
+        </div>
+        <div class="card">
+          <h3>② 来源标记</h3>
+          <select id="jd-source" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;font-size:13px">
+            <option>Boss直聘</option><option>牛客网</option><option>官网</option><option>内推</option><option>其他</option>
+          </select>
+          <p class="muted" style="margin-top:6px">解析后系统会保存原文快照，低置信度字段标为「待确认」。</p>
+        </div>
+        <button class="btn primary" onclick="parseJD()">保存并解析</button>
+        <button class="btn plain" onclick="fillSample()">填入示例 JD</button>
+      </div>
+    </div>
+
+    <!-- S04 解析中 -->
+    <div class="screen" id="scr-parsing">
+      <div class="pagehead"><h1><button class="back" onclick="go('home')">‹</button>解析中</h1></div>
+      <div class="scroll" style="text-align:center;padding-top:80px">
+        <div style="font-size:44px;animation:pulse 1.2s infinite">⚙️</div>
+        <p style="font-size:14px;margin-top:14px" id="parse-msg">调用模型解析 JD 结构…</p>
+        <div class="bar-track" style="margin:18px 40px;height:10px;border-radius:5px">
+          <div class="bar-fill" id="parse-bar" style="width:0%;background:var(--blue);transition:width .4s"></div>
+        </div>
+        <p class="muted" style="margin-top:10px">接口约定：POST /jobs → 202，轮询 /jobs/{id}/parse-progress</p>
+      </div>
+    </div>
+
+    <!-- S05 解析确认 -->
+    <div class="screen" id="scr-confirm">
+      <div class="pagehead"><h1><button class="back" onclick="go('home')">‹</button>确认解析结果</h1>
+        <div class="sub">低置信度字段已标「待确认」，修正会记入人工修正日志</div></div>
+      <div class="scroll">
+        <div class="card">
+          <div class="bar-row"><span class="bar-label">公司 <span class="tag orange">待确认</span></span>
+            <input type="text" id="cf-company" style="flex:1"></div>
+          <div class="bar-row"><span class="bar-label">岗位</span><input type="text" id="cf-title" style="flex:1"></div>
+          <div class="bar-row"><span class="bar-label">城市</span><input type="text" id="cf-city" style="flex:1"></div>
+          <div class="bar-row"><span class="bar-label">截止日期</span><input type="text" id="cf-ddl" style="flex:1"></div>
+        </div>
+        <div class="card">
+          <h3>要求项（带权重与原文定位）</h3>
+          <div id="cf-reqs"></div>
+          <p class="muted">置信度 &lt; 0.8 的项需要人工确认后才计入匹配。</p>
+        </div>
+        <button class="btn primary" onclick="confirmParse()">确认并生成匹配报告</button>
+        <button class="btn plain" onclick="toast('原文已保留，可返回重新解析')">查看 JD 原文</button>
+      </div>
+    </div>
+
+    <!-- S06 匹配报告 -->
+    <div class="screen" id="scr-report">
+      <div class="pagehead"><h1><button class="back" onclick="go('home')">‹</button>匹配报告</h1>
+        <div class="sub" id="rp-sub"></div></div>
+      <div class="scroll">
+        <div class="card" style="text-align:center">
+          <div class="muted">岗位匹配分（与历史策略信号分开）</div>
+          <div class="score" style="font-size:40px" id="rp-score">—</div>
+          <div id="rp-cap" class="tag orange"></div>
+          <div class="muted" style="margin-top:6px">raw 82 → 硬门槛封顶 75 · 每一项子分数均可按公开公式复算</div>
+        </div>
+        <div class="card">
+          <h3>覆盖情况</h3>
+          <div class="bar-row"><span class="bar-label">技能匹配</span>
+            <div class="bar-track"><div class="bar-fill" style="width:86%;background:var(--green)"></div></div><span class="bar-val">86</span></div>
+          <div class="bar-row"><span class="bar-label">经历相关</span>
+            <div class="bar-track"><div class="bar-fill" style="width:80%;background:var(--green)"></div></div><span class="bar-val">80</span></div>
+          <div class="bar-row"><span class="bar-label">学历/证书</span>
+            <div class="bar-track"><div class="bar-fill" style="width:90%;background:var(--green)"></div></div><span class="bar-val">90</span></div>
+          <div class="bar-row"><span class="bar-label">城市/时间</span>
+            <div class="bar-track"><div class="bar-fill" style="width:60%;background:var(--warn)"></div></div><span class="bar-val">60</span></div>
+        </div>
+        <div class="card">
+          <h3>逐项判定（证据化）</h3>
+          <div id="rp-items"></div>
+        </div>
+        <div class="card" style="background:#fffdf0;border:1px solid #f2e6b3">
+          <p style="font-size:12px">💡 <b>建议（单条、有证据）：</b>JD 要求「熟悉 Redis 缓存设计」，你的项目库中
+            xiaoyuanhuzhu 使用了 Redis 但未体现缓存策略，建议补充一条「缓存击穿防护」相关描述。</p>
+        </div>
+        <p class="muted" style="text-align:center;margin-bottom:6px">三选一决策 · 暂存不建投递、不进漏斗分母</p>
+        <button class="btn primary" onclick="decide('apply')">✅ 投递（创建投递记录）</button>
+        <button class="btn ghost" onclick="decide('stash')">⏸ 暂存（放进暂存列表）</button>
+        <button class="btn danger" onclick="decide('drop')">✖ 放弃（选择原因）</button>
+      </div>
+    </div>
+
+    <!-- S07 投递列表 -->
+    <div class="screen" id="scr-apps">
+      <div class="pagehead"><h1>我的投递</h1>
+        <div class="sub">阶段只看 application_events，状态是事件重放结果</div></div>
+      <div class="scroll" id="app-list"></div>
+    </div>
+
+    <!-- S08 投递详情 -->
+    <div class="screen" id="scr-app-detail">
+      <div class="pagehead"><h1><button class="back" onclick="go('apps')">‹</button>投递详情</h1>
+        <div class="sub" id="ad-sub"></div></div>
+      <div class="scroll">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><div class="t" style="font-size:15px;font-weight:700" id="ad-company"></div>
+              <div class="muted" id="ad-title"></div></div>
+            <span id="ad-status" class="tag blue" style="font-size:13px;padding:4px 12px"></span>
+          </div>
+          <p class="muted" style="margin-top:8px">投递时间：<span id="ad-time"></span> · 匹配分快照 <b id="ad-score"></b></p>
+        </div>
+        <div class="card">
+          <h3>时间线（事件流 · 唯一事实源）</h3>
+          <div class="timeline" id="ad-events"></div>
+        </div>
+        <div class="card">
+          <h3>推进状态</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <button class="btn small ghost" onclick="advance('WRITTEN_TEST')">📝 笔试</button>
+            <button class="btn small ghost" onclick="advance('INTERVIEW_SCHEDULED')">📅 约面试</button>
+            <button class="btn small ghost" onclick="advance('OFFER')">🎉 Offer</button>
+            <button class="btn small plain" onclick="advance('DECLINED')">🚫 已被拒</button>
+            <button class="btn small plain" onclick="advance('NO_RESPONSE')">😴 无回应(非终态)</button>
+          </div>
+          <p class="muted" style="margin-top:8px">推进用 If-Match 版本控制，并发冲突返回 40903。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- S09 任务中心 -->
+    <div class="screen" id="scr-tasks">
+      <div class="pagehead"><h1>任务中心</h1>
+        <div class="sub">站内为主通道 · 微信订阅消息为可失败增强（≤2 条/日）</div></div>
+      <div class="scroll" id="task-list"></div>
+    </div>
+
+    <!-- S10 暂存列表 -->
+    <div class="screen" id="scr-stash">
+      <div class="pagehead"><h1>暂存列表</h1>
+        <div class="sub">jobs.decision=STASH · 不建投递、不进漏斗、不生成任务</div></div>
+      <div class="scroll" id="stash-list"></div>
+    </div>
+
+    <!-- S11 我的 -->
+    <div class="screen" id="scr-me">
+      <div class="pagehead"><h1>我的</h1></div>
+      <div class="scroll">
+        <div class="card" style="display:flex;gap:12px;align-items:center">
+          <div style="width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;display:flex;
+            align-items:center;justify-content:center;font-size:20px">J</div>
+          <div><div style="font-weight:700">JT</div><div class="muted">微信登录 · 海投期（P0 主场景）</div></div>
+        </div>
+        <div class="card">
+          <h3>提醒设置（reminder_settings）</h3>
+          <div id="me-reminders"></div>
+        </div>
+        <div class="card">
+          <h3>数据与安全</h3>
+          <div class="list-item" style="box-shadow:none;padding:8px 0" onclick="toast('原型：导出走异步 exports 任务')">
+            <span>📦 导出我的数据</span><span class="muted">›</span></div>
+          <div class="list-item" style="box-shadow:none;padding:8px 0" onclick="showSheet('purge')">
+            <span style="color:var(--red)">🗑 注销账号（7 天冷静期）</span><span class="muted">›</span></div>
+        </div>
+        <button class="btn plain" onclick="toast('原型演示退出，数据保留在 localStorage')">退出登录</button>
+        <p class="muted" style="text-align:center;margin-top:10px">原型 v1.0 · 对应 PRD v0.3.8 / 接口 v1.8.1 / schema v1.8.1</p>
+      </div>
+    </div>
+
+    <div class="modal-mask" id="sheet-mask"><div class="sheet" id="sheet-body"></div></div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <div id="tabbar">
+    <button data-tab="home" class="on" onclick="go('home')"><span class="ico">💼</span>岗位</button>
+    <button data-tab="apps" onclick="go('apps')"><span class="ico">📨</span>投递</button>
+    <button data-tab="tasks" onclick="go('tasks')"><span class="ico">🔔</span>任务</button>
+    <button data-tab="me" onclick="go('me')"><span class="ico">👤</span>我的</button>
+  </div>
+</div>
+
+<div id="docnote">
+  <h2>OfferDesk 可点击原型</h2>
+  <p style="background:#fff8d8;border:1px solid #eadb91;border-radius:8px;padding:10px;margin-bottom:12px">
+    <b>版本提示：</b>这是仅覆盖主流程的旧版演示。完整 42 屏及异常分支请打开
+    <a href="app.html" style="color:var(--blue);font-weight:700">打开可操作原型 →</a></p>
+  <p><b>怎么用：</b>左侧手机里所有蓝色按钮、列表项、状态按钮都可以点。完整链路：<br>
+  1️⃣ 微信登录 → 2️⃣ 粘贴 JD（可点「填入示例 JD」）→ 3️⃣ 解析确认 → 4️⃣ 匹配报告 → 5️⃣ 投/暂存/放弃 → 6️⃣ 在「投递」里推进状态 → 7️⃣ 任务中心自动生成跟进任务。</p>
+  <p><b>技术说明：</b>单文件 HTML，数据存 localStorage（刷新不丢），对应 PRD v0.3.8 的 P0 主流程；可点「清空原型数据」重置。</p>
+  <p style="margin-top:12px">
+    <button class="btn small plain" onclick="resetData()">清空原型数据</button></p>
+</div>
+
+<script>
+const TAB_OF={home:'home',apps:'apps',appdetail:'apps',tasks:'tasks',stash:'home',me:'me',
+  'jd-input':'home',confirm:'home',report:'home',parsing:'home'};
+const S={user:null,jobs:[],apps:[],tasks:[],nextId:1000};
+function save(){localStorage.setItem('offerdesk_proto',JSON.stringify(S))}
+function load(){try{Object.assign(S,JSON.parse(localStorage.getItem('offerdesk_proto')||'{}'))}catch(e){}}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';
+  clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',1800)}
+function go(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('scr-'+name).classList.add('active');
+  const tab=TAB_OF[name]||'home';
+  document.querySelectorAll('#tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  if(name==='home')renderHome();if(name==='apps')renderApps();if(name==='tasks')renderTasks();
+  if(name==='stash')renderStash();if(name==='me')renderMe();
+}
+const STATUS_TXT={APPLIED:'已投递',WRITTEN_TEST:'笔试',INTERVIEW_SCHEDULED:'已约面试',OFFER:'Offer',
+  DECLINED:'已被拒',NO_RESPONSE:'无回应'};
+function login(){S.user={id:1024,name:'JT'};save();go('home');toast('登录成功（mock code2Session）')}
+function fillSample(){
+  document.getElementById('jd-text').value=
+`后端开发工程师（校招）｜杭州｜15-25K·14薪
+岗位职责：
+1. 参与招聘业务系统的后端开发与性能优化；
+2. 负责高并发场景下的接口设计与缓存方案落地。
+任职要求：
+1. 本科及以上学历，计算机相关专业；
+2. 熟悉 Java / Spring Boot，有 MySQL 与 Redis 实战经验；
+3. 了解消息队列与分布式缓存设计；
+4. 有实习或校园项目经验者优先。
+截止时间：2026-11-15`}
+function parseJD(){
+  const raw=document.getElementById('jd-text').value.trim();
+  if(raw.length<20){toast('JD 内容太短，粘贴完整职位描述');return}
+  S.parsing={raw,source:document.getElementById('jd-source').value};
+  go('parsing');
+  const steps=[['调用模型解析 JD 结构…',25],['抽取要求项与权重…',55],['计算置信度与原文定位…',80],['完成',100]];
+  let i=0;(function step(){
+    if(i>=steps.length){buildParsed();return}
+    document.getElementById('parse-msg').textContent=steps[i][0];
+    document.getElementById('parse-bar').style.width=steps[i][1]+'%';i++;setTimeout(step,700);
+  })();
+}
+function buildParsed(){
+  S.parsed={company:'字节跳动',title:'后端开发工程师',city:'杭州',ddl:'2026-11-15',
+    reqs:[{t:'本科及以上',w:8,conf:0.95},{t:'熟悉 Java / Spring Boot',w:9,conf:0.92},
+      {t:'MySQL 与 Redis 实战经验',w:8,conf:0.88},{t:'了解分布式缓存设计',w:6,conf:0.62},
+      {t:'有实习或项目经验',w:5,conf:0.90}]};
+  document.getElementById('cf-company').value=S.parsed.company;
+  document.getElementById('cf-title').value=S.parsed.title;
+  document.getElementById('cf-city').value=S.parsed.city;
+  document.getElementById('cf-ddl').value=S.parsed.ddl;
+  document.getElementById('cf-reqs').innerHTML=S.parsed.reqs.map(r=>
+    `<div class="bar-row"><span class="bar-label">${r.conf<0.8?'<span class=tag orange style="display:inline-block">待确认</span>':''}${r.t}</span>
+     <div class="bar-track"><div class="bar-fill" style="width:${r.conf*100}%;background:${r.conf<0.8?'var(--warn)':'var(--green)'}"></div></div>
+     <span class="bar-val">${(r.conf*100)|0}</span></div>`).join('');
+  go('confirm');
+}
+function confirmParse(){
+  S.parsed.company=document.getElementById('cf-company').value;
+  S.parsed.title=document.getElementById('cf-title').value;
+  const j={id:S.nextId++,company:S.parsed.company,title:S.parsed.title,city:S.parsed.city,
+    ddl:S.parsed.ddl,source:S.parsing.source,raw:S.parsing.raw,decision:'REPORTED',created:now()};
+  S.jobs.unshift(j);
+  document.getElementById('rp-sub').textContent=j.company+' · '+j.title+' · 来源:'+j.source;
+  document.getElementById('rp-score').textContent='75';
+  document.getElementById('rp-cap').textContent='⚠ 因「分布式缓存设计」未覆盖触发硬门槛封顶（raw 82）';
+  document.getElementById('rp-items').innerHTML=[
+    ['ok','Java / Spring Boot','resume_items #12：xiaoyuanhuzhu 后端使用 Spring Boot 3'],
+    ['ok','MySQL 实战','resume_items #9： sport-system EF Code First + MySQL 映射经验'],
+    ['part','Redis 实战','仅在项目栈中出现，未体现缓存策略设计'],
+    ['miss','分布式缓存设计','能力库无匹配条目（硬门槛触发封顶）'],
+    ['ok','实习/项目经验','resume_items #3：两段校园项目']
+  ].map(([c,t,e])=>`<div class="check ${c}"><span class="dot">${c==='ok'?'✓':c==='part'?'◐':'✕'}</span>
+    <span><b style="font-size:13px">${t}</b><br><span class="muted">${e}</span></span></div>`).join('');
+  S.pendingReport=j.id;save();go('report');
+}
+function decide(d){
+  const j=S.jobs.find(x=>x.id===S.pendingReport);if(!j)return;
+  if(d==='stash'){j.decision='STASH';j.stash_at=now();toast('已暂存：不建投递、不进漏斗、不生成任务')}
+  else if(d==='drop'){
+    openSheet(`<h3>放弃原因（必选）</h3>
+      ${['城市/地点不合适','薪资低于预期','方向不匹配','已有更好选择','其他'].map(r=>
+      `<div class="choice" onclick="dropJob(${j.id},'${r}')">${r}</div>`).join('')}`);return}
+  else{
+    j.decision='APPLIED';
+    const a={id:S.nextId++,job_id:j.id,status:'APPLIED',version:1,applied_at:now(),score:75,
+      events:[{st:'APPLIED',at:now(),note:'创建投递，记录匹配分快照 75'}]};
+    S.apps.unshift(a);
+    genTasks(a);
+    toast('投递已创建，跟进任务已放入任务中心');
+  }
+  save();go('home');
+}
+function dropJob(id,reason){const j=S.jobs.find(x=>x.id===id);j.decision='DROPPED';j.drop_reason=reason;
+  closeSheet();save();go('home');toast('已放弃：'+reason)}
+function genTasks(a){
+  const base=new Date();
+  S.tasks.push(
+    {id:S.nextId++,app_id:a.id,type:'FOLLOW_UP',title:'投递 48h 未回音 → 催进度',due:fmt(base,2/24)},
+    {id:S.nextId++,app_id:a.id,type:'THANK_LETTER',title:'发送感谢信（面试后 2h 内）',due:fmt(base,0.1/24)},
+    {id:S.nextId++,app_id:a.id,type:'SILENT_21D',title:'沉默 21 天 → 标记无回应',due:fmt(base,21)}
+  );
+}
+function now(){return new Date().toISOString().slice(0,16).replace('T',' ')}
+function fmt(base,days){const d=new Date(base.getTime()+days*864e5);return d.toISOString().slice(0,10)+' '+d.toTimeString().slice(0,5)}
+function renderHome(){
+  document.getElementById('stat-jobs').textContent=S.jobs.length;
+  document.getElementById('stat-apps').textContent=S.apps.filter(a=>!['OFFER','DECLINED'].includes(a.status)).length;
+  document.getElementById('stat-tasks').textContent=S.tasks.filter(t=>!t.done).length;
+  document.getElementById('stat-stash').textContent=S.jobs.filter(j=>j.decision==='STASH').length;
+  const box=document.getElementById('home-jobs');
+  box.innerHTML=S.jobs.map(j=>{
+    const tag=j.decision==='STASH'?'<span class="tag warn">暂存</span>':
+      j.decision==='DROPPED'?'<span class="tag gray">已放弃</span>':
+      j.decision==='APPLIED'?'<span class="tag blue">已投递</span>':'<span class="tag orange">待决策</span>';
+    return `<div class="list-item" onclick="${j.decision==='REPORTED'?'toast(\'请先完成决策：重新走一遍解析确认后生成报告\')':
+      j.decision==='APPLIED'?`openAppOf(${j.id})`:`toast('状态：'+j.decision)`}">
+      <div><div class="t">${j.company}</div><div class="s">${j.title} · ${j.city} · 截止 ${j.ddl}</div></div>${tag}</div>`}).join('');
+  document.getElementById('home-empty').style.display=S.jobs.length?'none':'block';
+  document.getElementById('tabbar').children[0].onclick=null;
+}
+function openAppOf(jobId){const a=S.apps.find(x=>x.job_id===jobId);if(a)openApp(a.id)}
+function renderApps(){
+  const box=document.getElementById('app-list');
+  box.innerHTML=S.apps.length?S.apps.map(a=>{
+    const j=S.jobs.find(x=>x.id===a.job_id);
+    return `<div class="list-item" onclick="openApp(${a.id})">
+      <div><div class="t">${j.company}</div><div class="s">${j.title} · ${a.events.length} 条事件 · 更新 ${a.events[a.events.length-1].at}</div></div>
+      <span class="tag ${a.status==='OFFER'?'green':a.status==='DECLINED'?'red':'blue'}">${STATUS_TXT[a.status]}</span></div>`}).join('')
+    :'<p class="muted" style="text-align:center;padding:40px">暂无投递 · 从「岗位」新建并决策「投递」</p>';
+}
+let curApp=null;
+function openApp(id){curApp=id;const a=S.apps.find(x=>x.id===id),j=S.jobs.find(x=>x.id===a.job_id);
+  document.getElementById('ad-sub').textContent=j.company+' · '+j.title;
+  document.getElementById('ad-company').textContent=j.company;
+  document.getElementById('ad-title').textContent=j.title+' · '+j.city;
+  const st=document.getElementById('ad-status');
+  st.textContent=STATUS_TXT[a.status]+(a.status==='NO_RESPONSE'?' · 可重新激活':'');
+  st.className='tag '+(a.status==='OFFER'?'green':a.status==='DECLINED'?'red':'blue');
+  document.getElementById('ad-time').textContent=a.applied_at;
+  document.getElementById('ad-score').textContent=a.score;
+  document.getElementById('ad-events').innerHTML=a.events.map(e=>
+    `<div class="ev"><div class="t">${STATUS_TXT[e.st]||e.st}</div><div class="s">${e.at} · ${e.note}</div></div>`).join('');
+  go('appdetail');
+}
+function advance(st){
+  const a=S.apps.find(x=>x.id===curApp);a.version++;a.status=st;
+  a.events.push({st,at:now(),note:'人工推进（If-Match v'+a.version+'）'});
+  if(st==='INTERVIEW_SCHEDULED')S.tasks.push({id:S.nextId++,app_id:a.id,type:'INTERVIEW_PREP',
+    title:'面试准备 + 面试后 2h 感谢信',due:fmt(new Date(),1)});
+  save();openApp(a.id);toast('状态推进：'+STATUS_TXT[st]);
+}
+function renderTasks(){
+  const box=document.getElementById('task-list');
+  const open=S.tasks.filter(t=>!t.done),done=S.tasks.filter(t=>t.done);
+  const item=t=>{const a=S.apps.find(x=>x.id===t.app_id),j=a&&S.jobs.find(x=>x.id===a.job_id);
+    return `<div class="list-item" onclick="this.remove();markTask(${t.id})" >
+      <div><div class="t">${t.title}</div><div class="s">${j?j.company+' · ':''}到期 ${t.due} · ${t.type}</div></div>
+      <span class="tag ${t.done?'green':'orange'}">${t.done?'已完成':'待办'}</span></div>`};
+  box.innerHTML=open.map(item).join('')+
+    (done.length?'<h3 style="font-size:13px;margin:10px 0 8px;color:var(--muted)">已完成</h3>'+done.map(item).join(''):'')+
+    (!S.tasks.length?'<p class="muted" style="text-align:center;padding:40px">暂无任务</p>':'');
+}
+function markTask(id){const t=S.tasks.find(x=>x.id===id);t.done=true;save();renderTasks();
+  toast('已完成 · 完成率 '+(S.tasks.filter(t=>t.done).length/S.tasks.length*100).toFixed(0)+'%')}
+function renderStash(){
+  const list=S.jobs.filter(j=>j.decision==='STASH');
+  document.getElementById('stash-list').innerHTML=list.length?list.map(j=>
+    `<div class="list-item" onclick="stashToReport(${j.id})">
+     <div><div class="t">${j.company}</div><div class="s">${j.title} · 暂存于 ${j.stash_at}</div></div>
+     <span class="tag blue">生成报告 ›</span></div>`).join('')
+   :'<p class="muted" style="text-align:center;padding:40px">暂存列表为空 · 在匹配报告页选择「暂存」</p>';
+}
+function stashToReport(id){S.pendingReport=id;const j=S.jobs.find(x=>x.id);
+  document.getElementById('rp-sub').textContent=j.company+' · '+j.title+' · 来源:'+j.source;
+  document.getElementById('rp-score').textContent='75';
+  document.getElementById('rp-cap').textContent='⚠ 因「分布式缓存设计」未覆盖触发硬门槛封顶（raw 82）';
+  go('report')}
+const REM=[['截止提醒','防止错过投递/笔试截止',1],['沉默 48h 提醒','催进度建议',1],['7 日无回应提醒','可重新激活或归档',1],['感谢信提醒','面试后 2 小时内',0]];
+function renderMe(){
+  document.getElementById('me-reminders').innerHTML=REM.map((r,i)=>
+   `<label class="check" style="border-bottom:1px solid var(--line);padding-bottom:8px">
+    <input type="checkbox" ${r[2]?'checked':''} onchange="toast('${r[0]}：站内恒开 · 微信订阅 ≤2 条/日')">
+    <span><b style="font-size:13px">${r[0]}</b><br><span class="muted">${r[1]}</span></span></label>`).join('');
+}
+function openSheet(html){document.getElementById('sheet-body').innerHTML=html;
+  document.getElementById('sheet-mask').classList.add('show')}
+function closeSheet(){document.getElementById('sheet-mask').classList.remove('show')}
+document.getElementById('sheet-mask').addEventListener('click',e=>{if(e.target.id==='sheet-mask')closeSheet()});
+function showSheet(k){if(k==='purge')openSheet(`<h3>注销账号</h3>
+  <p style="font-size:13px;color:var(--muted);margin-bottom:10px">进入 <b>7 天冷静期</b>，期间可撤销；冷静期后执行
+  <code>purge_user()</code>：业务数据物理删除、审计日志匿名化为 user_id=0、分析日志清空。</p>
+  <button class="btn danger" onclick="closeSheet();toast('原型：已提交注销，进入冷静期（可撤销）')">确认申请注销</button>
+  <button class="btn plain" onclick="closeSheet()">取消</button>`)}
+function resetData(){localStorage.removeItem('offerdesk_proto');S.jobs=[];S.apps=[];S.tasks=[];S.user=null;
+  go('login');toast('原型数据已清空')}
+load();
+go(S.user?'home':'login');
+</script>
+</body>
+</html>

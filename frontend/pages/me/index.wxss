@@ -1,0 +1,255 @@
+page {
+  background: var(--paper);
+}
+
+.screen {
+  min-height: 100vh;
+  background: var(--paper);
+  box-sizing: border-box;
+}
+
+.app-head {
+  display: grid;
+  grid-template-columns: 68rpx 1fr 68rpx;
+  align-items: center;
+  gap: 16rpx;
+  padding: 26rpx 36rpx 18rpx;
+}
+
+.icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  color: var(--ink);
+  font-size: 46rpx;
+  line-height: 1;
+}
+
+.icon-btn.dots {
+  font-size: 36rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+
+.head-mid {
+  text-align: center;
+}
+
+.kicker {
+  display: block;
+  color: var(--muted);
+  font-size: 18rpx;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.head-title {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 32rpx;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.scroll {
+  padding: 0 36rpx calc(210rpx + env(safe-area-inset-bottom));
+}
+
+.profile-card {
+  padding: 26rpx;
+}
+
+.profile-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 24rpx;
+}
+
+.profile-body {
+  padding-top: 4rpx;
+}
+
+/* 头像列：普通 view 布局 + 透明按钮覆盖，避免原生 button 影响对齐 */
+.profile-avatar-col {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+}
+
+.profile-avatar-wrap {
+  position: relative;
+  width: 112rpx;
+  height: 112rpx;
+}
+
+.avatar-picker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+}
+
+.avatar-picker::after {
+  border: none;
+}
+
+.avatar-edit {
+  margin-top: 10rpx;
+  color: var(--muted);
+  font-size: 18rpx;
+}
+
+.profile-form {
+  margin-top: 22rpx;
+  padding-top: 6rpx;
+  border-top: 1rpx solid var(--line);
+}
+
+.profile-field {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.profile-field-label {
+  flex: 0 0 auto;
+  width: 90rpx;
+  color: var(--muted);
+  font-size: 21rpx;
+}
+
+.profile-field-input {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 25rpx;
+}
+
+.profile-save-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 原生 button 自带宽度和自动外边距，这里强制整宽 */
+  width: 100% !important;
+  height: 80rpx;
+  margin: 22rpx 0 0 !important;
+  padding: 0;
+  border-radius: 999rpx;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 24rpx;
+  font-weight: 700;
+  line-height: 80rpx;
+}
+
+.profile-save-btn::after {
+  border: none;
+}
+
+.profile-note {
+  display: block;
+  margin-top: 12rpx;
+  color: var(--muted);
+  font-size: 18rpx;
+  text-align: center;
+}
+
+.profile-avatar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 50%;
+  background: var(--paper-2);
+  color: var(--ink);
+  font-family: 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+  font-size: 46rpx;
+  font-weight: 700;
+  overflow: hidden;
+}
+
+.profile-image {
+  flex: none;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 50%;
+}
+
+.profile-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-name {
+  display: block;
+  font-size: 38rpx;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.profile-sub {
+  display: block;
+  margin-top: 8rpx;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 21rpx;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-hint {
+  display: block;
+  margin-top: 10rpx;
+  color: var(--orange);
+  font-size: 19rpx;
+  line-height: 1.5;
+}
+
+.settings-card {
+  padding: 8rpx 28rpx;
+}
+
+.settings-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-row.danger b {
+  color: var(--red);
+}
+
+.row-icon {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 34rpx;
+}
+
+.danger-icon {
+  color: var(--red);
+}
+
+.dashed-note {
+  margin-top: 28rpx;
+  padding: 24rpx 26rpx;
+  border: 1rpx dashed var(--line);
+  border-radius: 28rpx;
+  color: var(--muted);
+  font-size: 20rpx;
+  line-height: 1.6;
+}
+
+

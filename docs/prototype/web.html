@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OfferDesk 用户端 PC 版 · 可操作原型</title>
+<link rel="stylesheet" href="web.css?v=3">
+</head>
+<body>
+<div id="login-root" class="login-screen" hidden></div>
+
+<div id="app-root" class="app" hidden>
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="main">
+    <header class="topbar" id="topbar"></header>
+    <div id="view"></div>
+  </main>
+</div>
+
+<div class="drawer-layer" id="drawer-layer" aria-hidden="true">
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true"></aside>
+</div>
+
+<div class="modal-layer" id="modal-layer" aria-hidden="true">
+  <div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="web.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "投递详情",
+  "backgroundColor": "#F1EFE8",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "status-tag": "/components/status-tag/index",
+    "state-card": "/components/state-card/index",
+    "bottom-sheet": "/components/bottom-sheet/index"
+  }
+}

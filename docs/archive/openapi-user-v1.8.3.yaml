@@ -1,0 +1,4633 @@
+openapi: 3.1.0
+info:
+  title: OfferDesk API
+  version: 1.14.0
+  x-revision-date: '2026-10-26'
+  description: '求职投递作战台接口契约，覆盖接口文档 v1.8.3 的全部操作，包括结构化能力库、简历版本、文件导入和岗位定制优化。
+
+    本文档是机器可校验的唯一事实源：TypeScript 类型、Mock、契约测试均从此生成；Word 接口文档为可读视图。
+
+    v1.14.0 起岗位决策收敛为三种：STASHED（暂存岗，新建岗位默认）/ APPLIED（已投岗）/ ABANDONED（放弃岗），不再有 UNDECIDED（待评估），同时移除「取消暂存」接口。
+
+    AI 只用于 JD 抽取（engine=LLM/AUTO）、报告解读（/reports/{id}/ai-analysis）、简历岗位定制（/resume/optimizations）和简历导入的四类归类（/resume/imports，失败自动回退规则解析）；匹配分始终由规则引擎计算，AI 不参与打分。
+    链接导入只抓取公网正文；截图 OCR 需要单独配置视觉模型，DeepSeek 文本模型不支持图片。
+
+    所有路径相对于 servers 中的 base URL（含 /api/v1），调用时不要再重复拼 /api/v1。'
+servers:
+- url: https://api.offerdesk.example.com/api/v1
+  description: 生产
+- url: http://localhost:8080/api/v1
+  description: 本地
+security:
+- bearerAuth: []
+paths:
+  /auth/wechat/login:
+    post:
+      tags:
+      - auth
+      summary: 小程序登录（公开）
+      operationId: post_auth_wechat_login
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      access_token:
+                        type: string
+                      refresh_token:
+                        type: string
+                      expires_in:
+                        type: integer
+                      user:
+                        $ref: '#/components/schemas/User'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                agreement_version:
+                  type: string
+              required:
+              - code
+              - agreement_version
+  /auth/refresh:
+    post:
+      tags:
+      - auth
+      summary: 刷新访问令牌（公开，只校验 refresh_token）
+      operationId: post_auth_refresh
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      access_token:
+                        type: string
+                      refresh_token:
+                        type: string
+                      expires_in:
+                        type: integer
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh_token:
+                  type: string
+              required:
+              - refresh_token
+  /auth/logout:
+    post:
+      tags:
+      - auth
+      summary: 退出登录（撤销 refresh_token）
+      operationId: post_auth_logout
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: 'null'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: null
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh_token:
+                  type: string
+              required:
+              - refresh_token
+  /me:
+    get:
+      tags:
+      - me
+      summary: 当前用户与初始状态
+      operationId: get_me
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      nickname:
+                        type:
+                        - string
+                        - 'null'
+                      avatar_url:
+                        type:
+                        - string
+                        - 'null'
+                      city:
+                        type:
+                        - string
+                        - 'null'
+                        description: 常驻城市，用于匹配报告的城市硬门槛
+                      desensitize_before_parse:
+                        type: boolean
+                        description: 解析 JD / 简历前是否脱敏手机号、邮箱、身份证与姓名
+                      agreement_version:
+                        type:
+                        - string
+                        - 'null'
+                      notice:
+                        type: object
+                        properties:
+                          wechat:
+                            type: string
+                          quota_left:
+                            type: integer
+                      counts:
+                        type: object
+                        properties:
+                          jobs:
+                            type: integer
+                          applications:
+                            type: integer
+                          tasks_today:
+                            type: integer
+                          resume_items:
+                            type: integer
+                            description: 有效能力条目数，用于今日页新手引导
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+    delete:
+      tags:
+      - me
+      summary: 注销账号（立即永久删除）
+      description: 立即物理删除账号与全部业务数据，不保留冷静期；成功后旧 access_token 与 refresh_token 均失效。
+      operationId: delete_me
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                        enum:
+                        - DELETED
+                      requested_at:
+                        type:
+                        - string
+                        - 'null'
+                        format: date-time
+                      purge_at:
+                        type:
+                        - string
+                        - 'null'
+                        format: date-time
+                      export_available:
+                        type: boolean
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data:
+                    status: DELETED
+                    requested_at: null
+                    purge_at: null
+                    export_available: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm_text:
+                  type: string
+                  enum:
+                  - 确认注销
+              required:
+              - confirm_text
+  /me/privacy:
+    patch:
+      tags:
+      - me
+      summary: 保存解析脱敏设置
+      operationId: patch_me_privacy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - desensitize_before_parse
+              properties:
+                desensitize_before_parse:
+                  type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      desensitize_before_parse:
+                        type: boolean
+                  request_id:
+                    type: string
+  /me/user-profile:
+    get:
+      tags:
+      - me
+      summary: 读取用户画像（结构化字段、技能聚合、行为画像）
+      operationId: get_me_user_profile
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/UserProfile'
+                  request_id:
+                    type: string
+    patch:
+      tags:
+      - me
+      summary: 保存用户画像（字段为空表示不修改）
+      operationId: patch_me_user_profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                years_experience:
+                  type: number
+                  minimum: 0
+                  maximum: 60
+                highest_degree:
+                  type: string
+                  enum:
+                  - ASSOCIATE
+                  - BACHELOR
+                  - MASTER
+                  - DOCTOR
+                target_cities:
+                  type: array
+                  maxItems: 5
+                  items:
+                    type: string
+                expected_salary:
+                  type: string
+                  maxLength: 64
+                target_families:
+                  type: array
+                  maxItems: 8
+                  items:
+                    type: string
+                seniority:
+                  type: string
+                  enum:
+                  - JUNIOR
+                  - MID
+                  - SENIOR
+                  - LEAD
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/UserProfile'
+                  request_id:
+                    type: string
+  /me/profile:
+    patch:
+      tags:
+      - me
+      summary: 完善资料（昵称必填，城市/头像可选）
+      description: 微信登录授权返回真实昵称头像时可调用；城市传 null 不修改，传空字符串清空。
+      operationId: patch_me_profile
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      nickname:
+                        type: string
+                      avatar_url:
+                        type:
+                        - string
+                        - 'null'
+                      city:
+                        type:
+                        - string
+                        - 'null'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nickname:
+                  type: string
+                  maxLength: 32
+                city:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 64
+                  description: 传 null 表示保留原城市，传空字符串表示清空
+                avatar_url:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 512
+                  description: 微信资料授权返回的头像 URL；为空时不修改本地头像
+              required:
+              - nickname
+  /me/reminder-settings:
+    get:
+      tags:
+      - me
+      summary: 读取提醒规则
+      operationId: get_me_reminder_settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/ReminderSettings'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+    patch:
+      tags:
+      - me
+      summary: 保存提醒规则（缺省字段不改）
+      operationId: patch_me_reminder_settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/ReminderSettings'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deadline_hours:
+                  type: integer
+                  minimum: 0
+                  maximum: 336
+                silent_days:
+                  type: integer
+                  minimum: 0
+                  maximum: 60
+                no_response_days:
+                  type: integer
+                  minimum: 0
+                  maximum: 90
+                thanks_hours:
+                  type: integer
+                  minimum: 0
+                  maximum: 48
+                review_hour:
+                  type: integer
+                  minimum: 0
+                  maximum: 23
+                daily_limit:
+                  type: integer
+                  minimum: 1
+                  maximum: 2
+                quiet:
+                  type: object
+                  properties:
+                    start:
+                      type: integer
+                    end:
+                      type: integer
+                wechat_enabled:
+                  type: boolean
+  /me/deletion:
+    get:
+      tags:
+      - me
+      summary: 查询注销工单状态（兼容历史冷静期）
+      description: 新注销会立即删除账号，不再产生 COOLING 工单；该接口只用于兼容历史工单。
+      operationId: get_me_deletion
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                        enum:
+                        - ACTIVE
+                        - PENDING_DELETE
+                        - DELETED
+                      requested_at:
+                        type:
+                        - string
+                        - 'null'
+                        format: date-time
+                      purge_at:
+                        type:
+                        - string
+                        - 'null'
+                        format: date-time
+                      export_available:
+                        type: boolean
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+  /me/deletion/cancel:
+    post:
+      tags:
+      - me
+      summary: 撤销历史冷静期注销
+      description: 仅能撤销历史 COOLING 工单；立即注销已物理删除账号，无法撤销。
+      operationId: post_me_deletion_cancel
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+  /jobs:
+    post:
+      tags:
+      - jobs
+      summary: 导入岗位（保存 JD 原文）
+      operationId: post_jobs
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      parse_status:
+                        type: string
+                      created_at:
+                        type: string
+                      version:
+                        type: integer
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+        '409':
+          description: 判重命中（40902，返回 duplicate_token 与 draft_job_id）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                jd_raw:
+                  type: string
+                  maxLength: 20000
+                channel:
+                  type: string
+                  enum:
+                  - BOSS
+                  - OFFICIAL
+                  - REFERRAL
+                  - GROUP
+                  - OTHER
+                source_url:
+                  type: string
+                  maxLength: 512
+                title_hint:
+                  type: string
+                  maxLength: 200
+                source_type:
+                  type: string
+                  enum:
+                  - TEXT
+                  - LINK
+                  - SCREENSHOT
+                  default: TEXT
+                  description: 导入来源；链接/截图导入确认文本后回填，用于溯源
+              required:
+              - jd_raw
+    get:
+      tags:
+      - jobs
+      summary: 岗位列表
+      operationId: get_jobs
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/JobSummary'
+                      next_cursor:
+                        type:
+                        - string
+                        - 'null'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+      - name: parse_status
+        in: query
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - PARSING
+          - PARSED
+          - FAILED
+      - name: decision
+        in: query
+        schema:
+          type: string
+          enum:
+          - STASHED
+          - APPLIED
+          - ABANDONED
+      - name: has_application
+        in: query
+        schema:
+          type: boolean
+      - name: archived
+        in: query
+        schema:
+          type: boolean
+      - name: job_family
+        in: query
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          default: 20
+      - name: cursor
+        in: query
+        schema:
+          type: string
+  /jobs/duplicates/resolve:
+    post:
+      tags:
+      - jobs
+      summary: 处理判重结果
+      operationId: post_jobs_duplicates_resolve
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      job_id:
+                        type: string
+                      duplicate_status:
+                        type: string
+                      merged_sources:
+                        type: integer
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+        '409':
+          description: 40904 令牌失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                duplicate_token:
+                  type: string
+                decision:
+                  type: string
+                  enum:
+                  - MERGE
+                  - SEPARATE
+                  - LATER
+                target_job_id:
+                  type: string
+                draft_job_id:
+                  type: string
+              required:
+              - duplicate_token
+              - decision
+  /jobs/{id}/parse:
+    post:
+      tags:
+      - jobs
+      summary: 触发解析（异步 202）
+      operationId: post_jobs_id_parse
+      responses:
+        '202':
+          description: 已受理
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      task_id:
+                        type: string
+                      parse_status:
+                        type: string
+                      progress:
+                        type: integer
+                      stage:
+                        type: string
+                      poll_after_ms:
+                        type: integer
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - &id001
+        $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                engine:
+                  type: string
+                  enum:
+                  - AUTO
+                  - RULE
+                  - LLM
+                  default: AUTO
+                  description: AUTO 在 AI 可用时优先 AI，失败自动回退规则；LLM 需要服务端已配置 AI_API_KEY；RULE 只用本地规则。
+                force:
+                  type: boolean
+    get:
+      tags:
+      - jobs
+      summary: 查询解析进度
+      operationId: get_jobs_id_parse
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      parse_status:
+                        type: string
+                        enum:
+                        - PENDING
+                        - PARSING
+                        - PARSED
+                        - FAILED
+                      progress:
+                        type: integer
+                      stage:
+                        type: string
+                      stages:
+                        type: array
+                        items:
+                          type: object
+                      engine:
+                        type: string
+                      degraded:
+                        type: boolean
+                      error_type:
+                        type:
+                        - string
+                        - 'null'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+  /jobs/imports/link:
+    post:
+      tags:
+      - jobs
+      summary: 从公网链接提取 JD 正文
+      description: 只抓取公网 80/443 页面正文，不绕过登录或反爬；返回文本供用户确认后再创建岗位。
+      operationId: post_jobs_imports_link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - url
+              properties:
+                url:
+                  type: string
+                  maxLength: 512
+      responses:
+        '200':
+          description: 已提取正文
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/JobTextImport'
+                  request_id:
+                    type: string
+        '422':
+          description: 没有提取到有效正文（42201）
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    const: 42201
+                  message:
+                    type: string
+                  request_id:
+                    type: string
+  /jobs/imports/image:
+    post:
+      tags:
+      - jobs
+      summary: 截图 OCR 提取 JD 正文
+      description: 需要服务端配置 AI_VISION_ENABLED、AI_VISION_MODEL 和视觉模型密钥；DeepSeek 文本模型不支持图片。
+      operationId: post_jobs_imports_image
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PNG/JPG/WEBP，最大 8MB
+      responses:
+        '200':
+          description: 已识别正文
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/JobTextImport'
+                  request_id:
+                    type: string
+        '503':
+          description: 视觉模型未配置或不可用（50301）
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    const: 50301
+                  message:
+                    type: string
+                  request_id:
+                    type: string
+  /jobs/{id}:
+    get:
+      tags:
+      - jobs
+      summary: 岗位详情
+      operationId: get_jobs_id
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/JobDetail'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+    patch:
+      tags:
+      - jobs
+      summary: 修正解析字段（乐观锁）
+      operationId: patch_jobs_id
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      version:
+                        type: integer
+                      changed_fields:
+                        type: array
+                        items:
+                          type: string
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company:
+                  type: string
+                title:
+                  type: string
+                city:
+                  type: string
+                salary_range:
+                  type: string
+                deadline:
+                  type:
+                  - string
+                  - 'null'
+                job_family:
+                  type: string
+                version:
+                  type: integer
+              required:
+              - version
+    delete:
+      tags:
+      - jobs
+      summary: 删除岗位
+      operationId: delete_jobs_id
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      deleted:
+                        type: boolean
+                      cascaded_applications:
+                        type: integer
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cascade:
+                  type: boolean
+                confirm_text:
+                  type: string
+              required:
+              - confirm_text
+  /jobs/{id}/requirements:
+    put:
+      tags:
+      - jobs
+      summary: '[DEPRECATED] 批量替换要求项，用 PATCH 代替'
+      operationId: put_jobs_id_requirements
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      count:
+                        type: integer
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      deprecated: true
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                requirements:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Requirement'
+              required:
+              - requirements
+    patch:
+      tags:
+      - jobs
+      summary: 批量修改要求项（唯一有效入口）
+      operationId: patch_jobs_id_requirements
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      version:
+                        type: integer
+                      requirements:
+                        type: integer
+                      degraded_items:
+                        type: integer
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+        '409':
+          description: 40903 版本冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version:
+                  type: integer
+                ops:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: object
+                    properties:
+                      op:
+                        type: string
+                        enum:
+                        - ADD
+                        - UPDATE
+                        - DELETE
+                        - SPLIT
+                        - MERGE
+                      id:
+                        type: string
+                      content:
+                        type: string
+                      merge_ids:
+                        type: array
+                        items:
+                          type: string
+                    required:
+                    - op
+              required:
+              - version
+              - ops
+  /jobs/{id}/merge:
+    post:
+      tags:
+      - jobs
+      summary: '[DEPRECATED] 合并重复岗位，用 duplicates/resolve 代替'
+      operationId: post_jobs_id_merge
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      job_id:
+                        type: string
+                      moved_sources:
+                        type: integer
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      deprecated: true
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                merge_with:
+                  type: string
+                keep:
+                  type: string
+                  enum:
+                  - MAIN
+                  - SUB
+                  - SEPARATE
+              required:
+              - merge_with
+              - keep
+  /jobs/{id}/abandon:
+    post:
+      tags:
+      - jobs
+      summary: 放弃岗位
+      operationId: post_jobs_id_abandon
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      decision:
+                        type: string
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  enum:
+                  - MISMATCH
+                  - LOCATION
+                  - SALARY
+                  - CLOSED
+                  - OTHER
+                note:
+                  type: string
+              required:
+              - reason
+  /jobs/{id}/stash:
+    post:
+      tags:
+      - jobs
+      summary: 暂存岗位（新建岗位即为暂存，重复调用幂等，只更新备注）
+      operationId: post_jobs_id_stash
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      decision:
+                        type: string
+                      stash_at:
+                        type: string
+                        format: date-time
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+  /resume:
+    get:
+      tags:
+      - resume
+      summary: 能力库与简历版本
+      operationId: get_resume
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ResumeItem'
+                      version:
+                        oneOf:
+                        - $ref: '#/components/schemas/ResumeVersion'
+                        - type: 'null'
+                        description: 当前默认简历版本；还没有任何条目时为空
+                      versions:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ResumeVersion'
+                      default_version_id:
+                        type:
+                        - string
+                        - 'null'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+  /resume/items:
+    post:
+      tags:
+      - resume
+      summary: 新增能力条目（保存后生成新简历版本快照）
+      operationId: post_resume_items
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/ResumeItemMutation'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                category:
+                  type: string
+                  enum:
+                  - PROJECT
+                  - INTERNSHIP
+                  - SKILL
+                  - AWARD
+                title:
+                  type: string
+                content:
+                  type: string
+                metrics:
+                  type: string
+                skill_tags:
+                  type: array
+                  items:
+                    type: string
+              required:
+              - category
+              - title
+              - content
+  /resume/items/batch-delete:
+    post:
+      tags:
+      - resume
+      summary: 批量删除能力条目（软删，只生成一个新版本快照）
+      operationId: post_resume_items_batch_delete
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      deleted:
+                        type: integer
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data:
+                    deleted: 3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: string
+              required:
+              - ids
+  /resume/items/{id}:
+    patch:
+      tags:
+      - resume
+      summary: 修改能力条目（保存后生成新简历版本快照）
+      operationId: patch_resume_items_id
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/ResumeItemMutation'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                category:
+                  type: string
+                  enum:
+                  - PROJECT
+                  - INTERNSHIP
+                  - SKILL
+                  - AWARD
+                title:
+                  type: string
+                content:
+                  type: string
+                metrics:
+                  type: string
+                skill_tags:
+                  type: array
+                  items:
+                    type: string
+                version:
+                  type: integer
+    delete:
+      tags:
+      - resume
+      summary: 删除能力条目（软删，历史快照保留）
+      operationId: delete_resume_items_id
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      deleted:
+                        type: boolean
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+  /resume/versions:
+    post:
+      tags:
+      - resume
+      summary: 创建简历版本快照
+      operationId: post_resume_versions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/ResumeVersion'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                is_default:
+                  type: boolean
+              required:
+              - name
+  /resume/imports:
+    post:
+      tags:
+      - resume
+      summary: 上传简历文件并同步解析候选条目
+      operationId: post_resume_imports
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF、DOCX、TXT 或 MD，单文件不超过 10 MB
+      responses:
+        '200':
+          description: 解析完成，返回候选能力条目
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/ResumeImportResult'
+                  request_id:
+                    type: string
+  /resume/imports/{id}:
+    get:
+      tags:
+      - resume
+      summary: 查询简历导入、解析和确认状态
+      operationId: get_resume_imports_id
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/ResumeImportResult'
+                  request_id:
+                    type: string
+  /resume/imports/{id}/confirm:
+    post:
+      tags:
+      - resume
+      summary: 确认导入候选条目并创建简历版本
+      operationId: post_resume_imports_id_confirm
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    $ref: '#/components/schemas/ResumeImportCandidate'
+      responses:
+        '200':
+          description: 已生成能力条目和版本快照
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/ResumeImportConfirmResult'
+                  request_id:
+                    type: string
+  /resume/optimizations:
+    post:
+      tags:
+      - resume
+      summary: 针对指定岗位创建简历优化任务
+      operationId: post_resume_optimizations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - job_id
+              - source_resume_version_id
+              properties:
+                job_id:
+                  type: string
+                report_id:
+                  type: string
+                  description: 可为空；为空时使用该岗位与来源简历版本的最新报告
+                source_resume_version_id:
+                  type: string
+                engine:
+                  type: string
+                  enum:
+                  - AUTO
+                  - LLM
+                  - RULE
+                  default: AUTO
+      responses:
+        '200':
+          description: 优化建议已同步生成；AI 不可用时由规则引擎生成安全改写建议
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/ResumeOptimization'
+                  request_id:
+                    type: string
+  /resume/optimizations/{id}:
+    get:
+      tags:
+      - resume
+      summary: 查询岗位优化建议与处理状态
+      operationId: get_resume_optimizations_id
+      parameters:
+      - *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/ResumeOptimization'
+                  request_id:
+                    type: string
+  /resume/optimizations/{id}/accept:
+    post:
+      tags:
+      - resume
+      summary: 接受选中的改写建议并创建独立简历版本
+      operationId: post_resume_optimizations_id_accept
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - target_version_name
+              - selected_suggestion_ids
+              properties:
+                target_version_name:
+                  type: string
+                  maxLength: 32
+                selected_suggestion_ids:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                set_default:
+                  type: boolean
+                  default: false
+      responses:
+        '200':
+          description: 已从来源版本生成新的简历版本，原版本不变
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/ResumeVersion'
+                  request_id:
+                    type: string
+  /jobs/{id}/match:
+    post:
+      tags:
+      - jobs
+      summary: 生成匹配报告
+      operationId: post_jobs_id_match
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/Report'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                resume_version_id:
+                  type: string
+                engine:
+                  type: string
+                  enum:
+                  - AUTO
+                  - RULE
+                  - LLM
+  /reports/{id}:
+    get:
+      tags:
+      - reports
+      summary: 读取报告（不可变）
+      operationId: get_reports_id
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/Report'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+  /reports/{id}/ai-analysis:
+    get:
+      tags:
+      - reports
+      summary: 读取报告 AI 解读
+      description: 只返回已生成的解读；未生成时 data 为 null。AI 结论不修改报告分数。
+      operationId: get_reports_id_ai_analysis
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    oneOf:
+                    - $ref: '#/components/schemas/AiAnalysis'
+                    - type: 'null'
+                  request_id:
+                    type: string
+      parameters:
+      - *id001
+    post:
+      tags:
+      - reports
+      summary: 生成或刷新报告 AI 解读
+      description: 模型只输出摘要、优势、风险和行动建议，不重新计算或修改匹配分。
+      operationId: post_reports_id_ai_analysis
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/AiAnalysis'
+                  request_id:
+                    type: string
+        '503':
+          description: AI 未配置或模型不可用（50301）
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    const: 50301
+                  message:
+                    type: string
+                  request_id:
+                    type: string
+      parameters:
+      - *id001
+  /jobs/{id}/reports:
+    get:
+      tags:
+      - jobs
+      summary: 岗位历史报告
+      operationId: get_jobs_id_reports
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Report'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+  /applications:
+    post:
+      tags:
+      - applications
+      summary: 创建投递（分数只从报告复制）
+      operationId: post_applications
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/Application'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+        '409':
+          description: 该岗位已有投递（40902）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                job_id:
+                  type: string
+                resume_version_id:
+                  type: string
+                report_id:
+                  type: string
+                applied_at:
+                  type: string
+                  format: date-time
+                application_channel:
+                  type: string
+                  enum:
+                  - BOSS
+                  - OFFICIAL
+                  - REFERRAL
+                  - GROUP
+                  - OTHER
+                  default: OTHER
+                  description: 本次投递实际使用的渠道；不传时使用 OTHER，不影响岗位来源 jobs.channel
+              required:
+              - job_id
+    get:
+      tags:
+      - applications
+      summary: 投递台账
+      operationId: get_applications
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Application'
+                      next_cursor:
+                        type:
+                        - string
+                        - 'null'
+                      counts:
+                        type: object
+                        additionalProperties:
+                          type: integer
+                        description: 按状态分组的计数
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - name: status
+        in: query
+        description: 逗号分隔多值，如 APPLIED,ASSESSMENT
+        schema:
+          type: string
+      - name: job_family
+        in: query
+        schema:
+          type: string
+      - name: overdue
+        in: query
+        description: true 只返回有逾期任务的投递
+        schema:
+          type: boolean
+      - name: q
+        in: query
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          default: 20
+      - name: cursor
+        in: query
+        schema:
+          type: string
+  /applications/{id}:
+    get:
+      tags:
+      - applications
+      summary: 投递详情（含岗位、面试与复盘）
+      operationId: get_applications_id
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      application:
+                        $ref: '#/components/schemas/Application'
+                      job:
+                        $ref: '#/components/schemas/JobSummary'
+                      interviews:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Interview'
+                      reviews:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Review'
+                      latest_event:
+                        $ref: '#/components/schemas/ApplicationEvent'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+  /applications/{id}/status:
+    patch:
+      tags:
+      - applications
+      summary: 推进状态（可带面试计划）
+      operationId: patch_applications_id_status
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      current_status:
+                        type: string
+                      version:
+                        type: integer
+                      event:
+                        $ref: '#/components/schemas/ApplicationEvent'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+        '409':
+          description: 40901 非法流转 / 40903 版本冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                to_status:
+                  type: string
+                  enum:
+                  - APPLIED
+                  - VIEWED
+                  - ASSESSMENT
+                  - TECH1
+                  - TECH2
+                  - HR
+                  - OFFER
+                  - ACCEPTED
+                  - DECLINED
+                  - REJECTED
+                  - WITHDRAWN
+                  - NO_RESPONSE
+                version:
+                  type: integer
+                note:
+                  type: string
+                interview:
+                  type: object
+                  properties:
+                    round:
+                      type: string
+                      enum:
+                      - TECH1
+                      - TECH2
+                      - HR
+                    seq:
+                      type: integer
+                      minimum: 1
+                    scheduled_at:
+                      type: string
+                      format: date-time
+              required:
+              - to_status
+              - version
+  /applications/{id}/revert:
+    post:
+      tags:
+      - applications
+      summary: 撤销最后一条事件
+      operationId: post_applications_id_revert
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      current_status:
+                        type: string
+                      version:
+                        type: integer
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version:
+                  type: integer
+              required:
+              - version
+  /applications/{id}/withdraw:
+    post:
+      tags:
+      - applications
+      summary: 撤销投递（记录原因并取消该投递下全部待办）
+      operationId: post_applications_id_withdraw
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      current_status:
+                        type: string
+                        const: WITHDRAWN
+                      version:
+                        type: integer
+                      event:
+                        $ref: '#/components/schemas/ApplicationEvent'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version:
+                  type: integer
+                reason:
+                  type: string
+                  enum:
+                  - MISMATCH
+                  - LOCATION
+                  - SALARY
+                  - CLOSED
+                  - OTHER
+                note:
+                  type: string
+              required:
+              - version
+  /applications/{id}/events:
+    get:
+      tags:
+      - applications
+      summary: 事件流
+      operationId: get_applications_id_events
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ApplicationEvent'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+  /applications/{id}/interviews:
+    get:
+      tags:
+      - interviews
+      summary: 面试列表
+      operationId: get_applications_id_interviews
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Interview'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+    post:
+      tags:
+      - applications
+      summary: 创建面试计划
+      operationId: post_applications_id_interviews
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/Interview'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+        '409':
+          description: 40902 同轮同 seq 已存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                round:
+                  type: string
+                  enum:
+                  - TECH1
+                  - TECH2
+                  - HR
+                scheduled_at:
+                  type: string
+                  format: date-time
+                note:
+                  type: string
+                seq:
+                  type: integer
+                  minimum: 1
+              required:
+              - round
+              - scheduled_at
+  /interviews/{id}:
+    patch:
+      tags:
+      - interviews
+      summary: 更新面试（完成/改期/结果）
+      operationId: patch_interviews_id
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/Interview'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                completed_at:
+                  type: string
+                  format: date-time
+                scheduled_at:
+                  type: string
+                  format: date-time
+                result:
+                  type: string
+                  enum:
+                  - PENDING
+                  - PASS
+                  - FAIL
+                  - CANCELLED
+                note:
+                  type: string
+  /applications/{id}/reviews:
+    get:
+      tags:
+      - reviews
+      summary: 复盘列表
+      operationId: get_applications_id_reviews
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Review'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+    post:
+      tags:
+      - reviews
+      summary: 写复盘（追加原文，并把 REVIEW 任务标记完成）
+      operationId: post_applications_id_reviews
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/Review'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                round:
+                  type: string
+                  enum:
+                  - TECH1
+                  - TECH2
+                  - HR
+                  - OTHER
+                raw_text:
+                  type: string
+              required:
+              - round
+              - raw_text
+  /tasks/today:
+    get:
+      tags:
+      - tasks
+      summary: 今日任务
+      operationId: get_tasks_today
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      date:
+                        type: string
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Task'
+                      summary:
+                        type: object
+                        properties:
+                          pending:
+                            type: integer
+                          overdue:
+                            type: integer
+                          done_today:
+                            type: integer
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - name: date
+        in: query
+        schema:
+          type: string
+      - name: include_overdue
+        in: query
+        schema:
+          type: boolean
+  /tasks/{id}:
+    patch:
+      tags:
+      - tasks
+      summary: 完成任务或跳过
+      operationId: patch_tasks_id
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      status:
+                        type: string
+                      done_at:
+                        type: string
+                      next_task:
+                        type:
+                        - object
+                        - 'null'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                action:
+                  type: string
+                  enum:
+                  - DONE
+                  - SKIP
+                result:
+                  type: string
+                  enum:
+                  - REPLIED
+                  - NO_REPLY
+                  - INTERVIEW
+                  - REJECTED
+                  - UNKNOWN
+                note:
+                  type: string
+              required:
+              - action
+  /tasks/{id}/snooze:
+    post:
+      tags:
+      - tasks
+      summary: 顺延任务（最多 2 次）
+      operationId: post_tasks_id_snooze
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      plan_at:
+                        type: string
+                      snooze_count:
+                        type: integer
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                until:
+                  type: string
+                  format: date-time
+              required:
+              - until
+  /notifications/config:
+    get:
+      tags:
+      - notifications
+      summary: 读取订阅消息配置
+      operationId: get_notifications_config
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      enabled:
+                        type: boolean
+                      template_id:
+                        type: string
+                      page:
+                        type: string
+                  request_id:
+                    type: string
+  /notifications/consent:
+    post:
+      tags:
+      - notifications
+      summary: 上报订阅授权动作（不传额度）
+      description: |
+        每次 GRANTED 表示用户接受了一次性订阅，服务端额度 +1（最多 20）；
+        DENIED 会把额度清零。额度只由服务端维护，客户端不传。
+      operationId: post_notifications_consent
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/Consent'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                template_id:
+                  type: string
+                status:
+                  type: string
+                  enum:
+                  - GRANTED
+                  - DENIED
+              required:
+              - template_id
+              - status
+  /exports:
+    post:
+      tags:
+      - exports
+      summary: 创建导出任务（同步生成文件）
+      description: |
+        当前实现为同步生成：创建任务后立即写 JSON / CSV 文件，并把任务状态置为 DONE。
+        仍按 202 返回任务对象，便于前端沿用异步任务结构；download_url 在文件生成后返回。
+      operationId: post_exports
+      responses:
+        '202':
+          description: 已受理
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/ExportTask'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scope:
+                  type: string
+                  enum:
+                  - ALL
+                  - JOBS
+                  - APPLICATIONS
+                format:
+                  type: string
+                  enum:
+                  - JSON
+                  - CSV
+                  description: |
+                    JSON：完整关系型导出，顶层 schema_version + exported_at + entities。
+                    CSV：扁平摘要，仅岗位与投递两段，不是完整关系型导出。
+    get:
+      tags:
+      - exports
+      summary: 导出历史
+      operationId: get_exports
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ExportTask'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+  /exports/{id}:
+    get:
+      tags:
+      - exports
+      summary: 查询导出进度与结果
+      operationId: get_exports_id
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/ExportTask'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+  /exports/{id}/download:
+    get:
+      tags:
+      - exports
+      summary: 下载导出文件
+      description: |
+        仅任务归属用户可下载；任务未完成或文件已过期（保留 24 小时）返回业务错误。
+        JSON 返回 application/json，CSV 返回带 UTF-8 BOM 的 text/csv。
+      operationId: get_exports_id_download
+      responses:
+        '200':
+          description: 文件内容
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportDocument'
+            text/csv:
+              schema:
+                type: string
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="offerdesk-export-1.json"
+      parameters:
+      - *id001
+  /exports/{id}/retry:
+    post:
+      tags:
+      - exports
+      summary: 重试失败的导出
+      operationId: post_exports_id_retry
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/ExportTask'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - *id001
+  /data:
+    delete:
+      tags:
+      - data
+      summary: 删除指定范围数据
+      operationId: delete_data
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      deleted:
+                        type: boolean
+                      backup_expires_at:
+                        type: string
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                resource_type:
+                  type: string
+                  enum:
+                  - JOB
+                  - APPLICATION
+                  - RESUME_ITEM
+                  - ALL
+                resource_id:
+                  type: string
+                confirm_text:
+                  type: string
+                  enum:
+                  - 确认删除
+              required:
+              - resource_type
+              - confirm_text
+  /metrics/funnel:
+    get:
+      tags:
+      - metrics
+      summary: 漏斗（曾到达 + 已结束观察）
+      operationId: get_metrics_funnel
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    $ref: '#/components/schemas/Funnel'
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - name: window_days
+        in: query
+        schema:
+          type: integer
+          default: 21
+      - name: from
+        in: query
+        schema:
+          type: string
+      - name: to
+        in: query
+        schema:
+          type: string
+  /metrics/families:
+    get:
+      tags:
+      - metrics
+      summary: 岗位族对比
+      operationId: get_metrics_families
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - code
+                - data
+                properties:
+                  code:
+                    type: integer
+                    const: 0
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/FamilyStat'
+                      interview_basis:
+                        type: string
+                        enum:
+                        - INVITED
+                        - COMPLETED
+                      window_days:
+                        type: integer
+                  request_id:
+                    type: string
+                example:
+                  code: 0
+                  data: {}
+      parameters:
+      - name: window_days
+        in: query
+        schema:
+          type: integer
+          default: 21
+      - name: min_n
+        in: query
+        schema:
+          type: integer
+          default: 10
+components:
+  schemas:
+    ApiResponse:
+      type: object
+      required:
+      - code
+      properties:
+        code:
+          type: integer
+        data:
+          type: object
+        request_id:
+          type: string
+    Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: integer
+        message:
+          type: string
+        request_id:
+          type: string
+        data:
+          type: object
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        nickname:
+          type:
+          - string
+          - 'null'
+        avatar_url:
+          type:
+          - string
+          - 'null'
+        city:
+          type:
+          - string
+          - 'null'
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - PENDING_DELETE
+    UserProfile:
+      type: object
+      properties:
+        user_id:
+          type: string
+        years_experience:
+          type:
+          - number
+          - 'null'
+        highest_degree:
+          type:
+          - string
+          - 'null'
+          enum:
+          - ASSOCIATE
+          - BACHELOR
+          - MASTER
+          - DOCTOR
+          - null
+        highest_degree_text:
+          type: string
+        target_cities:
+          type: array
+          items:
+            type: string
+        expected_salary:
+          type:
+          - string
+          - 'null'
+        target_families:
+          type: array
+          items:
+            type: string
+        seniority:
+          type:
+          - string
+          - 'null'
+          enum:
+          - JUNIOR
+          - MID
+          - SENIOR
+          - LEAD
+          - null
+        seniority_text:
+          type: string
+        skills:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              count:
+                type: integer
+        stats:
+          type: object
+          properties:
+            resume_items:
+              type: integer
+            skill_count:
+              type: integer
+            applications:
+              type: integer
+            interviews:
+              type: integer
+        behavior:
+          type: object
+          properties:
+            applications:
+              type: integer
+            interviewed:
+              type: integer
+            offers:
+              type: integer
+            rejections:
+              type: integer
+            withdrawn:
+              type: integer
+            interview_rate:
+              type: integer
+              minimum: 0
+              maximum: 100
+            offer_rate:
+              type: integer
+              minimum: 0
+              maximum: 100
+            top_families:
+              type: array
+              items:
+                type: object
+                properties:
+                  family:
+                    type: string
+                    enum:
+                    - TECH
+                    - PRODUCT
+                    - DESIGN
+                    - OPERATION
+                    - SALES
+                    - DATA
+                    - OTHER
+                  text:
+                    type: string
+                  count:
+                    type: integer
+        updated_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    ReminderSettings:
+      type: object
+      properties:
+        deadline_hours:
+          type: integer
+          example: 48
+          description: 0 表示关闭
+        silent_days:
+          type: integer
+          example: 7
+          description: 0 表示关闭
+        no_response_days:
+          type: integer
+          example: 21
+          description: 0 表示关闭
+        thanks_hours:
+          type: integer
+          example: 2
+          description: 0 表示关闭
+        review_hour:
+          type: integer
+          example: 9
+          description: 0 表示 0 点，不是关闭
+        daily_limit:
+          type: integer
+          minimum: 1
+          maximum: 2
+          example: 2
+          description: 不能为 0
+        quiet:
+          type: object
+          properties:
+            start:
+              type: integer
+            end:
+              type: integer
+        wechat_enabled:
+          type: boolean
+        inapp_enabled:
+          type: boolean
+          const: true
+          description: 站内渠道恒开
+        updated_at:
+          type: string
+          format: date-time
+    JobSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        company:
+          type: [string, 'null']
+        title:
+          type: [string, 'null']
+        city:
+          type: [string, 'null']
+        salary_range:
+          type: [string, 'null']
+        parse_status:
+          type: string
+          enum:
+          - PENDING
+          - PARSING
+          - PARSED
+          - FAILED
+        decision:
+          type: string
+          enum:
+          - STASHED
+          - APPLIED
+          - ABANDONED
+        match_score:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 100
+        application_id:
+          type:
+          - string
+          - 'null'
+        updated_at:
+          type: string
+          format: date-time
+    Requirement:
+      type: object
+      properties:
+        id:
+          type: string
+        content:
+          type: string
+        req_type:
+          type: string
+        weight:
+          type: integer
+          enum:
+          - 1
+          - 3
+        confidence:
+          type: number
+        source_start:
+          type:
+          - integer
+          - 'null'
+        source_end:
+          type:
+          - integer
+          - 'null'
+    JobSource:
+      type: object
+      properties:
+        id:
+          type: string
+        source_type:
+          type: string
+          enum:
+          - TEXT
+          - LINK
+          - SCREENSHOT
+        source_url:
+          type:
+          - string
+          - 'null'
+        raw_text_preview:
+          type:
+          - string
+          - 'null'
+        checksum:
+          type: string
+        is_primary:
+          type: boolean
+    Report:
+      type: object
+      description: |
+        匹配分 = round(100 × (70% × 要求覆盖 + 30% × 门槛得分))。
+        门槛得分 = 硬门槛分（城市/学历/经验/语言）× 75% + 偏好分（期望薪资/岗位族/职级）× 25%；
+        画像没有薪资、岗位族或职级数据时，只使用硬门槛分。
+        目标岗位族为空时，若某岗位族投递次数 ≥3，则用该岗位族作为行为偏好。
+        只有硬门槛 FAIL/NEAR 才触发 60/75 封顶，偏好项不触发封顶。
+      required:
+      - id
+      - job_id
+      - score
+      - raw_score
+      - capped
+      properties:
+        id:
+          type: string
+        job_id:
+          type: string
+        resume_version_id:
+          type: string
+          description: 生成报告时使用的简历版本快照
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: 最终分 = min(raw_score, cap_score)
+        raw_score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        capped:
+          type: boolean
+        cap_score:
+          type:
+          - integer
+          - 'null'
+          enum:
+          - 75
+          - 60
+          - null
+        cap_reason:
+          type:
+          - string
+          - 'null'
+          enum:
+          - GATE_NEAR
+          - GATE_FAIL
+          - null
+        coverage:
+          type: object
+          properties:
+            weighted:
+              type: number
+            total_weight:
+              type: number
+            ratio:
+              type: number
+        gate:
+          type: object
+          properties:
+            score:
+              type: number
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    description: 硬门槛为城市/学历/经验/语言；偏好项为薪资/岗位族/职级
+                  judgement:
+                    type: string
+                    enum:
+                    - MET
+                    - NEAR
+                    - FAIL
+                  note:
+                    type: string
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              requirement_id:
+                type: string
+              content:
+                type: string
+                description: 生成报告时的要求项原文
+              req_type:
+                type: string
+              weight:
+                type: integer
+                description: 必须项 3，加分项 1
+              judgement:
+                type: string
+                enum:
+                - MET
+                - PARTIAL
+                - MISSING
+                - UNKNOWN
+              evidence_item_id:
+                type:
+                - string
+                - 'null'
+              evidence_title:
+                type:
+                - string
+                - 'null'
+              reason:
+                type: string
+        gaps:
+          type: array
+          items:
+            type: object
+            properties:
+              requirement_id:
+                type: string
+              title:
+                type: string
+              suggestion:
+                type: string
+        input_snapshot:
+          type: object
+          properties:
+            job_version:
+              type: integer
+            resume_version:
+              type: string
+            resume_item_ids:
+              type: array
+              items:
+                type: string
+            gate_rules_version:
+              type: string
+            profile:
+              type: object
+              description: 生成报告时使用的画像快照；未填画像时为 null
+              properties:
+                years_experience:
+                  type:
+                  - number
+                  - 'null'
+                highest_degree:
+                  type:
+                  - string
+                  - 'null'
+                target_cities:
+                  type: array
+                  items:
+                    type: string
+                expected_salary:
+                  type:
+                  - string
+                  - 'null'
+                  description: 期望薪资；参与偏好评分的薪资门槛
+                target_families:
+                  type: array
+                  description: 目标岗位族；为空时匹配改用投递最多的岗位族
+                  items:
+                    type: string
+                seniority:
+                  type:
+                  - string
+                  - 'null'
+        engine:
+          type: string
+          enum:
+          - LLM
+          - RULE
+        engine_version:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      example:
+        id: rep_501
+        job_id: '9031'
+        score: 75
+        raw_score: 82
+        capped: true
+        cap_score: 75
+        cap_reason: GATE_NEAR
+    AiAnalysis:
+      type: object
+      description: 报告 AI 解读。只解释报告和给建议，不包含也不修改匹配分。
+      required:
+      - report_id
+      - summary
+      - strengths
+      - risks
+      - actions
+      properties:
+        report_id:
+          type: string
+        summary:
+          type: string
+          description: 2-3 句话的整体匹配结论
+        strengths:
+          type: array
+          maxItems: 4
+          items:
+            type: string
+          description: 有报告证据或简历经历支撑的优势
+        risks:
+          type: array
+          maxItems: 4
+          items:
+            type: string
+          description: 硬门槛、偏好项或证据缺口
+        actions:
+          type: array
+          maxItems: 4
+          items:
+            type: string
+          description: 具体可执行的下一步
+        model:
+          type:
+          - string
+          - 'null'
+          description: 生成该结论的模型名
+        created_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    JobTextImport:
+      type: object
+      description: 链接/截图导入返回的可编辑文本，不会直接创建岗位。
+      required:
+      - source_type
+      - text
+      - char_count
+      properties:
+        source_type:
+          type: string
+          enum:
+          - LINK
+          - SCREENSHOT
+        source_url:
+          type:
+          - string
+          - 'null'
+        title:
+          type:
+          - string
+          - 'null'
+        text:
+          type: string
+        char_count:
+          type: integer
+        model:
+          type:
+          - string
+          - 'null'
+          description: 截图 OCR 使用的视觉模型名
+    JobDetail:
+      type: object
+      allOf:
+      - $ref: '#/components/schemas/JobSummary'
+      properties:
+        jd_raw:
+          type:
+          - string
+          - 'null'
+        deadline:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        requirements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Requirement'
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobSource'
+        latest_report:
+          oneOf:
+          - $ref: '#/components/schemas/Report'
+          - type: 'null'
+        version:
+          type: integer
+    Application:
+      type: object
+      properties:
+        id:
+          type: string
+        job_id:
+          type: string
+        application_channel:
+          type: string
+          enum:
+          - BOSS
+          - OFFICIAL
+          - REFERRAL
+          - GROUP
+          - OTHER
+          description: 本次投递实际使用的渠道；与岗位来源 jobs.channel 分开记录，缺省 OTHER
+        company:
+          type: string
+        title:
+          type: string
+        city:
+          type: string
+        days_since_change:
+          type: integer
+          description: 距最近一次状态变化的天数
+        next_task:
+          oneOf:
+          - $ref: '#/components/schemas/Task'
+          - type: 'null'
+        current_status:
+          type: string
+          enum:
+          - APPLIED
+          - VIEWED
+          - ASSESSMENT
+          - TECH1
+          - TECH2
+          - HR
+          - OFFER
+          - ACCEPTED
+          - DECLINED
+          - REJECTED
+          - WITHDRAWN
+          - NO_RESPONSE
+        applied_at:
+          type: string
+          format: date-time
+        match_score:
+          type:
+          - integer
+          - 'null'
+        report_id:
+          type:
+          - string
+          - 'null'
+        version:
+          type: integer
+    ApplicationEvent:
+      type: object
+      properties:
+        id:
+          type: string
+        seq:
+          type: integer
+        event_type:
+          type: string
+        from_status:
+          type:
+          - string
+          - 'null'
+        to_status:
+          type:
+          - string
+          - 'null'
+        actor:
+          type: string
+          enum:
+          - USER
+          - SYSTEM
+        note:
+          type:
+          - string
+          - 'null'
+        occurred_at:
+          type: string
+          format: date-time
+    Interview:
+      type: object
+      properties:
+        id:
+          type: string
+        round:
+          type: string
+          enum:
+          - TECH1
+          - TECH2
+          - HR
+        seq:
+          type: integer
+          minimum: 1
+        scheduled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        completed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        result:
+          type: string
+          enum:
+          - PENDING
+          - PASS
+          - FAIL
+          - CANCELLED
+        note:
+          type:
+          - string
+          - 'null'
+    Review:
+      type: object
+      properties:
+        id:
+          type: string
+        application_id:
+          type: string
+        round:
+          type: string
+          enum:
+          - TECH1
+          - TECH2
+          - HR
+          - OTHER
+        raw_text:
+          type: string
+        summary:
+          type:
+          - object
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+    Task:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum:
+          - DEADLINE
+          - SILENT_7D
+          - NO_RESPONSE
+          - THANKS
+          - REVIEW
+        application_id:
+          type:
+          - string
+          - 'null'
+        job_id:
+          type:
+          - string
+          - 'null'
+        company:
+          type:
+          - string
+          - 'null'
+        plan_at:
+          type: string
+          format: date-time
+        overdue_days:
+          type: integer
+        status:
+          type: string
+          enum:
+          - PENDING
+          - DONE
+          - SKIPPED
+          - CANCELED
+          - EXPIRED
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+            - done
+            - skip
+            - snooze
+    ResumeItem:
+      type: object
+      properties:
+        id:
+          type: string
+        category:
+          type: string
+          enum:
+          - PROJECT
+          - INTERNSHIP
+          - SKILL
+          - AWARD
+        title:
+          type: string
+        content:
+          type: string
+        metrics:
+          type:
+          - string
+          - 'null'
+        skill_tags:
+          type: array
+          items:
+            type: string
+        raw_tags:
+          type: array
+          items:
+            type: string
+        version:
+          type: integer
+          description: 条目乐观锁版本
+        updated_at:
+          type: string
+          format: date-time
+    ResumeItemMutation:
+      allOf:
+      - $ref: '#/components/schemas/ResumeItem'
+      - type: object
+        properties:
+          normalized_tags:
+            type: array
+            items:
+              type: string
+            description: 服务端归一后的技能标签
+          snapshot_id:
+            type:
+            - string
+            - 'null'
+            description: 本次变更自动生成的简历版本快照 ID
+    ResumeItemInput:
+      type: object
+      required:
+      - category
+      - title
+      - content
+      properties:
+        category:
+          type: string
+          enum:
+          - PROJECT
+          - INTERNSHIP
+          - SKILL
+          - AWARD
+        title:
+          type: string
+          maxLength: 200
+        content:
+          type: string
+        metrics:
+          type:
+          - string
+          - 'null'
+        skill_tags:
+          type: array
+          items:
+            type: string
+          description: 服务端会去空白、去重并尝试按 skill_alias_rules 归一
+        evidence_text:
+          type:
+          - string
+          - 'null'
+          description: 来自原简历的可核对原文片段
+    ResumeImportCandidate:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+          - PROJECT
+          - INTERNSHIP
+          - SKILL
+          - AWARD
+        title:
+          type: string
+        content:
+          type: string
+        metrics:
+          type:
+          - string
+          - 'null'
+        skill_tags:
+          type: array
+          items:
+            type: string
+    ResumeImportResult:
+      type: object
+      properties:
+        import_id:
+          type: string
+        status:
+          type: string
+          enum:
+          - REVIEW_REQUIRED
+          - CONFIRMED
+        original_name:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResumeImportCandidate'
+        expires_at:
+          type: string
+          format: date-time
+    ResumeImportConfirmResult:
+      type: object
+      properties:
+        import_id:
+          type: string
+        status:
+          type: string
+          const: CONFIRMED
+        version_id:
+          type: string
+        item_count:
+          type: integer
+    ResumeImportJob:
+      type: object
+      required:
+      - id
+      - status
+      - progress
+      - expires_at
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+          - UPLOADED
+          - PARSING
+          - REVIEW_REQUIRED
+          - CONFIRMED
+          - FAILED
+          - EXPIRED
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        file:
+          type: object
+          properties:
+            original_name:
+              type: string
+            mime_type:
+              type: string
+            file_size:
+              type: integer
+            checksum:
+              type: string
+        items:
+          type: array
+          items:
+            allOf:
+            - $ref: '#/components/schemas/ResumeItemInput'
+            - type: object
+              properties:
+                confidence:
+                  type: number
+                  minimum: 0
+                  maximum: 1
+        confirmed_version_id:
+          type:
+          - string
+          - 'null'
+        error:
+          type:
+          - object
+          - 'null'
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+        expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    OptimizationSuggestion:
+      type: object
+      required:
+      - id
+      - resume_item_id
+      - rationale
+      - proposed
+      properties:
+        id:
+          type: string
+        resume_item_id:
+          type: string
+        requirement_id:
+          type:
+          - string
+          - 'null'
+        original:
+          type:
+          - string
+          - 'null'
+        proposed:
+          type: string
+        rationale:
+          type: string
+        evidence_item_ids:
+          type: array
+          items:
+            type: string
+    ResumeOptimization:
+      type: object
+      required:
+      - id
+      - job_id
+      - source_resume_version_id
+      - status
+      properties:
+        id:
+          type: string
+        job_id:
+          type: string
+        report_id:
+          type:
+          - string
+          - 'null'
+        source_resume_version_id:
+          type: string
+        target_resume_version_id:
+          type:
+          - string
+          - 'null'
+        status:
+          type: string
+          enum:
+          - PENDING
+          - READY
+          - ACCEPTED
+          - DISCARDED
+          - FAILED
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        summary:
+          type:
+          - string
+          - 'null'
+          description: 本次优化的结论摘要；没有可安全改写项时说明原因
+        suggestions:
+          type: array
+          description: 只允许改写已有能力条目，不能编造简历中没有的经历或数字
+          items:
+            $ref: '#/components/schemas/OptimizationSuggestion'
+        selected_suggestion_ids:
+          type: array
+          items:
+            type: string
+        engine:
+          type: string
+          enum:
+          - LLM
+          - RULE
+        engine_version:
+          type: string
+        error_code:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        accepted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    ResumeVersion:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        is_default:
+          type: boolean
+        item_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+    ExportTask:
+      type: object
+      properties:
+        export_id:
+          type: string
+        scope:
+          type: string
+          enum:
+          - ALL
+          - JOBS
+          - APPLICATIONS
+        format:
+          type: string
+          enum:
+          - JSON
+          - CSV
+          description: |
+            JSON：完整关系型导出，顶层包含 schema_version、exported_at、entities；entities 下有 jobs、applications、application_events、interviews、tasks、resume_versions、resume_items、match_reports、reviews、capabilities 等。
+            CSV：扁平摘要，仅包含岗位与投递两段行数据，不是完整关系型导出；需要完整关系时请使用 JSON。
+        status:
+          type: string
+          enum:
+          - PENDING
+          - RUNNING
+          - DONE
+          - FAILED
+          - EXPIRED
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        row_count:
+          type:
+          - integer
+          - 'null'
+          description: JSON 为导出实体总数；CSV 为岗位行数与投递行数之和
+        download_url:
+          type:
+          - string
+          - 'null'
+          description: JSON 文件结构见 ExportDocument；CSV 仅含岗位与投递的扁平摘要
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    ExportDocument:
+      type: object
+      required:
+      - schema_version
+      - exported_at
+      - entities
+      description: JSON 导出的文件结构；CSV 不使用此结构，仅为岗位与投递的扁平摘要
+      properties:
+        schema_version:
+          type: string
+          example: v1.9
+          description: 导出时的数据库 schema 版本
+        exported_at:
+          type: string
+          format: date-time
+        entities:
+          type: object
+          required:
+          - user
+          - jobs
+          - applications
+          - application_events
+          - interviews
+          - tasks
+          - resume_versions
+          - resume_items
+          - match_reports
+          - reviews
+          - capabilities
+          properties:
+            user:
+              $ref: '#/components/schemas/User'
+            jobs:
+              type: array
+              items:
+                $ref: '#/components/schemas/JobDetail'
+            applications:
+              type: array
+              items:
+                $ref: '#/components/schemas/Application'
+            application_events:
+              type: array
+              items:
+                $ref: '#/components/schemas/ApplicationEvent'
+            interviews:
+              type: array
+              items:
+                $ref: '#/components/schemas/Interview'
+            tasks:
+              type: array
+              items:
+                $ref: '#/components/schemas/Task'
+            resume_versions:
+              type: array
+              items:
+                $ref: '#/components/schemas/ResumeVersion'
+            resume_items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ResumeItem'
+            match_reports:
+              type: array
+              items:
+                $ref: '#/components/schemas/Report'
+            reviews:
+              type: array
+              description: 面试复盘原文与结构化摘要
+              items:
+                type: object
+                additionalProperties: true
+            capabilities:
+              type: array
+              description: 能力证据聚合视图
+              items:
+                type: object
+                additionalProperties: true
+    Funnel:
+      type: object
+      properties:
+        total_applied:
+          type: integer
+        in_progress:
+          type: integer
+        matured:
+          type: integer
+        window_days:
+          type: integer
+        basis:
+          type: string
+          const: REACHED_BY_EVENT
+        stages:
+          type: array
+          items:
+            type: object
+            properties:
+              stage:
+                type: string
+              reached:
+                type: integer
+              rate:
+                type: number
+              ci:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: number
+    FamilyStat:
+      type: object
+      properties:
+        family:
+          type: string
+        n:
+          type: integer
+        interviews:
+          type: integer
+        rate:
+          type: number
+        ci:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: number
+        verdict:
+          type: string
+          enum:
+          - INSUFFICIENT
+          - EARLY_SIGNAL
+          - RANKABLE
+          - CONCLUSIVE
+        rankable:
+          type: boolean
+    Consent:
+      type: object
+      properties:
+        channel:
+          type: string
+          enum:
+          - WECHAT
+        template_id:
+          type: string
+        status:
+          type: string
+          enum:
+          - GRANTED
+          - DENIED
+          - EXPIRED
+        quota_left:
+          type: integer
+          description: 服务端维护，客户端只读
+  parameters:
+    PathId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+tags:
+- name: auth
+- name: me
+- name: jobs
+- name: resume
+- name: reports
+- name: applications
+- name: interviews
+- name: tasks
+- name: notifications
+- name: exports
+- name: data
+- name: metrics

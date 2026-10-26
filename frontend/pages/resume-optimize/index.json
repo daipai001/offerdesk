@@ -1,0 +1,8 @@
+{
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "岗位定制",
+  "enablePullDownRefresh": false,
+  "usingComponents": {
+    "state-card": "/components/state-card/index"
+  }
+}

@@ -1,0 +1,220 @@
+page {
+  background: var(--paper);
+}
+
+.screen {
+  min-height: 100vh;
+  background: var(--paper);
+  box-sizing: border-box;
+}
+
+.app-head {
+  display: grid;
+  grid-template-columns: 68rpx 1fr 68rpx;
+  align-items: center;
+  gap: 16rpx;
+  padding: 26rpx 36rpx 18rpx;
+}
+
+.icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 50%;
+  color: var(--ink);
+  font-size: 46rpx;
+  line-height: 1;
+}
+
+.head-mid {
+  text-align: center;
+}
+
+.kicker {
+  display: block;
+  color: var(--muted);
+  font-size: 18rpx;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.head-title {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 32rpx;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.scroll {
+  padding: 0 36rpx calc(210rpx + env(safe-area-inset-bottom));
+}
+
+/* 搜索框：独立容器 + CSS 放大镜图标，避免 placeholder 符号在不同机型上不一致 */
+.ledger-search-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 8rpx;
+}
+
+.ledger-search-box {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  height: 84rpx;
+  padding: 0 24rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 42rpx;
+  background: var(--card);
+  box-sizing: border-box;
+}
+
+/* 纯 CSS 放大镜，避免 unicode 字符在不同字体下偏移 */
+.search-icon {
+  position: relative;
+  flex: 0 0 auto;
+  width: 26rpx;
+  height: 26rpx;
+  border: 3rpx solid var(--muted);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.search-icon::after {
+  content: '';
+  position: absolute;
+  right: -7rpx;
+  bottom: -3rpx;
+  width: 12rpx;
+  height: 3rpx;
+  border-radius: 2rpx;
+  background: var(--muted);
+  transform: rotate(45deg);
+}
+
+.ledger-search {
+  flex: 1;
+  min-width: 0;
+  height: 84rpx;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 25rpx;
+}
+
+.ledger-search-ph {
+  color: #a2a29c;
+  font-size: 25rpx;
+}
+
+/* 有输入内容时出现的一键清空 */
+.search-clear {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  background: var(--paper-2);
+  color: var(--muted);
+  font-size: 26rpx;
+  line-height: 1;
+}
+
+.filter-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 84rpx;
+  height: 84rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 28rpx;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 32rpx;
+}
+
+.ledger-tabs {
+  margin-top: 22rpx;
+}
+
+.ledger-list {
+  margin-top: 24rpx;
+  padding: 6rpx 28rpx;
+}
+
+.app-tile {
+  align-items: center;
+}
+
+.app-tile-body {
+  flex: 1;
+  min-width: 0;
+  margin: 0 20rpx;
+}
+
+.app-tile-body .title {
+  display: block;
+  font-size: 27rpx;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.app-tile-body .meta {
+  display: block;
+  margin-top: 6rpx;
+  color: var(--muted);
+  font-size: 21rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-tile-right {
+  flex: 0 0 auto;
+  min-width: 190rpx;
+  text-align: right;
+}
+
+.app-score {
+  display: inline-block;
+  margin-left: 12rpx;
+  color: var(--faint);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 28rpx;
+  vertical-align: middle;
+}
+
+.app-action {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 19rpx;
+  line-height: 1.4;
+}
+
+.app-action.red {
+  color: var(--red);
+}
+
+.app-action.orange {
+  color: var(--orange);
+}
+
+.app-action.muted {
+  color: var(--muted);
+}
+
+.ledger-note {
+  display: block;
+  margin-top: 26rpx;
+  text-align: center;
+}

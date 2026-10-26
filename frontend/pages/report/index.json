@@ -1,0 +1,10 @@
+{
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "匹配报告",
+  "backgroundColor": "#F1EFE8",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "status-tag": "/components/status-tag/index",
+    "state-card": "/components/state-card/index"
+  }
+}

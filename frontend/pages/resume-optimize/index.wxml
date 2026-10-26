@@ -1,0 +1,101 @@
+<view class="screen" style="padding-top: {{contentTop}}px">
+  <view class="app-head">
+    <view class="icon-btn" bindtap="goBack">‹</view>
+    <view class="head-mid">
+      <text class="kicker">Tailor</text>
+      <text class="head-title">岗位定制</text>
+    </view>
+    <view class="icon-btn"></view>
+  </view>
+
+  <view class="scroll">
+    <state-card wx:if="{{loading}}" loading="{{true}}" title="AI 正在对比报告和简历…" description="只允许改写已有事实，不会编造经历" />
+    <state-card wx:elif="{{error}}" title="{{error}}" action-text="重试" bind:action="generate" />
+
+    <block wx:elif="{{accepted}}">
+      <view class="card success-card">
+        <text class="success-badge">✓</text>
+        <text class="display success-title">定制版已生成</text>
+        <text class="sub">{{accepted.name}} · {{accepted.item_count}} 条能力</text>
+        <text class="success-note">原版本和能力条目都没有被修改，新版本可以直接用于生成报告。</text>
+        <button class="btn cta-main" bindtap="goReport">用新版本重新生成报告</button>
+        <button class="btn secondary" bindtap="goResume">去能力库查看版本</button>
+      </view>
+    </block>
+
+    <block wx:else>
+      <text class="eyebrow">{{jobTitle}}</text>
+      <view class="display opt-title">
+        <text>只改措辞，</text>
+        <text>不加事实</text>
+      </view>
+      <text class="sub">建议只会使用能力库里已有的经历和技能标签；缺口对应的新事实需要你自己补。</text>
+
+      <view class="card opt-summary">
+        <text class="opt-summary-text">{{optimization.summary}}</text>
+        <text class="tiny muted">引擎 {{optimization.engine}} · 共 {{suggestions.length}} 条建议</text>
+      </view>
+
+      <view wx:if="{{suggestions.length}}" class="section-title">
+        <b>改写建议 · {{suggestions.length}}</b>
+        <text class="link-btn" bindtap="selectAll">{{selectedIds.length === suggestions.length ? '取消全选' : '全选'}}</text>
+      </view>
+
+      <view wx:if="{{suggestions.length}}" class="opt-list">
+        <view
+          class="card opt-card {{item.selected ? 'selected' : ''}}"
+          wx:for="{{suggestions}}"
+          wx:key="id"
+          data-id="{{item.id}}"
+          bindtap="toggleSuggestion"
+        >
+          <view class="between">
+            <text class="tag orange">建议 {{index + 1}}</text>
+            <view class="opt-check">{{item.selected ? '✓' : ''}}</view>
+          </view>
+          <text class="opt-label">原文</text>
+          <text class="opt-original">{{item.original}}</text>
+          <text class="opt-label">改写后</text>
+          <text class="opt-proposed">{{item.proposed}}</text>
+          <text class="opt-rationale">{{item.rationale}}</text>
+        </view>
+      </view>
+
+      <view wx:else class="card opt-empty">
+        <text class="opt-empty-title">没有可安全改写的建议</text>
+        <text class="sub">{{optimization.summary}}</text>
+        <button class="btn secondary" bindtap="goResume">先去补充能力证据</button>
+      </view>
+
+      <block wx:if="{{suggestions.length}}">
+        <view class="card opt-form">
+          <view class="field">
+            <text class="field-label">新版本名</text>
+            <input
+              class="field-input"
+              value="{{versionName}}"
+              maxlength="32"
+              bindinput="onVersionInput"
+              placeholder="例如 字节后端定制版"
+            />
+          </view>
+          <view class="between opt-default">
+            <view>
+              <text class="opt-default-title">设为默认版本</text>
+              <text class="tiny muted">开启后新报告默认使用这个版本</text>
+            </view>
+            <switch checked="{{setDefault}}" color="#151515" bindchange="onDefaultChange" />
+          </view>
+        </view>
+
+        <button
+          class="btn cta-main"
+          loading="{{saving}}"
+          disabled="{{saving || !selectedIds.length}}"
+          bindtap="accept"
+        >生成定制版 · {{selectedIds.length}}</button>
+        <text class="small-note">只会创建新版本，原版本和当前能力库保持不变。</text>
+      </block>
+    </block>
+  </view>
+</view>

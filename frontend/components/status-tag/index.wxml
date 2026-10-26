@@ -1,0 +1,1 @@
+<text class="tag {{tone}} {{small ? 'small' : ''}}">{{text}}</text>

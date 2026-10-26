@@ -1,0 +1,369 @@
+// 岗位列表：粘贴 JD 导入，创建后自动解析并进入岗位详情。
+// 数据来自 /jobs，筛选直接使用后端 decision 参数；不再使用 mock 数据。
+const { request, upload, getTokens, clearTokens } = require('../../utils/request')
+const { getContentTop } = require('../../utils/layout')
+
+const DECISION_TEXT = { STASHED: '暂存', APPLIED: '已投', ABANDONED: '已放弃' }
+const DECISION_CLASS = { STASHED: 'neutral', APPLIED: 'green', ABANDONED: 'red' }
+const PARSE_TEXT = { PENDING: '待解析', PARSING: '解析中', PARSED: '已解析', FAILED: '解析失败' }
+// 岗位只有三种归属：暂存岗（新建默认）、已投岗、放弃岗
+const FILTERS = [
+  { key: 'ALL', label: '全部', decision: '' },
+  { key: 'STASHED', label: '暂存岗', decision: 'STASHED' },
+  { key: 'APPLIED', label: '已投岗', decision: 'APPLIED' },
+  { key: 'ABANDONED', label: '放弃岗', decision: 'ABANDONED' },
+]
+
+const SAMPLE_JD = `Java 后端开发工程师
+字节跳动 · 杭州 · 20-35K
+岗位职责：
+1. 负责核心业务系统的设计与开发；
+2. 参与高并发场景的性能优化。
+任职要求：
+1. 3 年以上 Java 开发经验，熟悉 Spring Boot；
+2. 熟悉 MySQL、Redis，有分布式系统经验优先。`
+
+function mapJob(job) {
+  const meta = [job.title, job.city, job.salary_range].filter(Boolean).join(' · ')
+  const parseText = job.parse_status === 'FAILED'
+    ? '解析失败 · 原文已保存'
+    : job.parse_status === 'PARSED'
+      ? '已解析'
+      : `${PARSE_TEXT[job.parse_status] || '待解析'} · 原文已保存`
+  return {
+    id: job.id,
+    applicationId: job.application_id || '',
+    initial: (job.company || job.title || '岗').slice(0, 1),
+    company: job.company || job.title || '待解析岗位',
+    meta: meta || '等待解析岗位信息',
+    decisionText: DECISION_TEXT[job.decision] || job.decision,
+    decisionClass: DECISION_CLASS[job.decision] || 'neutral',
+    parseText: `${parseText}${job.match_score !== null && job.match_score !== undefined ? ` · 匹配 ${job.match_score}` : ''}`,
+  }
+}
+
+Page({
+  data: {
+    contentTop: 64,
+    filters: FILTERS,
+    activeFilter: 'ALL',
+    jobs: [],
+    cursor: '',
+    hasMore: false,
+    loading: true,
+    loadingMore: false,
+    error: '',
+    importVisible: false,
+    importSource: 'paste',
+    importUrl: '',
+    importTitle: '',
+    sourceType: 'TEXT',
+    sourceUrl: '',
+    importing: false,
+    jdText: '',
+    charCount: 0,
+    saving: false,
+    duplicateVisible: false,
+    duplicateJobId: '',
+    closing: false,
+    duplicateClosing: false,
+    listAnim: true,
+    // 弹窗打开时锁住页面滚动，避免底层页面跟着滑动
+    pageLocked: false,
+  },
+
+  onLoad(options) {
+    this.setData({ contentTop: getContentTop() })
+    // 支持从看板带筛选参数进来，例如 ?filter=STASHED
+    const filter = options && options.filter
+    if (filter && FILTERS.some(item => item.key === filter)) {
+      this.setData({ activeFilter: filter })
+    }
+  },
+
+  onShow() {
+    if (!getTokens()) {
+      wx.reLaunch({ url: '/pages/login/index' })
+      return
+    }
+    this.load()
+  },
+
+  onPullDownRefresh() {
+    this.load().then(() => wx.stopPullDownRefresh())
+  },
+
+  onReachBottom() {
+    this.load(false)
+  },
+
+  /**
+   * 按当前 decision 筛选拉取岗位列表；reset=false 时用游标追加下一页。
+   */
+  load(reset) {
+    const append = reset === false
+    if (append && (!this.data.hasMore || this.data.loading || this.data.loadingMore)) {
+      return Promise.resolve()
+    }
+    const filter = FILTERS.find(item => item.key === this.data.activeFilter) || FILTERS[0]
+    const cursor = append ? this.data.cursor : ''
+    let url = '/jobs?limit=20'
+    if (filter.decision) url += `&decision=${filter.decision}`
+    if (cursor) url += `&cursor=${encodeURIComponent(cursor)}`
+
+    this.setData(append ? { loadingMore: true } : { loading: true, error: '' })
+    return request(url)
+      .then(data => {
+        const mapped = (data.items || []).map(mapJob)
+        this.setData({
+          jobs: append ? this.data.jobs.concat(mapped) : mapped,
+          cursor: data.next_cursor || '',
+          hasMore: Boolean(data.next_cursor),
+          loading: false,
+          loadingMore: false,
+        })
+      })
+      .catch(err => {
+        this.setData({ loading: false, loadingMore: false })
+        if (err.status === 401) {
+          clearTokens()
+          wx.reLaunch({ url: '/pages/login/index' })
+          return
+        }
+        if (append) {
+          wx.showToast({ title: err.message || '加载更多失败', icon: 'none' })
+          return
+        }
+        this.setData({ error: err.message || '岗位加载失败' })
+      })
+  },
+
+  setFilter(event) {
+    const key = event.currentTarget.dataset.filter
+    if (key === this.data.activeFilter) return
+    this.setData({ activeFilter: key, listAnim: false }, () => {
+      this.load().then(() => this.setData({ listAnim: true }))
+    })
+  },
+
+  openImport() {
+    this.setData({
+      importVisible: true,
+      closing: false,
+      pageLocked: true,
+      importSource: 'paste',
+      importUrl: '',
+      importTitle: '',
+      sourceType: 'TEXT',
+      sourceUrl: '',
+    })
+  },
+
+  closeImport() {
+    if (this.data.saving) return
+    this.dismissImport()
+  },
+
+  /** 先播放向下滑出动画，再移除节点，避免弹窗瞬间消失。 */
+  dismissImport(after) {
+    if (this.data.closing) return
+    this.setData({ closing: true })
+    if (this.importCloseTimer) clearTimeout(this.importCloseTimer)
+    this.importCloseTimer = setTimeout(() => {
+      this.importCloseTimer = null
+      this.setData({ importVisible: false, closing: false, pageLocked: false })
+      if (after) after()
+    }, 340)
+  },
+
+  noop() {},
+
+  setSource(event) {
+    this.setData({ importSource: event.currentTarget.dataset.source })
+  },
+
+  onUrlInput(event) {
+    this.setData({ importUrl: event.detail.value })
+  },
+
+  onJdInput(event) {
+    const value = event.detail.value
+    this.setData({ jdText: value, charCount: value.length })
+  },
+
+  /** 链接导入：后端抓取公网正文，成功后半成品文本仍可编辑。 */
+  readLink() {
+    const url = (this.data.importUrl || '').trim()
+    if (!/^https?:\/\//i.test(url)) {
+      wx.showToast({ title: '请填写 http/https 链接', icon: 'none' })
+      return
+    }
+    if (this.data.importing) return
+    this.setData({ importing: true })
+    request('/jobs/imports/link', { method: 'POST', data: { url } })
+      .then(data => this.applyImportedText(data, '链接正文已读取'))
+      .catch(err => {
+        this.setData({ importing: false })
+        if (err.status === 401) {
+          clearTokens()
+          wx.reLaunch({ url: '/pages/login/index' })
+          return
+        }
+        wx.showToast({ title: err.message || '链接读取失败', icon: 'none' })
+      })
+  },
+
+  /** 截图导入：上传到视觉 OCR 接口，识别结果先评审再保存。 */
+  chooseScreenshot() {
+    if (this.data.importing) return
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sourceType: ['album', 'camera'],
+      success: res => {
+        const file = (res.tempFiles || [])[0]
+        if (file) this.uploadScreenshot(file)
+      },
+    })
+  },
+
+  uploadScreenshot(file) {
+    this.setData({ importing: true })
+    wx.showLoading({ title: '正在识别', mask: true })
+    upload('/jobs/imports/image', file.tempFilePath)
+      .then(data => {
+        wx.hideLoading()
+        this.applyImportedText(data, '截图文字已识别')
+      })
+      .catch(err => {
+        wx.hideLoading()
+        this.setData({ importing: false })
+        if (err.status === 401) {
+          clearTokens()
+          wx.reLaunch({ url: '/pages/login/index' })
+          return
+        }
+        wx.showToast({ title: err.message || '上传失败', icon: 'none' })
+      })
+  },
+
+  /** 导入结果填回文本框，同时记录来源类型和链接，保存岗位时一起提交。 */
+  applyImportedText(data, toastTitle) {
+    const text = data.text || ''
+    this.setData({
+      importing: false,
+      importSource: 'paste',
+      jdText: text,
+      charCount: text.length,
+      importTitle: data.title || (data.source_type === 'SCREENSHOT' ? '截图识别结果' : '链接正文'),
+      sourceType: data.source_type || 'TEXT',
+      sourceUrl: data.source_url || '',
+    })
+    wx.showToast({ title: toastTitle, icon: 'success' })
+  },
+
+  fillSample() {
+    this.setData({
+      jdText: SAMPLE_JD,
+      charCount: SAMPLE_JD.length,
+      importTitle: '',
+      sourceType: 'TEXT',
+      sourceUrl: '',
+    })
+  },
+
+  /**
+   * 保存 JD 后创建岗位，后端会同步解析；成功后直接进详情看解析结果。
+   */
+  saveJob() {
+    const text = this.data.jdText.trim()
+    if (!text) {
+      wx.showToast({ title: 'JD 不能为空', icon: 'none' })
+      return
+    }
+    if (this.data.saving) return
+    this.setData({ saving: true })
+    request('/jobs', {
+      method: 'POST',
+      data: {
+        jd_raw: text,
+        channel: 'OTHER',
+        source_type: this.data.sourceType || 'TEXT',
+        source_url: this.data.sourceUrl || '',
+      },
+    })
+      .then(job => {
+        this.setData({ saving: false })
+        // 先播完弹层向下滑出，再清空数据并进入详情页
+        this.dismissImport(() => {
+          this.setData({
+            jdText: '',
+            charCount: 0,
+            importTitle: '',
+            sourceType: 'TEXT',
+            sourceUrl: '',
+            activeFilter: 'ALL',
+          })
+          wx.showToast({ title: '已保存并解析', icon: 'success' })
+          wx.navigateTo({ url: `/pages/job-detail/index?id=${job.id}` })
+        })
+      })
+      .catch(err => {
+        this.setData({ saving: false })
+        if (err.code === 40902 && err.data && err.data.draft_job_id) {
+          // 重复岗位不继续创建：先收起导入弹层，再弹重复提示
+          this.dismissImport(() => {
+            this.setData({
+              duplicateVisible: true,
+              duplicateJobId: err.data.draft_job_id,
+              pageLocked: true,
+            })
+          })
+          return
+        }
+        wx.showToast({ title: err.message || '保存失败', icon: 'none' })
+      })
+  },
+
+  closeDuplicate() {
+    this.dismissDuplicate()
+  },
+
+  dismissDuplicate(after) {
+    if (this.data.duplicateClosing) return
+    this.setData({ duplicateClosing: true })
+    setTimeout(() => {
+      this.setData({
+        duplicateVisible: false,
+        duplicateClosing: false,
+        duplicateJobId: '',
+        pageLocked: false,
+      })
+      if (after) after()
+    }, 340)
+  },
+
+  goDuplicateJob() {
+    const id = this.data.duplicateJobId
+    this.dismissDuplicate(() => {
+      if (id) {
+        wx.navigateTo({ url: `/pages/job-detail/index?id=${id}` })
+      }
+    })
+  },
+
+  goBack() {
+    const pages = getCurrentPages()
+    if (pages.length > 1) {
+      wx.navigateBack()
+      return
+    }
+    wx.switchTab({ url: '/pages/today/index' })
+  },
+
+  handleJobTap(event) {
+    const job = this.data.jobs[event.currentTarget.dataset.index]
+    if (!job) return
+    wx.navigateTo({ url: `/pages/job-detail/index?id=${job.id}` })
+  },
+})

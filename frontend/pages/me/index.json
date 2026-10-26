@@ -1,0 +1,11 @@
+{
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "我的",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "backgroundColor": "#F1EFE8",
+  "usingComponents": {
+    "skeleton": "/components/skeleton/index",
+    "page-mask": "/components/page-mask/index"
+  }
+}

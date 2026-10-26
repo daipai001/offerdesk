@@ -1,0 +1,49 @@
+<!-- 通用骨架屏：variant 决定占位结构，只在页面首次加载时展示 -->
+<view class="skeleton">
+  <block wx:if="{{variant === 'today'}}">
+    <view class="sk sk-kicker"></view>
+    <view class="sk sk-headline"></view>
+    <view class="sk sk-hero"></view>
+    <view class="sk sk-section"></view>
+    <view class="sk-card" wx:for="{{items}}" wx:key="*this">
+      <view class="sk sk-avatar"></view>
+      <view class="sk-lines">
+        <view class="sk sk-line"></view>
+        <view class="sk sk-line short"></view>
+      </view>
+    </view>
+  </block>
+
+  <block wx:elif="{{variant === 'board'}}">
+    <view class="sk sk-headline"></view>
+    <view class="sk-grid">
+      <view class="sk sk-stat"></view>
+      <view class="sk sk-stat"></view>
+    </view>
+    <view class="sk sk-block"></view>
+    <view class="sk sk-block short"></view>
+  </block>
+
+  <block wx:elif="{{variant === 'profile'}}">
+    <view class="sk-card tall">
+      <view class="sk sk-avatar-lg"></view>
+      <view class="sk-lines">
+        <view class="sk sk-line"></view>
+        <view class="sk sk-line short"></view>
+      </view>
+    </view>
+    <view class="sk sk-block"></view>
+    <view class="sk sk-block short"></view>
+  </block>
+
+  <block wx:else>
+    <view class="sk sk-headline"></view>
+    <view class="sk-card" wx:for="{{items}}" wx:key="*this">
+      <view class="sk sk-avatar"></view>
+      <view class="sk-lines">
+        <view class="sk sk-line"></view>
+        <view class="sk sk-line short"></view>
+      </view>
+    </view>
+  </block>
+</view>

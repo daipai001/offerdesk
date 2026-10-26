@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>台账加载/空/失败态 · OfferDesk 原型 v1.2.1</title>
+<style>
+:root{--bg:#f2f1ec;--dark:#17181a;--accent:#d8ea4e;--muted:#8a8d91}
+*{margin:0;padding:0;box-sizing:border-box;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+body{background:var(--bg);min-height:100vh;display:flex;flex-direction:column;align-items:center}
+header{width:100%;background:var(--dark);color:#fff;padding:12px 24px;display:flex;align-items:center;gap:12px;
+  position:sticky;top:0;z-index:9}
+header .logo{width:30px;height:30px;border-radius:8px;background:var(--accent);color:#111;display:flex;
+  align-items:center;justify-content:center;font-weight:800;font-style:italic;font-size:14px}
+header h1{font-size:15px;font-weight:600}
+header .crumb{font-size:11px;color:#9aa08e}
+header .sp{flex:1}
+header a.mini{color:#b9bcbe;font-size:12px;text-decoration:none;padding:5px 12px;border:1px solid #3a3b3e;border-radius:16px}
+header a.mini:hover{color:#111;background:var(--accent);border-color:var(--accent)}
+header .mini.disabled{color:#66686a;padding:5px 12px;border:1px solid #2d2e31;border-radius:16px}
+.position{font-size:11px;color:var(--muted);margin-top:2px}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;padding:22px;width:100%}
+.frame{background:#fff;border-radius:20px;box-shadow:0 14px 50px rgba(0,0,0,.18);overflow:hidden;max-width:100%}
+.frame{width:402px}.frame img{width:100%;display:block}
+img{cursor:default}
+footer{width:100%;background:#fff;border-top:1px solid #e5e4de;padding:10px 20px 12px;
+  display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;position:sticky;bottom:0;z-index:9}
+.jump-label{font-size:11px;color:var(--muted);margin-right:2px}
+a.jump{background:#f4f4ef;border:1px solid #ddddd4;color:#333;text-decoration:none;font-size:13px;
+  padding:9px 18px;border-radius:22px;transition:.12s}
+a.jump:hover{background:#e9e9df}
+a.jump.hot{background:var(--dark);color:var(--accent);font-weight:600;border-color:var(--dark)}
+a.jump.hot:hover{background:var(--accent);color:#111}
+.meta{text-align:center;font-size:11px;color:var(--muted);padding:0 0 14px}
+.pill{display:inline-block;background:var(--dark);color:var(--accent);font-size:10px;
+  padding:2px 9px;border-radius:20px;margin-right:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">O</div>
+  <div><h1>台账加载/空/失败态</h1><div class="crumb">投递与跟进 · p05c-ledger-states.png · 第 15 / 42 屏</div></div>
+  <div class="sp"></div>
+  
+  <a class="mini" href="p05b-apply.html">‹ 上一屏</a>
+  <a class="mini" href="../gallery.html">目录</a>
+  <a class="mini" href="p05d-stash.html">下一屏 ›</a>
+</header>
+<div class="stage"><div class="frame"><img src="../png/p05c-ledger-states.png" alt="台账加载/空/失败态" loading="eager"></div></div>
+<div class="meta"><span class="pill">小程序 P0</span>原型 v2.1 · 对应 PRD v0.3.10 / 接口 v1.9.1 · 演示数据</div>
+<footer><span class="jump-label">从本屏继续</span><a class="jump hot" href="p05-ledger.html" title="投递台账">→ 投递台账</a><a class="jump" href="p05b-apply.html" title="创建投递">→ 创建投递</a><a class="jump" href="p02-import.html" title="粘贴导入 JD">→ 粘贴导入 JD</a></footer>
+</body>
+</html>

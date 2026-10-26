@@ -1,0 +1,174 @@
+<view class="screen" style="padding-top: {{contentTop}}px">
+  <view class="app-head">
+    <view class="icon-btn" bindtap="goBack">‹</view>
+    <view class="head-mid">
+      <text class="kicker">Application detail</text>
+      <text class="head-title">投递详情</text>
+    </view>
+    <view class="icon-btn"></view>
+  </view>
+
+  <view class="scroll">
+    <state-card wx:if="{{loading}}" loading="{{true}}" title="正在读取投递详情…" />
+    <state-card wx:elif="{{error}}" title="{{error}}" action-text="重试" bind:action="load" />
+
+    <block wx:else>
+      <view class="between detail-head">
+        <view class="identity">
+          <view class="avatar">{{detail.initial}}</view>
+          <view class="identity-body">
+            <text class="identity-company">{{detail.company}}</text>
+            <text class="identity-meta">{{detail.title}} · {{detail.appliedText}}</text>
+          </view>
+        </view>
+        <status-tag text="{{detail.statusText}}" tone="{{detail.statusClass}}" />
+      </view>
+
+      <view class="card roomy stats-card">
+        <view class="mini-stats stats-inner">
+          <view class="mini-stat">
+            <b>{{detail.score}}</b>
+            <text>匹配分</text>
+          </view>
+          <view class="mini-stat">
+            <b class="version-value">{{detail.versionLabel}}</b>
+            <text>投递版本</text>
+          </view>
+          <view class="mini-stat">
+            <b>{{detail.followups}}</b>
+            <text>跟进次数</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="section-title">
+        <b>时间线</b>
+        <view class="section-actions">
+          <text wx:if="{{withdrawable}}" class="link-btn danger-link" bindtap="withdrawApplication">撤销投递</text>
+          <text class="link-btn" bindtap="advanceStatus">{{terminal ? '已是终态' : '推进状态'}}</text>
+        </view>
+      </view>
+      <view class="card timeline-card">
+        <view class="timeline">
+          <view class="event {{item.latest ? 'latest' : ''}}" wx:for="{{detail.events}}" wx:key="id">
+            <text class="event-date">{{item.date}}</text>
+            <text class="event-title">{{item.title}}</text>
+            <text wx:if="{{item.note}}" class="event-note">{{item.note}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="section-title">
+        <b>面试 · {{interviews.length}}</b>
+        <text class="link-btn" bindtap="openInterview">＋ 记录面试</text>
+      </view>
+      <view wx:if="{{interviews.length}}" class="interview-list">
+        <view class="card interview-card" wx:for="{{interviews}}" wx:key="id">
+          <view class="between">
+            <text class="interview-title">{{item.title}}</text>
+            <status-tag text="{{item.resultText}}" tone="{{item.resultTone}}" small />
+          </view>
+          <text class="interview-time">{{item.timeText}}</text>
+          <text wx:if="{{item.note}}" class="interview-note">{{item.note}}</text>
+          <button
+            wx:if="{{!item.completed}}"
+            class="btn small secondary interview-done"
+            data-id="{{item.id}}"
+            bindtap="completeInterview"
+          >标记完成</button>
+        </view>
+      </view>
+      <state-card
+        wx:else
+        title="还没有面试安排"
+        description="收到面试邀请后记录时间，完成时会自动生成感谢信和复盘任务。"
+        action-text="记录面试"
+        bind:action="openInterview"
+      />
+
+      <view class="section-title">
+        <b>复盘 · {{reviews.length}}</b>
+        <text class="link-btn" bindtap="openReview">＋ 写复盘</text>
+      </view>
+      <view wx:if="{{reviews.length}}" class="review-list">
+        <view class="card review-card" wx:for="{{reviews}}" wx:key="id">
+          <view class="between">
+            <text class="review-title">{{item.title}}</text>
+            <text class="review-time">{{item.timeText}}</text>
+          </view>
+          <text class="review-text">{{item.text}}</text>
+        </view>
+      </view>
+      <state-card
+        wx:else
+        title="还没有复盘记录"
+        description="面试后记下问题和改进点，下一次会更有准备。"
+        action-text="写复盘"
+        bind:action="openReview"
+      />
+
+      <view class="section-title">
+        <b>备注</b>
+        <text>仅自己可见</text>
+      </view>
+      <view class="card note-card">{{detail.note}}</view>
+
+      <view class="dashed-note">
+        主表保存当前状态，事件表保存每一次变化；推进状态后会取消该投递下尚未处理的沉默任务。
+      </view>
+    </block>
+  </view>
+</view>
+
+<bottom-sheet visible="{{interviewVisible}}" title="记录面试" bind:close="closeInterview">
+  <text class="field-label">轮次</text>
+  <picker mode="selector" range="{{interviewRounds}}" value="{{interviewRoundIndex}}" bindchange="onInterviewRound">
+    <view class="picker-value">{{interviewRounds[interviewRoundIndex]}}</view>
+  </picker>
+
+  <view class="field">
+    <text class="field-label">日期</text>
+    <picker mode="date" value="{{interviewDate}}" bindchange="onInterviewDate">
+      <view class="picker-value">{{interviewDate || '选择日期'}}</view>
+    </picker>
+  </view>
+
+  <view class="field">
+    <text class="field-label">时间</text>
+    <picker mode="time" value="{{interviewTime}}" bindchange="onInterviewTime">
+      <view class="picker-value">{{interviewTime}}</view>
+    </picker>
+  </view>
+
+  <view class="field">
+    <text class="field-label">备注</text>
+    <input
+      class="field-input"
+      value="{{interviewNote}}"
+      bindinput="onInterviewNote"
+      maxlength="512"
+      placeholder="形式、地点、面试官"
+    />
+  </view>
+
+  <button class="sheet-save" loading="{{saving}}" disabled="{{saving}}" bindtap="saveInterview">保存面试</button>
+</bottom-sheet>
+
+<bottom-sheet visible="{{reviewVisible}}" title="写复盘" bind:close="closeReview">
+  <text class="field-label">轮次</text>
+  <picker mode="selector" range="{{reviewRounds}}" value="{{reviewRoundIndex}}" bindchange="onReviewRound">
+    <view class="picker-value">{{reviewRounds[reviewRoundIndex]}}</view>
+  </picker>
+
+  <textarea
+    class="review-input"
+    value="{{reviewText}}"
+    bindinput="onReviewText"
+    maxlength="10000"
+    placeholder="这次问到了什么？哪里答得好？下次怎么改？"
+    auto-height
+    fixed="{{true}}"
+  />
+
+  <button class="sheet-save" loading="{{saving}}" disabled="{{saving}}" bindtap="saveReview">保存复盘</button>
+</bottom-sheet>

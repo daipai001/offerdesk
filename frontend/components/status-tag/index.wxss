@@ -1,0 +1,49 @@
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  font-size: 19rpx;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.tag::before {
+  content: '';
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.tag.small {
+  padding: 4rpx 14rpx;
+  font-size: 18rpx;
+}
+
+.tag.red {
+  background: #fde5e5;
+  color: #a83b35;
+}
+
+.tag.orange {
+  background: #fff3df;
+  color: #9a5b12;
+}
+
+.tag.blue {
+  background: #edf1ff;
+  color: #495fa8;
+}
+
+.tag.green {
+  background: #e8f5e9;
+  color: #2c7540;
+}
+
+.tag.neutral {
+  background: #edede8;
+  color: #5f615e;
+}
