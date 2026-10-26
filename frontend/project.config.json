@@ -5,7 +5,7 @@
   "appid": "wx962c9a566a3f140c",
   "projectname": "offerdesk",
   "setting": {
-    "urlCheck": false,
+    "urlCheck": true,
     "es6": true,
     "enhance": true,
     "postcss": true,
