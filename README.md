@@ -77,7 +77,7 @@ java -jar target/offerdesk-backend-0.1.0-SNAPSHOT.jar --spring.profiles.active=l
 - 开发环境默认使用局域网地址，也可以通过本地缓存覆盖：
   `wx.setStorageSync('offerdesk.apiBaseUrl', 'http://192.168.x.x:8080/api/v1')`
 - 体验版/正式版必须替换成已配置的 HTTPS 合法域名。
-- `project.config.json` 里的 `urlCheck: false` 只适合开发工具联调，发布前请按微信要求配置 request/upload/download 合法域名。
+- 共享的 `project.config.json` 已开启域名校验；本地 HTTP 联调可在被忽略的 `project.private.config.json` 中临时关闭 `urlCheck`，发布前请按微信要求配置 request/upload/download 合法域名。
 
 ## 生产配置
 
