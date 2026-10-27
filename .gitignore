@@ -48,3 +48,7 @@ backend/data/
 docs/backups/
 docs/*.zip
 docs/*.7z
+
+# Redis ±¾µØ¿ìÕÕ
+dump.rdb
+*.rdb
