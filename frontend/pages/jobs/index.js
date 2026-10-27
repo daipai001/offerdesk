@@ -332,7 +332,9 @@ Page({
       method: 'POST',
       data: {
         jd_raw: text,
-        channel: this.data.channelValues[this.data.channelIndex] || 'OTHER',
+        channel: this.data.decision === 'APPLIED'
+          ? (this.data.channelValues[this.data.channelIndex] || 'OTHER')
+          : 'OTHER',
         decision: this.data.decision,
         source_type: this.data.sourceType || 'TEXT',
         source_url: this.data.sourceUrl || '',
