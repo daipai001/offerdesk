@@ -24,7 +24,11 @@ public record CreateJobRequest(
         @Pattern(regexp = "TEXT|LINK|SCREENSHOT", message = "source_type 非法")
         String sourceType,
 
-        /** 创建后的归属：STASHED（暂存岗，默认）/ APPLIED（已投岗）。 */
-        @Pattern(regexp = "STASHED|APPLIED", message = "decision 非法")
-        String decision) {
+        /** 创建后的归属：STASHED（暂存岗，默认）/ APPLIED（已投岗）/ ABANDONED（放弃岗）。 */
+        @Pattern(regexp = "STASHED|APPLIED|ABANDONED", message = "decision 非法")
+        String decision,
+
+        /** decision=ABANDONED 时的放弃原因。 */
+        @Pattern(regexp = "MISMATCH|LOCATION|SALARY|CLOSED|OTHER", message = "abandon_reason 非法")
+        String abandonReason) {
 }

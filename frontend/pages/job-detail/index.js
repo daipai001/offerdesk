@@ -10,6 +10,13 @@ const REQ_TYPE_CLASS = { SKILL: 'blue', EXPERIENCE: 'orange', EDUCATION: 'green'
 
 const FAMILY_VALUES = ['TECH', 'PRODUCT', 'DESIGN', 'OPERATION', 'SALES', 'DATA', 'OTHER']
 const FAMILY_LABELS = ['技术', '产品', '设计', '运营', '销售/市场', '数据', '其他']
+const ABANDON_REASONS = [
+  { label: '岗位不匹配', value: 'MISMATCH' },
+  { label: '城市不合适', value: 'LOCATION' },
+  { label: '薪资不合适', value: 'SALARY' },
+  { label: '岗位已关闭', value: 'CLOSED' },
+  { label: '其他', value: 'OTHER' },
+]
 
 function formatDate(value) {
   const matched = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/)
@@ -47,7 +54,10 @@ Page({
     salary: '',
     familyValue: 'OTHER', // 提交给后端的岗位族枚举
     familyText: '其他', // 展示用中文
+    decision: '',
     decisionText: '',
+    abandonReasons: ABANDON_REASONS,
+    abandoning: false,
     parseStatusText: '',
     parseTone: 'orange',
     confidenceText: '',
@@ -113,6 +123,7 @@ Page({
           salary: data.salary_range || '',
           familyValue,
           familyText: FAMILY_LABELS[familyIndex],
+          decision: data.decision || '',
           decisionText: DECISION_TEXT[data.decision] || data.decision || '',
           parseStatusText: PARSE_TEXT[data.parse_status] || data.parse_status,
           parseTone: PARSE_TONE[data.parse_status] || 'neutral',
@@ -302,6 +313,47 @@ Page({
             const message = err.code === 40902 ? '该岗位已有投递' : err.message || '记录失败'
             wx.showToast({ title: message, icon: 'none' })
           })
+      },
+    })
+  },
+
+  /** 放弃岗位：已投岗会同时撤销进行中的投递，保留历史事件。 */
+  abandonJob() {
+    if (this.data.abandoning || this.data.decision === 'ABANDONED') return
+    wx.showActionSheet({
+      itemList: ABANDON_REASONS.map(item => item.label),
+      success: res => {
+        const reason = ABANDON_REASONS[res.tapIndex].value
+        wx.showModal({
+          title: '放弃这个岗位？',
+          content: this.data.applicationId
+            ? '会同时撤销当前进行中的投递，并取消相关待办；历史记录仍会保留。'
+            : '放弃后会进入“放弃岗”，不再出现在待办和进行中的岗位里。',
+          confirmText: '放弃',
+          confirmColor: '#a83b35',
+          success: confirm => {
+            if (!confirm.confirm) return
+            this.setData({ abandoning: true })
+            request(`/jobs/${this.data.id}/abandon`, {
+              method: 'POST',
+              data: { reason },
+            })
+              .then(() => {
+                this.setData({ abandoning: false })
+                wx.showToast({ title: '已放弃岗位', icon: 'success' })
+                this.load()
+              })
+              .catch(err => {
+                this.setData({ abandoning: false })
+                if (err.status === 401) {
+                  clearTokens()
+                  wx.reLaunch({ url: '/pages/login/index' })
+                  return
+                }
+                wx.showToast({ title: err.message || '放弃失败', icon: 'none' })
+              })
+          },
+        })
       },
     })
   },

@@ -113,7 +113,7 @@ public class JobService {
         job.jdRaw = request.jdRaw();
         job.dedupeHash = dedupeHash;
         job.title = titleFrom(request.titleHint(), request.jdRaw());
-        String initialDecision = "APPLIED".equalsIgnoreCase(request.decision()) ? "APPLIED" : "STASHED";
+        String initialDecision = normalizeInitialDecision(request.decision());
         String sourceType = request.sourceType() == null || request.sourceType().isBlank()
                 ? "TEXT" : request.sourceType();
         transactionTemplate.executeWithoutResult(status -> {
@@ -132,6 +132,11 @@ public class JobService {
             } catch (Exception ex) {
                 // 岗位已保存，投递记录创建失败时仍保留岗位；用户可在详情页手动记录投递。
                 log.error("create initial application failed, job_id={}", job.id, ex);
+            }
+        } else if ("ABANDONED".equals(initialDecision)) {
+            String reason = request.abandonReason() == null ? "OTHER" : request.abandonReason();
+            if (jobMapper.markAbandoned(userId, job.id, reason, null) == 0) {
+                log.warn("mark imported job abandoned failed, job_id={}", job.id);
             }
         }
         JobEntity parsed = jobMapper.findById(userId, job.id);
@@ -251,15 +256,13 @@ public class JobService {
     }
 
     /**
-     * 放弃岗位：已有投递时必须先撤销投递。
+     * 放弃岗位：如果还有进行中的投递，先撤销投递，再归档岗位。
+     * 同一个事务内完成，避免出现岗位已放弃但投递仍在进行中的中间状态。
      */
     @Transactional
     public JobDecisionResponse abandon(long jobId, JobAbandonRequest request) {
         long userId = RequestContext.requireUserId();
         JobEntity job = requireJob(userId, jobId);
-        if (jobMapper.countApplications(userId, jobId) > 0) {
-            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "已有投递的岗位不能放弃，请先撤销投递");
-        }
         String reason = request.reason().trim().toUpperCase(Locale.ROOT);
         if (!ABANDON_REASONS.contains(reason)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "reason 非法");
@@ -268,6 +271,9 @@ public class JobService {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "岗位已经放弃");
         }
         String note = blankToNull(request.note());
+        if (jobMapper.countApplications(userId, jobId) > 0) {
+            applicationService.withdrawForJob(jobId, reason, note);
+        }
         if (jobMapper.markAbandoned(userId, jobId, reason, note) == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "当前状态不能放弃");
         }
@@ -670,6 +676,16 @@ public class JobService {
 
     private String nullToEmpty(String value) {
         return value == null ? "" : value;
+    }
+
+    private String normalizeInitialDecision(String decision) {
+        if ("APPLIED".equalsIgnoreCase(decision)) {
+            return "APPLIED";
+        }
+        if ("ABANDONED".equalsIgnoreCase(decision)) {
+            return "ABANDONED";
+        }
+        return "STASHED";
     }
 
     private String truncate(String value, int maxLength) {

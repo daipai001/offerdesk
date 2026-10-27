@@ -349,6 +349,24 @@ public class ApplicationService {
                 application.version + 1, event);
     }
 
+    /**
+     * 放弃岗位前撤销该岗位仍在进行中的投递，保留历史事件供追溯。
+     * 供岗位决策使用；调用方通常处于同一事务中。
+     */
+    @Transactional
+    public void withdrawForJob(long jobId, String reason, String note) {
+        long userId = RequestContext.requireUserId();
+        Long applicationId = applicationMapper.findIdByJob(userId, jobId);
+        if (applicationId == null) {
+            return;
+        }
+        ApplicationEntity application = applicationMapper.findById(userId, applicationId);
+        if (application == null || "WITHDRAWN".equals(application.currentStatus)) {
+            return;
+        }
+        withdraw(applicationId, new ApplicationWithdrawRequest(application.version, reason, note));
+    }
+
     private ApplicationSummary summary(long userId, long id) {
         ApplicationEntity row = applicationMapper.findById(userId, id);
         if (row == null) {

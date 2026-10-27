@@ -94,9 +94,24 @@
     <button class="btn cta-main" loading="{{generating}}" disabled="{{generating}}" bindtap="generateReport">
       {{latestReport ? '重新生成匹配报告' : '生成匹配报告'}}
     </button>
-    <button class="btn secondary cta-main-secondary" bindtap="recordApplication">
+    <button
+      wx:if="{{decision !== 'ABANDONED'}}"
+      class="btn secondary cta-main-secondary"
+      bindtap="recordApplication"
+    >
       {{applicationId ? '查看投递' : '记录投递'}}
     </button>
+    <button
+      wx:if="{{decision !== 'ABANDONED'}}"
+      class="btn danger cta-main-secondary"
+      loading="{{abandoning}}"
+      disabled="{{abandoning}}"
+      bindtap="abandonJob"
+    >放弃岗位</button>
+    <view wx:else class="helper-box">
+      <text class="checkmark">×</text>
+      <text>这个岗位已放弃；历史 JD、要求项和投递记录仍会保留在「放弃岗」中。</text>
+    </view>
     <view class="split cta-secondary">
       <button class="btn secondary" bindtap="reparse">重新解析</button>
       <button class="btn secondary" bindtap="openEdit">编辑字段</button>

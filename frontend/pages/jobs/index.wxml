@@ -59,6 +59,7 @@
       <view wx:if="{{loadingMore}}" class="jobs-more">正在加载更多…</view>
       <view wx:elif="{{hasMore}}" class="jobs-more">上拉加载更多</view>
       <view wx:else class="jobs-more muted">没有更多了</view>
+      <button class="btn add-job-cta" bindtap="openImport">＋ 添加岗位</button>
     </view>
 
     <view wx:else class="empty {{listAnim ? 'list-in' : ''}}">
@@ -135,6 +136,11 @@
             data-decision="APPLIED"
             bindtap="setDecision"
           >已投岗</view>
+          <view
+            class="segment {{decision === 'ABANDONED' ? 'active' : ''}}"
+            data-decision="ABANDONED"
+            bindtap="setDecision"
+          >放弃岗</view>
         </view>
         <view wx:if="{{decision === 'APPLIED'}}" class="channel-row">
           <text class="tiny muted">投递渠道</text>
@@ -145,6 +151,18 @@
             bindchange="onChannelChange"
           >
             <view class="channel-value">{{channelLabel}} ›</view>
+          </picker>
+        </view>
+        <view wx:if="{{decision === 'ABANDONED'}}" class="channel-row">
+          <text class="tiny muted">放弃原因</text>
+          <picker
+            mode="selector"
+            range="{{abandonReasons}}"
+            range-key="label"
+            value="{{abandonReasonIndex}}"
+            bindchange="onAbandonReasonChange"
+          >
+            <view class="channel-value">{{abandonReasonLabel}} ›</view>
           </picker>
         </view>
       </view>
@@ -167,9 +185,12 @@
           disable-default-padding="{{true}}"
         />
         <view class="divider"></view>
-        <view class="between">
+        <view class="between jd-actions">
           <text class="tiny muted">{{charCount}} 字</text>
-          <text class="link-btn" bindtap="fillSample">填入示例 JD</text>
+          <view class="jd-action-links">
+            <text class="link-btn" bindtap="pasteFromClipboard">从剪贴板粘贴</text>
+            <text class="link-btn" bindtap="fillSample">填入示例 JD</text>
+          </view>
         </view>
       </view>
 

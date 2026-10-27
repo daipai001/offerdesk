@@ -66,6 +66,15 @@ Page({
     channelValues: ['BOSS', 'OFFICIAL', 'REFERRAL', 'GROUP', 'OTHER'],
     channelIndex: 0,
     channelLabel: 'BOSS 直聘',
+    abandonReasons: [
+      { label: '岗位不匹配', value: 'MISMATCH' },
+      { label: '城市不合适', value: 'LOCATION' },
+      { label: '薪资不合适', value: 'SALARY' },
+      { label: '岗位已关闭', value: 'CLOSED' },
+      { label: '其他', value: 'OTHER' },
+    ],
+    abandonReasonIndex: 0,
+    abandonReasonLabel: '岗位不匹配',
     jdText: '',
     charCount: 0,
     saving: false,
@@ -189,6 +198,8 @@ Page({
       decision: 'STASHED',
       channelIndex: 0,
       channelLabel: 'BOSS 直聘',
+      abandonReasonIndex: 0,
+      abandonReasonLabel: '岗位不匹配',
     })
   },
 
@@ -224,6 +235,15 @@ Page({
     this.setData({
       channelIndex,
       channelLabel: this.data.channelLabels[channelIndex] || '其他',
+    })
+  },
+
+  onAbandonReasonChange(event) {
+    const abandonReasonIndex = Number(event.detail.value)
+    const reason = this.data.abandonReasons[abandonReasonIndex] || this.data.abandonReasons[0]
+    this.setData({
+      abandonReasonIndex,
+      abandonReasonLabel: reason.label,
     })
   },
 
@@ -307,6 +327,28 @@ Page({
     wx.showToast({ title: toastTitle, icon: 'success' })
   },
 
+  /** 直接读剪贴板，绕过部分机型 textarea 聚焦/输入异常的问题。 */
+  pasteFromClipboard() {
+    wx.getClipboardData({
+      success: res => {
+        const text = (res.data || '').trim()
+        if (!text) {
+          wx.showToast({ title: '剪贴板是空的', icon: 'none' })
+          return
+        }
+        this.setData({
+          jdText: text,
+          charCount: text.length,
+          importTitle: '',
+          sourceType: 'TEXT',
+          sourceUrl: '',
+        })
+        wx.showToast({ title: '已粘贴', icon: 'success' })
+      },
+      fail: () => wx.showToast({ title: '读取剪贴板失败', icon: 'none' }),
+    })
+  },
+
   fillSample() {
     this.setData({
       jdText: SAMPLE_JD,
@@ -336,6 +378,9 @@ Page({
           ? (this.data.channelValues[this.data.channelIndex] || 'OTHER')
           : 'OTHER',
         decision: this.data.decision,
+        abandon_reason: this.data.decision === 'ABANDONED'
+          ? (this.data.abandonReasons[this.data.abandonReasonIndex] || this.data.abandonReasons[0]).value
+          : undefined,
         source_type: this.data.sourceType || 'TEXT',
         source_url: this.data.sourceUrl || '',
       },
@@ -355,6 +400,8 @@ Page({
             decision: 'STASHED',
             channelIndex: 0,
             channelLabel: 'BOSS 直聘',
+            abandonReasonIndex: 0,
+            abandonReasonLabel: '岗位不匹配',
           })
           const afterRefresh = () => this.showPostSaveActions(jobId)
           this.load().then(afterRefresh, afterRefresh)
