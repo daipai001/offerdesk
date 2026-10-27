@@ -5,6 +5,7 @@ import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.paging.CursorCodec;
 import com.offerdesk.common.paging.CursorPage;
 import com.offerdesk.common.web.RequestContext;
+import com.offerdesk.dto.CreateApplicationRequest;
 import com.offerdesk.dto.CreateJobRequest;
 import com.offerdesk.dto.JobAbandonRequest;
 import com.offerdesk.dto.JobStashRequest;
@@ -70,13 +71,14 @@ public class JobService {
     private final AiJobParseService aiParseService;
     private final MatchReportMapper matchReportMapper;
     private final DesensitizeService desensitizeService;
+    private final ApplicationService applicationService;
     private final TransactionTemplate transactionTemplate;
     /** 新建岗位时的默认解析引擎：RULE / AUTO / LLM，由 ANALYZER_MODE 配置。 */
     private final String analyzerMode;
 
     public JobService(JobMapper jobMapper, RequirementMapper requirementMapper, JobParseService parseService,
             AiJobParseService aiParseService, MatchReportMapper matchReportMapper,
-            DesensitizeService desensitizeService,
+            DesensitizeService desensitizeService, ApplicationService applicationService,
             PlatformTransactionManager transactionManager,
             @Value("${offerdesk.analyzer.mode:RULE}") String analyzerMode) {
         this.jobMapper = jobMapper;
@@ -85,6 +87,7 @@ public class JobService {
         this.aiParseService = aiParseService;
         this.matchReportMapper = matchReportMapper;
         this.desensitizeService = desensitizeService;
+        this.applicationService = applicationService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.analyzerMode = analyzerMode;
     }
@@ -110,6 +113,7 @@ public class JobService {
         job.jdRaw = request.jdRaw();
         job.dedupeHash = dedupeHash;
         job.title = titleFrom(request.titleHint(), request.jdRaw());
+        String initialDecision = "APPLIED".equalsIgnoreCase(request.decision()) ? "APPLIED" : "STASHED";
         String sourceType = request.sourceType() == null || request.sourceType().isBlank()
                 ? "TEXT" : request.sourceType();
         transactionTemplate.executeWithoutResult(status -> {
@@ -119,6 +123,17 @@ public class JobService {
         });
 
         String status = parseInternal(userId, job.id, normalizeParseEngine(analyzerMode));
+
+        // 用户在导入时选择“已投岗”时，同步创建投递记录、状态事件和跟进任务。
+        if ("APPLIED".equals(initialDecision)) {
+            try {
+                applicationService.create(new CreateApplicationRequest(
+                        Long.toString(job.id), job.channel, OffsetDateTime.now(ZoneOffset.UTC), null, null));
+            } catch (Exception ex) {
+                // 岗位已保存，投递记录创建失败时仍保留岗位；用户可在详情页手动记录投递。
+                log.error("create initial application failed, job_id={}", job.id, ex);
+            }
+        }
         JobEntity parsed = jobMapper.findById(userId, job.id);
         LocalDateTime createdAt = jobMapper.findCreatedAt(job.id);
         return new JobCreatedResponse(

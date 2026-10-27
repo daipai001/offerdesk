@@ -122,6 +122,33 @@
         <text class="import-note">需要配置视觉模型；识别后先填入下方文本框，确认后再保存。</text>
       </view>
 
+      <view class="import-decision-block">
+        <text class="import-label">保存为</text>
+        <view class="segmented import-decision">
+          <view
+            class="segment {{decision === 'STASHED' ? 'active' : ''}}"
+            data-decision="STASHED"
+            bindtap="setDecision"
+          >暂存岗</view>
+          <view
+            class="segment {{decision === 'APPLIED' ? 'active' : ''}}"
+            data-decision="APPLIED"
+            bindtap="setDecision"
+          >已投岗</view>
+        </view>
+        <view wx:if="{{decision === 'APPLIED'}}" class="channel-row">
+          <text class="tiny muted">投递渠道</text>
+          <picker
+            mode="selector"
+            range="{{channelLabels}}"
+            value="{{channelIndex}}"
+            bindchange="onChannelChange"
+          >
+            <view class="channel-value">{{channelLabels[channelIndex]}} ›</view>
+          </picker>
+        </view>
+      </view>
+
       <view wx:if="{{importTitle}}" class="import-banner">
         <text class="import-banner-text">{{importTitle}}</text>
       </view>
@@ -134,6 +161,9 @@
           placeholder="把职位描述完整粘贴进来，例如：Java 后端开发工程师 · 字节跳动 · 杭州 · 20-35K"
           bindinput="onJdInput"
           fixed="{{true}}"
+          always-embed="{{true}}"
+          cursor-spacing="24"
+          show-confirm-bar="{{false}}"
           disable-default-padding="{{true}}"
         />
         <view class="divider"></view>

@@ -144,9 +144,9 @@ page {
   border-radius: 56rpx 56rpx 0 0;
   background: var(--paper);
   overflow: hidden;
-  /* 从屏幕底部整块滑上来；动画结束后不保留 transform，避免合成层让输入框发虚 */
+  /* 只做透明度过渡：transform 合成层会让 textarea 聚焦/键盘弹起时发虚 */
   box-shadow: 0 -20rpx 60rpx rgba(21, 21, 21, 0.12);
-  animation: sheet-in 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: sheet-fade-in 0.2s ease-out;
 }
 
 @keyframes layer-in {
@@ -154,18 +154,18 @@ page {
   to { opacity: 1; }
 }
 
-@keyframes sheet-in {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
+@keyframes sheet-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-/* 关闭时反向播放：向下滑出 + 遮罩淡出 */
+/* 关闭时只淡出，避免 transform 合成层影响输入框渲染 */
 .sheet-layer.closing {
-  animation: layer-out 0.28s ease forwards;
+  animation: layer-out 0.24s ease forwards;
 }
 
 .sheet.closing {
-  animation: sheet-out 0.32s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+  animation: sheet-fade-out 0.2s ease forwards;
 }
 
 @keyframes layer-out {
@@ -173,9 +173,9 @@ page {
   to { opacity: 0; }
 }
 
-@keyframes sheet-out {
-  from { transform: translateY(0); }
-  to { transform: translateY(100%); }
+@keyframes sheet-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 .sheet-scroll {
@@ -201,6 +201,35 @@ page {
 
 .import-source {
   margin-top: 28rpx;
+}
+
+.import-decision-block {
+  margin-top: 22rpx;
+}
+
+.import-label {
+  display: block;
+  margin-bottom: 10rpx;
+  color: var(--muted);
+  font-size: 20rpx;
+}
+
+.import-decision {
+  margin-top: 0;
+}
+
+.channel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14rpx;
+  padding: 0 6rpx;
+}
+
+.channel-value {
+  color: var(--ink);
+  font-size: 24rpx;
+  font-weight: 700;
 }
 
 .import-panel {
@@ -316,8 +345,8 @@ page {
 }
 
 @keyframes list-in {
-  from { opacity: 0; transform: translateY(8rpx); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .duplicate-sheet {

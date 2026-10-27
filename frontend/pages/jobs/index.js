@@ -60,6 +60,11 @@ Page({
     sourceType: 'TEXT',
     sourceUrl: '',
     importing: false,
+    // 新增岗位时直接选择归属；APPLIED 会同步创建投递记录
+    decision: 'STASHED',
+    channelLabels: ['BOSS 直聘', '公司官网', '内推', '求职群', '其他'],
+    channelValues: ['BOSS', 'OFFICIAL', 'REFERRAL', 'GROUP', 'OTHER'],
+    channelIndex: 0,
     jdText: '',
     charCount: 0,
     saving: false,
@@ -95,6 +100,17 @@ Page({
 
   onReachBottom() {
     this.load(false)
+  },
+
+  onUnload() {
+    if (this.importCloseTimer) {
+      clearTimeout(this.importCloseTimer)
+      this.importCloseTimer = null
+    }
+    if (this.duplicateCloseTimer) {
+      clearTimeout(this.duplicateCloseTimer)
+      this.duplicateCloseTimer = null
+    }
   },
 
   /**
@@ -147,15 +163,30 @@ Page({
   },
 
   openImport() {
+    // 清掉上一次关闭/重复提示可能残留的定时器，避免新弹层被旧回调关掉。
+    if (this.importCloseTimer) {
+      clearTimeout(this.importCloseTimer)
+      this.importCloseTimer = null
+    }
+    if (this.duplicateCloseTimer) {
+      clearTimeout(this.duplicateCloseTimer)
+      this.duplicateCloseTimer = null
+    }
     this.setData({
       importVisible: true,
+      duplicateVisible: false,
+      duplicateClosing: false,
       closing: false,
       pageLocked: true,
+      importing: false,
+      saving: false,
       importSource: 'paste',
       importUrl: '',
       importTitle: '',
       sourceType: 'TEXT',
       sourceUrl: '',
+      decision: 'STASHED',
+      channelIndex: 0,
     })
   },
 
@@ -180,6 +211,14 @@ Page({
 
   setSource(event) {
     this.setData({ importSource: event.currentTarget.dataset.source })
+  },
+
+  setDecision(event) {
+    this.setData({ decision: event.currentTarget.dataset.decision })
+  },
+
+  onChannelChange(event) {
+    this.setData({ channelIndex: Number(event.detail.value) })
   },
 
   onUrlInput(event) {
@@ -287,14 +326,16 @@ Page({
       method: 'POST',
       data: {
         jd_raw: text,
-        channel: 'OTHER',
+        channel: this.data.channelValues[this.data.channelIndex] || 'OTHER',
+        decision: this.data.decision,
         source_type: this.data.sourceType || 'TEXT',
         source_url: this.data.sourceUrl || '',
       },
     })
       .then(job => {
         this.setData({ saving: false })
-        // 先播完弹层向下滑出，再清空数据并进入详情页
+        const jobId = job.id
+        // 先播完弹层关闭动画，再刷新列表；给用户“继续添加”或“查看详情”的选择。
         this.dismissImport(() => {
           this.setData({
             jdText: '',
@@ -303,9 +344,11 @@ Page({
             sourceType: 'TEXT',
             sourceUrl: '',
             activeFilter: 'ALL',
+            decision: 'STASHED',
+            channelIndex: 0,
           })
-          wx.showToast({ title: '已保存并解析', icon: 'success' })
-          wx.navigateTo({ url: `/pages/job-detail/index?id=${job.id}` })
+          const afterRefresh = () => this.showPostSaveActions(jobId)
+          this.load().then(afterRefresh, afterRefresh)
         })
       })
       .catch(err => {
@@ -325,6 +368,23 @@ Page({
       })
   },
 
+  /** 保存成功后不强制跳详情，让用户明确选择继续添加还是查看详情。 */
+  showPostSaveActions(jobId) {
+    if (!getTokens()) return
+    wx.showActionSheet({
+      itemList: ['继续添加岗位', '查看岗位详情'],
+      success: res => {
+        if (res.tapIndex === 0) {
+          this.openImport()
+          return
+        }
+        if (jobId) {
+          wx.navigateTo({ url: `/pages/job-detail/index?id=${jobId}` })
+        }
+      },
+    })
+  },
+
   closeDuplicate() {
     this.dismissDuplicate()
   },
@@ -332,7 +392,9 @@ Page({
   dismissDuplicate(after) {
     if (this.data.duplicateClosing) return
     this.setData({ duplicateClosing: true })
-    setTimeout(() => {
+    if (this.duplicateCloseTimer) clearTimeout(this.duplicateCloseTimer)
+    this.duplicateCloseTimer = setTimeout(() => {
+      this.duplicateCloseTimer = null
       this.setData({
         duplicateVisible: false,
         duplicateClosing: false,

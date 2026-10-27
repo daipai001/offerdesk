@@ -22,5 +22,9 @@ public record CreateJobRequest(
 
         /** 来源类型：TEXT / LINK / SCREENSHOT，默认 TEXT。 */
         @Pattern(regexp = "TEXT|LINK|SCREENSHOT", message = "source_type 非法")
-        String sourceType) {
+        String sourceType,
+
+        /** 创建后的归属：STASHED（暂存岗，默认）/ APPLIED（已投岗）。 */
+        @Pattern(regexp = "STASHED|APPLIED", message = "decision 非法")
+        String decision) {
 }
