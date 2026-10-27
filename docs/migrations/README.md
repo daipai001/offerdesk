@@ -11,6 +11,7 @@
   `backend/scripts/migrate.ps1 -Baseline`
   该命令只登记现有迁移，不重复执行 SQL。
 - 备份文件已移到 `docs/backups/`，不会被迁移脚本执行。
+- 历史增量 `schema-v1.10` ~ `schema-v1.14` 已归档到 `docs/archive/schema/`，仅用于对照，不要重复执行。
 - 不要把包含 `DROP TABLE` 的 mysqldump 文件放进本目录。
 
 ## 示例
