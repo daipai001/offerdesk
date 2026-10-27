@@ -65,6 +65,7 @@ Page({
     channelLabels: ['BOSS 直聘', '公司官网', '内推', '求职群', '其他'],
     channelValues: ['BOSS', 'OFFICIAL', 'REFERRAL', 'GROUP', 'OTHER'],
     channelIndex: 0,
+    channelLabel: 'BOSS 直聘',
     jdText: '',
     charCount: 0,
     saving: false,
@@ -187,6 +188,7 @@ Page({
       sourceUrl: '',
       decision: 'STASHED',
       channelIndex: 0,
+      channelLabel: 'BOSS 直聘',
     })
   },
 
@@ -218,7 +220,11 @@ Page({
   },
 
   onChannelChange(event) {
-    this.setData({ channelIndex: Number(event.detail.value) })
+    const channelIndex = Number(event.detail.value)
+    this.setData({
+      channelIndex,
+      channelLabel: this.data.channelLabels[channelIndex] || '其他',
+    })
   },
 
   onUrlInput(event) {
@@ -346,6 +352,7 @@ Page({
             activeFilter: 'ALL',
             decision: 'STASHED',
             channelIndex: 0,
+            channelLabel: 'BOSS 直聘',
           })
           const afterRefresh = () => this.showPostSaveActions(jobId)
           this.load().then(afterRefresh, afterRefresh)

@@ -182,6 +182,8 @@ page {
   max-height: 92vh;
   padding: 24rpx 36rpx calc(30rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .sheet-handle {
@@ -270,7 +272,8 @@ page {
   border-radius: 999rpx;
   background: var(--card);
   color: var(--ink);
-  font-size: 26rpx;
+  /* iOS 对小于 16px 的表单控件会强制缩放页面，导致整页发虚 */
+  font-size: 32rpx;
 }
 
 .import-input-ph {

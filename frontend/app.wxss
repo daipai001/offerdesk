@@ -35,6 +35,8 @@ page {
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   font-size: 26rpx;
   line-height: 1.6;
+  /* 避免 iOS 聚焦表单控件时自动缩放整页 */
+  -webkit-text-size-adjust: 100%;
   /* 避免个别内容撑出宽度后整页可以左右拖动 */
   overflow-x: hidden;
 }
