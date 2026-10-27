@@ -20,7 +20,7 @@
       <view class="card progress-card">
         <text class="progress-title">正在打包数据…</text>
         <view class="progress-track"><view class="progress-fill"></view></view>
-        <text class="tiny muted">生成完成后会自动进入结果页</text>
+        <text class="tiny muted">生成完成后会自动显示下载按钮</text>
       </view>
     </block>
 

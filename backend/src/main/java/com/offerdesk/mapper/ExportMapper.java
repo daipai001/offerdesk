@@ -110,4 +110,9 @@ public interface ExportMapper {
     @Update("UPDATE exports SET status = 'EXPIRED', file_key = NULL, updated_at = CURRENT_TIMESTAMP(3) "
             + "WHERE id = #{id} AND file_key = #{fileKey}")
     int markExpired(@Param("id") long id, @Param("fileKey") String fileKey);
+
+    /** 进程重启等原因导致长时间停在 RUNNING 的任务，标记为失败，避免前端一直轮询。 */
+    @Update("UPDATE exports SET status = 'FAILED', progress = 0, error_type = 'STALE', "
+            + "updated_at = CURRENT_TIMESTAMP(3) WHERE status = 'RUNNING' AND created_at < #{cutoff}")
+    int markStaleRunningFailed(@Param("cutoff") LocalDateTime cutoff);
 }

@@ -44,6 +44,8 @@ public class StorageCleanupService {
     @Scheduled(cron = "${offerdesk.storage.cleanup-cron:0 30 * * * *}", zone = "Asia/Shanghai")
     public void cleanup() {
         try {
+            // 进程重启后 RUNNING 任务没有执行者，超过 2 小时统一标记失败。
+            exportMapper.markStaleRunningFailed(LocalDateTime.now(ZoneOffset.UTC).minusHours(2));
             cleanupExpiredExports();
             cleanupExpiredResumeImports();
         } catch (Exception ex) {

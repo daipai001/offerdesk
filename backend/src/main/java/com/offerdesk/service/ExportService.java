@@ -28,16 +28,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 /**
  * 数据导出：JSON 为完整关系型快照，CSV 为岗位与投递扁平摘要。
- * 当前同步生成文件，任务记录仍写入 exports 表，便于下载与审计。
+ * 创建任务后立即返回 RUNNING，由独立的异步线程池生成文件；前端轮询任务状态。
  */
 @Service
 public class ExportService {
 
+    private static final Logger log = LoggerFactory.getLogger(ExportService.class);
     private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final int TASK_LIMIT = 20;
     private static final int EXPIRES_HOURS = 24;
@@ -45,17 +49,20 @@ public class ExportService {
     private final ExportMapper exportMapper;
     private final ObjectMapper objectMapper;
     private final RateLimitService rateLimitService;
+    private final ApplicationEventPublisher eventPublisher;
     private final Path root;
 
     public ExportService(ExportMapper exportMapper, ObjectMapper objectMapper,
-            RateLimitService rateLimitService,
+            RateLimitService rateLimitService, ApplicationEventPublisher eventPublisher,
             @Value("${offerdesk.storage.export-dir:./data/exports}") String exportDir) {
         this.exportMapper = exportMapper;
         this.objectMapper = objectMapper;
         this.rateLimitService = rateLimitService;
+        this.eventPublisher = eventPublisher;
         this.root = Paths.get(exportDir).toAbsolutePath().normalize();
     }
 
+    /** 创建任务并投递到异步线程池，立即返回 RUNNING 状态。 */
     public ExportTaskVO create(ExportRequest request) {
         long userId = RequestContext.requireUserId();
         rateLimitService.checkUser("export", userId, 5, Duration.ofHours(1));
@@ -69,11 +76,31 @@ public class ExportService {
         exportMapper.insertTask(task);
 
         try {
+            eventPublisher.publishEvent(new ExportRequestedEvent(userId, task.id, scope, format));
+        } catch (RuntimeException ex) {
+            task.status = "FAILED";
+            task.progress = 0;
+            task.errorType = "QUEUE_REJECTED";
+            exportMapper.updateTask(task);
+            log.warn("export queue rejected, task={}: {}", task.id, ex.getMessage());
+            throw new BizException(ErrorCode.INTERNAL_ERROR, "导出任务繁忙，请稍后重试");
+        }
+        return toVO(exportMapper.findById(userId, task.id));
+    }
+
+    /** 异步线程实际生成文件；失败时把任务置为 FAILED，不向工作线程抛出。 */
+    public void generate(long userId, long taskId, String scope, String format) {
+        ExportTaskEntity task = exportMapper.findById(userId, taskId);
+        if (task == null || !"RUNNING".equals(task.status)) {
+            return;
+        }
+        Path file = null;
+        try {
             ExportBundle bundle = buildBundle(userId, scope);
             String extension = "JSON".equals(format) ? "json" : "csv";
             Path directory = root.resolve(Long.toString(userId));
             Files.createDirectories(directory);
-            Path file = directory.resolve(task.id + "." + extension);
+            file = directory.resolve(task.id + "." + extension);
             if ("JSON".equals(format)) {
                 writeJson(file, bundle.entities());
             } else {
@@ -88,13 +115,19 @@ public class ExportService {
             task.expiresAt = LocalDateTime.now(ZoneOffset.UTC).plusHours(EXPIRES_HOURS);
             exportMapper.updateTask(task);
         } catch (IOException | RuntimeException ex) {
+            log.error("export task {} failed", taskId, ex);
+            if (file != null) {
+                deleteQuietly(file);
+            }
             task.status = "FAILED";
             task.progress = 0;
             task.errorType = ex.getClass().getSimpleName();
-            exportMapper.updateTask(task);
-            throw new BizException(ErrorCode.INTERNAL_ERROR, "导出失败，请稍后重试");
+            try {
+                exportMapper.updateTask(task);
+            } catch (Exception updateEx) {
+                log.error("mark export task {} failed", taskId, updateEx);
+            }
         }
-        return toVO(exportMapper.findById(userId, task.id));
     }
 
     public ExportListResponse list() {
@@ -302,6 +335,14 @@ public class ExportService {
             return "\"" + text.replace("\"", "\"\"") + "\"";
         }
         return text;
+    }
+
+    private void deleteQuietly(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException ex) {
+            log.warn("delete partial export {} failed: {}", file, ex.getMessage());
+        }
     }
 
     private ExportTaskVO toVO(ExportTaskEntity task) {

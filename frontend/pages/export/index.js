@@ -26,7 +26,17 @@ Page({
   onShow() {
     if (!getTokens()) {
       wx.reLaunch({ url: '/pages/login/index' })
+      return
     }
+    // 页面从后台回来时继续轮询未完成的任务。
+    if (this.data.task && this.data.task.status === 'RUNNING') {
+      this.setData({ exporting: true })
+      this.startPolling(this.data.task.export_id)
+    }
+  },
+
+  onUnload() {
+    this.clearPolling()
   },
 
   chooseFormat(event) {
@@ -34,17 +44,18 @@ Page({
     this.setData({ format: event.currentTarget.dataset.format })
   },
 
-  /** 创建导出：后端同步生成文件，返回 download_url。 */
+  /** 创建异步导出任务；后端返回 RUNNING，前端轮询任务详情。 */
   startExport() {
     if (this.data.exporting) return
+    this.clearPolling()
     this.setData({ exporting: true, error: '', task: null })
     request('/exports', { method: 'POST', data: { scope: 'ALL', format: this.data.format } })
       .then(task => {
-        this.setData({ exporting: false, task })
-        wx.showToast({ title: '导出已生成', icon: 'success' })
+        this.setData({ task })
+        this.startPolling(task.export_id)
       })
       .catch(err => {
-        this.setData({ exporting: false })
+        this.setData({ exporting: false, task: null })
         if (err.status === 401) {
           clearTokens()
           wx.reLaunch({ url: '/pages/login/index' })
@@ -53,6 +64,60 @@ Page({
         this.setData({ error: err.message || '导出失败' })
         wx.showToast({ title: err.message || '导出失败', icon: 'none' })
       })
+  },
+
+  startPolling(exportId) {
+    this.clearPolling()
+    if (!exportId) {
+      this.setData({ exporting: false, task: null, error: '导出任务创建失败' })
+      return
+    }
+    this.pollAttempts = 0
+    this.pollTask(exportId)
+  },
+
+  pollTask(exportId) {
+    if (this.pollAttempts >= 120) {
+      this.setData({ exporting: false, task: null, error: '导出耗时过长，请稍后重试' })
+      return
+    }
+    this.pollAttempts += 1
+    this.pollTimer = setTimeout(() => {
+      request(`/exports/${exportId}`)
+        .then(task => {
+          if (task.status === 'DONE') {
+            this.pollTimer = null
+            this.setData({ exporting: false, task })
+            wx.showToast({ title: '导出已生成', icon: 'success' })
+            return
+          }
+          if (task.status === 'FAILED') {
+            this.pollTimer = null
+            this.setData({ exporting: false, task: null, error: '导出失败，请重新导出' })
+            return
+          }
+          this.setData({ task })
+          this.pollTask(exportId)
+        })
+        .catch(err => {
+          this.pollTimer = null
+          this.setData({ exporting: false, task: null })
+          if (err.status === 401) {
+            clearTokens()
+            wx.reLaunch({ url: '/pages/login/index' })
+            return
+          }
+          this.setData({ error: err.message || '导出状态查询失败' })
+        })
+    }, 1500)
+  },
+
+  clearPolling() {
+    if (this.pollTimer) {
+      clearTimeout(this.pollTimer)
+      this.pollTimer = null
+    }
+    this.pollAttempts = 0
   },
 
   /** 下载并转发到微信聊天；小程序不能直接打开 JSON/CSV。 */
@@ -101,7 +166,8 @@ Page({
   },
 
   reset() {
-    this.setData({ task: null, error: '' })
+    this.clearPolling()
+    this.setData({ exporting: false, task: null, error: '' })
   },
 
   goBack() {

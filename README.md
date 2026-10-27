@@ -96,6 +96,15 @@ java -jar target/offerdesk-backend-0.1.0-SNAPSHOT.jar --spring.profiles.active=l
 - `mvn package` 已排除 `application-local.yml`，不要把旧 `target` 目录直接分发。
 - 生产必须使用 HTTPS，并在微信后台配置合法域名。
 
+### 密钥轮换
+
+- **JWT**：修改 `offerdesk.jwt.secret`（或 `JWT_SECRET`）为新的随机值并重启；旧 token 会立即失效，用户需要重新登录。
+- **DeepSeek / OpenCode / 其他模型**：在对应平台控制台创建新 key、删除旧 key，然后更新 `AI_API_KEY` / `AI_VISION_API_KEY` 或本地配置。
+- **微信 AppSecret**：在小程序后台「开发管理 → 开发设置」重置 AppSecret，更新 `WECHAT_APP_SECRET` 后重启后端。
+- **数据库密码**：修改数据库账号密码后同步更新 `DB_PASSWORD`；不要继续使用 root 账号运行生产服务。
+
+第三方平台的密钥只能在对应平台后台重置，本仓库代码无法代替你完成这一步。
+
 ## 测试
 
 ```powershell
@@ -104,6 +113,16 @@ mvn test
 ```
 
 当前测试覆盖游标编解码、脱敏、JWT 轮换、限流和岗位族映射。新增业务逻辑时请补充对应测试。
+
+## 数据导出
+
+导出改为异步任务：
+
+1. `POST /api/v1/exports` 立即返回 `RUNNING` 任务；
+2. 前端轮询 `GET /api/v1/exports/{id}`；
+3. 状态变为 `DONE` 后 `download_url` 才可用。
+
+导出使用独立线程池，避免占用 Web 请求线程；超过 2 小时仍停留在 `RUNNING` 的任务会被定时清理为 `FAILED`。
 
 ## 当前范围
 
