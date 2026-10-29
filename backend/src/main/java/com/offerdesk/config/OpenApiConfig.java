@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Configuration;
 public class OpenApiConfig {
 
     /** 用户端契约版本，与《OfferDesk-接口文档》封面一致。 */
-    private static final String USER_API_VERSION = "1.9.5";
+    private static final String USER_API_VERSION = "1.9.6";
     /** 管理端契约版本，与管理端 OpenAPI 一致。 */
     private static final String ADMIN_API_VERSION = "1.9.5";
 

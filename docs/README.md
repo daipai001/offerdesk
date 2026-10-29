@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 需求文档 | `OfferDesk-需求文档-v0.3.14.docx` | 版本槽位、AI 默认开启 |
 | 数据库设计文档 | `OfferDesk-数据库设计文档-v1.12.docx` | `archived_at`、AI 默认开启、导入解析引擎 |
-| 用户端接口文档 | `OfferDesk-接口文档-v1.9.5.docx` | 含 `/resume/versions/{id}/switch`，旧 `/default` 标记兼容 |
+| 用户端接口文档 | `OfferDesk-接口文档-v1.9.6.docx` | 含登录前资料回显 `/auth/wechat/profile-preview`、`/resume/versions/{id}/switch` |
 | 管理端接口文档 | `OfferDesk-管理端接口文档-v1.4.docx` | 由 `docs/contracts/openapi-admin.json` 生成 |
 | 小程序操作手册 | `OfferDesk-操作手册-v1.11.docx` | 版本切换、AI 使用说明、关闭 AI 的提示 |
 | 后台操作手册 | `OfferDesk-后台操作手册-v1.0.docx` | 未受本轮变更影响 |
@@ -30,8 +30,8 @@ powershell -File docs/tools/export-api-contract.ps1 -BaseUrl http://127.0.0.1:80
 ```powershell
 java -jar docs/tools/docx-patcher/target/docx-patcher-1.0.0-shaded.jar `
   new-api-doc docs/contracts/openapi-user.json `
-  docs/archive/legacy-docs/OfferDesk-接口文档-v1.9.4.docx `
-  docs/OfferDesk-接口文档-v1.9.5.docx `
+  docs/archive/legacy-docs/OfferDesk-接口文档-v1.9.5.docx `
+  docs/OfferDesk-接口文档-v1.9.6.docx `
   $env:TEMP/api-doc.log
 ```
 
@@ -40,7 +40,7 @@ java -jar docs/tools/docx-patcher/target/docx-patcher-1.0.0-shaded.jar `
 - 后端：`cd backend && mvn test`
 - 小程序前端集成：`cd frontend/user-xcx && npm run automation:start && npm run test:integration`
   - 说明与测试数据要求见 `frontend/user-xcx/tests/integration/README.md`
-  - 覆盖简历版本切换、快捷删除确认、岗位详情解析来源、AI 使用说明
+  - 覆盖简历版本切换、快捷删除确认、岗位详情解析来源、AI 使用说明、登录资料回显
 
 ## 数据库迁移
 

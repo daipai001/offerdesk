@@ -5,6 +5,7 @@ import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.user.mapper.UserMapper;
 import com.offerdesk.user.entity.UserEntity;
 import com.offerdesk.user.security.JwtService;
+import com.offerdesk.user.vo.WechatProfilePreviewVO;
 import java.util.Arrays;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
@@ -43,16 +44,9 @@ public class AuthService {
      * mock 模式只用于本地联调，openid 固定为 code 本身。
      */
     public LoginResult login(String code, String agreementVersion) {
-        String openid;
-        String unionid = null;
-
-        if (mockLogin) {
-            openid = code.startsWith("mock_") ? code : "mock_" + code;
-        } else {
-            WeChatClient.WechatSession session = weChatClient.code2Session(code);
-            openid = session.openid();
-            unionid = session.unionid();
-        }
+        WeChatClient.WechatSession session = resolveSession(code);
+        String openid = session.openid();
+        String unionid = session.unionid();
 
         UserEntity user = userMapper.findByOpenid(openid);
         if (user == null) {
@@ -80,6 +74,27 @@ public class AuthService {
         }
 
         return new LoginResult(jwtService.issue(user.id), user);
+    }
+
+    /**
+     * 登录前回显资料：用 code 换 openid 后只查已有用户，不建账号、不发令牌。
+     * 新手机没有本地缓存时，登录弹层也能直接显示数据库里的昵称和头像。
+     */
+    public WechatProfilePreviewVO preview(String code) {
+        String openid = resolveSession(code).openid();
+        UserEntity user = userMapper.findByOpenid(openid);
+        if (user == null) {
+            return new WechatProfilePreviewVO(false, null, null);
+        }
+        return new WechatProfilePreviewVO(true, user.nickname, user.avatarUrl);
+    }
+
+    private WeChatClient.WechatSession resolveSession(String code) {
+        if (mockLogin) {
+            String openid = code.startsWith("mock_") ? code : "mock_" + code;
+            return new WeChatClient.WechatSession(openid, null, null, null, null);
+        }
+        return weChatClient.code2Session(code);
     }
 
     /** 刷新令牌：旧 refresh_token 立即失效，返回新的一对令牌。 */

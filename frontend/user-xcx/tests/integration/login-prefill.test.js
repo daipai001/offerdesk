@@ -1,22 +1,24 @@
-// 登录页资料回显：退出后再次打开「确认登录信息」，应带回上次的昵称/头像，
-// 而不是每次都从默认「微信用户」开始。
+// 登录页资料回显：
+// 1. 预览接口返回数据库资料时，弹层直接显示数据库昵称/头像；
+// 2. 预览失败时退回本地缓存，避免新手机/旧后端直接显示默认值。
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const automator = require('miniprogram-automator')
-const { TOKEN_KEY, WS_ENDPOINT, api, sleep, waitForData } = require('./helpers')
+const { TOKEN_KEY, WS_ENDPOINT, api, sleep } = require('./helpers')
 
 const PROFILE_KEY = 'offerdesk.lastProfile'
-const CACHED_NICKNAME = '测试昵称'
+const CACHED_NICKNAME = '缓存昵称'
+const DB_NICKNAME = '数据库昵称'
 
 let miniProgram
 let page
 let previous = {}
-let cachedAvatar = ''
+let avatarUrl = ''
 
 test.before(async () => {
   miniProgram = await automator.connect({ wsEndpoint: WS_ENDPOINT })
   const me = await api('/me')
-  cachedAvatar = me.avatar_url || ''
+  avatarUrl = me.avatar_url || ''
   previous = {
     tokens: await miniProgram.callWxMethod('getStorageSync', TOKEN_KEY),
     profile: await miniProgram.callWxMethod('getStorageSync', PROFILE_KEY),
@@ -24,8 +26,7 @@ test.before(async () => {
   await miniProgram.callWxMethod('removeStorageSync', TOKEN_KEY)
   await miniProgram.callWxMethod('setStorageSync', PROFILE_KEY, {
     nickname: CACHED_NICKNAME,
-    // 用当前账号真实存在的头像 URL，避免 <image> 404 触发 onAvatarError 清空路径
-    avatarUrl: cachedAvatar,
+    avatarUrl,
   })
   page = await miniProgram.reLaunch('/pages/login/index')
   await sleep(600)
@@ -34,7 +35,13 @@ test.before(async () => {
 test.after(async () => {
   if (page) {
     try {
-      await page.callMethod('closeLoginSheet')
+      await miniProgram.evaluate(function () {
+        const pages = getCurrentPages()
+        const current = pages[pages.length - 1]
+        if (current && typeof current.closeLoginSheet === 'function') {
+          current.closeLoginSheet()
+        }
+      })
     } catch (e) {
       // 页面可能已经离开
     }
@@ -52,19 +59,38 @@ test.after(async () => {
   await miniProgram.disconnect()
 })
 
-test('再次打开登录资料弹层时回显上次的昵称和头像', async () => {
-  const button = await page.$('.login-button')
-  assert.ok(button, '找不到登录按钮 .login-button')
-  await button.tap()
+async function applyProfile(preview) {
+  return miniProgram.evaluate(function (payload) {
+    const pages = getCurrentPages()
+    const current = pages[pages.length - 1]
+    current.applyLoginProfile(payload)
+    return current.data
+  }, preview)
+}
 
-  const data = await waitForData(page, value => value.profileVisible === true, {
-    message: '登录资料弹层没有打开',
+test('预览返回数据库资料时，弹层回显数据库昵称和头像', async () => {
+  const data = await applyProfile({
+    exists: true,
+    nickname: DB_NICKNAME,
+    avatar_url: avatarUrl,
   })
-  assert.equal(data.nickname, CACHED_NICKNAME)
-  if (cachedAvatar) {
-    assert.ok(data.avatarPath.endsWith(cachedAvatar), `头像没有回显：${data.avatarPath}`)
+  assert.equal(data.profileVisible, true)
+  assert.equal(data.nickname, DB_NICKNAME)
+  if (avatarUrl) {
+    assert.ok(data.avatarPath.endsWith(avatarUrl), `头像没有回显：${data.avatarPath}`)
   } else {
     assert.equal(data.avatarPath, '')
+  }
+  assert.equal(data.nicknameDirty, false)
+  assert.equal(data.avatarDirty, false)
+})
+
+test('预览失败时回退到上次本地缓存', async () => {
+  const data = await applyProfile(null)
+  assert.equal(data.profileVisible, true)
+  assert.equal(data.nickname, CACHED_NICKNAME)
+  if (avatarUrl) {
+    assert.ok(data.avatarPath.endsWith(avatarUrl), `头像没有回显：${data.avatarPath}`)
   }
   assert.equal(data.nicknameDirty, false)
   assert.equal(data.avatarDirty, false)

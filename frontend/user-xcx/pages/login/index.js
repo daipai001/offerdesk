@@ -42,22 +42,54 @@ Page({
     })
   },
 
-  /** 点登录先弹底部资料确认，不直接发起登录。 */
+  /**
+   * 点登录先用 code 查一次数据库里的已有资料：
+   * 新手机没有本地缓存时也能回显昵称/头像；查询失败再退回本地缓存。
+   */
   openLoginSheet() {
     if (this.data.loggingIn) return
-    const cached = profileCache.read()
-    // 本次已经手动改过就保留输入，否则优先回显上一次登录后的资料
-    const nickname = this.data.nicknameDirty
-      ? this.data.nickname
-      : (cached.nickname || this.data.nickname || '微信用户')
-    const avatarPath = this.data.avatarDirty
-      ? this.data.avatarPath
-      : (cached.avatarUrl ? assetUrl(cached.avatarUrl) : this.data.avatarPath)
+    this.setData({ loggingIn: true })
+    this.getLoginCode()
+      .then(code => request('/auth/wechat/profile-preview', {
+        method: 'POST',
+        auth: false,
+        data: { code },
+      }))
+      .then(preview => this.applyLoginProfile(preview))
+      .catch(err => {
+        console.warn('profile preview failed', err)
+        this.applyLoginProfile(null)
+      })
+  },
+
+  applyLoginProfile(preview) {
+    let nickname = '微信用户'
+    let avatarUrl = ''
+    let nicknameDirty = true
+
+    if (preview) {
+      if (preview.exists) {
+        nickname = preview.nickname || '微信用户'
+        avatarUrl = preview.avatar_url || ''
+        // 已有昵称不覆盖；昵称为空的旧账号在确认时补默认值
+        nicknameDirty = !preview.nickname
+      }
+    } else {
+      // 预览接口不可用（旧后端/网络异常）时退回缓存；不写回，避免覆盖数据库资料
+      const cached = profileCache.read()
+      nickname = cached.nickname || '微信用户'
+      avatarUrl = cached.avatarUrl
+      nicknameDirty = false
+    }
+
     this.setData({
       profileVisible: true,
+      loggingIn: false,
       nickname,
-      avatarPath,
+      avatarPath: avatarUrl ? assetUrl(avatarUrl) : '',
       nicknameInitial: nickname.trim() ? nickname.trim().slice(0, 1) : '微',
+      nicknameDirty,
+      avatarDirty: false,
     })
   },
 
@@ -71,22 +103,28 @@ Page({
     if (this.data.loggingIn) return
     const nickname = (this.data.nickname || '').trim() || '微信用户'
     this.setData({ nickname, profileVisible: false, loggingIn: true })
+    this.getLoginCode()
+      .then(code => this.doLogin(code))
+      .catch(err => this.fail(err.message || '微信登录失败'))
+  },
 
+  /** 统一取微信登录 code；本地 mock 模式下直接返回固定 code。 */
+  getLoginCode() {
     const app = getApp()
     if (app.globalData.wechatMockLogin) {
-      this.doLogin(app.globalData.mockLoginCode)
-      return
+      return Promise.resolve(app.globalData.mockLoginCode)
     }
-
-    wx.login({
-      success: res => {
-        if (!res.code) {
-          this.fail('微信登录失败，请重试')
-          return
-        }
-        this.doLogin(res.code)
-      },
-      fail: () => this.fail('微信登录不可用'),
+    return new Promise((resolve, reject) => {
+      wx.login({
+        success: res => {
+          if (res.code) {
+            resolve(res.code)
+          } else {
+            reject(new Error('微信登录失败，请重试'))
+          }
+        },
+        fail: () => reject(new Error('微信登录不可用')),
+      })
     })
   },
 

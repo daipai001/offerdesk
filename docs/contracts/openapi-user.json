@@ -3,7 +3,7 @@
   "info": {
     "title": "OfferDesk ç¨æ·ç«¯ API",
     "description": "æ±èæéä½æå°æ¥å£ï¼ç»å½æ¥å£å¬å¼ï¼å¶ä½ä¸å¡æ¥å£éè¦ Bearer Tokenãå°ç¨åºä»¤çä¸è½è®¿é® /admin/**ã",
-    "version": "1.9.5"
+    "version": "1.9.6"
   },
   "servers": [
     {
@@ -1415,6 +1415,38 @@
             "bearerAuth": []
           }
         ]
+      }
+    },
+    "/api/v1/auth/wechat/profile-preview": {
+      "post": {
+        "tags": [
+          "auth-controller"
+        ],
+        "summary": "ç»å½ååæ¾èµæ",
+        "description": "ç¨å¾®ä¿¡ code æ¢ openid ååªæ¥å·²æç¨æ·ï¼è¿åæµç§°/å¤´åï¼ä¸åå»ºè´¦å·ãä¸ç­¾åä»¤çã",
+        "operationId": "preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WechatPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseWechatProfilePreviewVO"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/auth/wechat/login": {
@@ -4528,6 +4560,49 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "WechatPreviewRequest": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseWechatProfilePreviewVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/WechatProfilePreviewVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "WechatProfilePreviewVO": {
+        "type": "object",
+        "properties": {
+          "exists": {
+            "type": "boolean"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": "string"
           }
         }
       },

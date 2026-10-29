@@ -5,10 +5,13 @@ import com.offerdesk.user.vo.AuthResponse;
 import com.offerdesk.user.dto.RefreshRequest;
 import com.offerdesk.user.vo.RefreshResponse;
 import com.offerdesk.user.vo.UserSummary;
+import com.offerdesk.user.vo.WechatProfilePreviewVO;
 import com.offerdesk.common.ratelimit.RateLimitService;
 import com.offerdesk.user.dto.WechatLoginRequest;
+import com.offerdesk.user.dto.WechatPreviewRequest;
 import com.offerdesk.user.security.JwtService;
 import com.offerdesk.user.service.AuthService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.time.Duration;
@@ -39,6 +42,19 @@ public class AuthController {
         JwtService.TokenPair tokens = result.tokens();
         return ApiResponse.ok(new AuthResponse(tokens.accessToken(), tokens.refreshToken(), tokens.expiresIn(),
                 UserSummary.from(result.user())));
+    }
+
+    /**
+     * 登录前资料预览：只回显已有用户的昵称/头像，不创建账号、不签发令牌。
+     * 用于新手机首次登录时，登录弹层直接从数据库拿资料。
+     */
+    @Operation(summary = "登录前回显资料",
+            description = "用微信 code 换 openid 后只查已有用户，返回昵称/头像；不创建账号、不签发令牌。")
+    @PostMapping("/wechat/profile-preview")
+    public ApiResponse<WechatProfilePreviewVO> preview(@Valid @RequestBody WechatPreviewRequest request,
+            HttpServletRequest httpRequest) {
+        rateLimitService.check("login-preview:" + httpRequest.getRemoteAddr(), 20, Duration.ofMinutes(1));
+        return ApiResponse.ok(authService.preview(request.code()));
     }
 
     @PostMapping("/refresh")

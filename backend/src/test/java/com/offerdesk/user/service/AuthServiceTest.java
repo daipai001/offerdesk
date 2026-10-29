@@ -1,0 +1,64 @@
+package com.offerdesk.user.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
+
+import com.offerdesk.user.entity.UserEntity;
+import com.offerdesk.user.mapper.UserMapper;
+import com.offerdesk.user.security.JwtService;
+import com.offerdesk.user.vo.WechatProfilePreviewVO;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.env.Environment;
+
+@ExtendWith(MockitoExtension.class)
+class AuthServiceTest {
+
+    @Mock
+    private UserMapper userMapper;
+    @Mock
+    private JwtService jwtService;
+    @Mock
+    private WeChatClient weChatClient;
+    @Mock
+    private Environment environment;
+
+    private AuthService authService;
+
+    @BeforeEach
+    void setUp() {
+        when(environment.getActiveProfiles()).thenReturn(new String[]{"test"});
+        authService = new AuthService(userMapper, jwtService, weChatClient, true, environment);
+    }
+
+    @Test
+    void previewReturnsSavedProfileForExistingUser() {
+        UserEntity user = new UserEntity();
+        user.nickname = "张三";
+        user.avatarUrl = "/media/avatars/9/a.png";
+        when(userMapper.findByOpenid("mock_preview_code")).thenReturn(user);
+
+        WechatProfilePreviewVO preview = authService.preview("preview_code");
+
+        assertTrue(preview.exists());
+        assertEquals("张三", preview.nickname());
+        assertEquals("/media/avatars/9/a.png", preview.avatarUrl());
+    }
+
+    @Test
+    void previewDoesNotCreateUserWhenOpenidIsUnknown() {
+        when(userMapper.findByOpenid("mock_new_code")).thenReturn(null);
+
+        WechatProfilePreviewVO preview = authService.preview("new_code");
+
+        assertFalse(preview.exists());
+        assertNull(preview.nickname());
+        assertNull(preview.avatarUrl());
+    }
+}
