@@ -1,0 +1,14 @@
+{
+  "name": "offerdesk-user-xcx",
+  "private": true,
+  "version": "0.1.0",
+  "description": "OfferDesk 微信小程序",
+  "scripts": {
+    "automation:start": "powershell -ExecutionPolicy Bypass -File scripts/start-automation.ps1",
+    "test": "npm run test:integration",
+    "test:integration": "node --test --test-concurrency=1 tests/integration"
+  },
+  "devDependencies": {
+    "miniprogram-automator": "^0.13.0"
+  }
+}
