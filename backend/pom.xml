@@ -96,6 +96,12 @@
       <version>${jsoup.version}</version>
     </dependency>
 
+    <!-- 管理端登录口令哈希：只需要 BCrypt，不引入完整 Spring Security -->
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-crypto</artifactId>
+    </dependency>
+
     <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>

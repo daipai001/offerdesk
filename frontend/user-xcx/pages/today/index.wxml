@@ -1,0 +1,152 @@
+<view class="today page-enter-{{pageAnim}}" style="padding-top: {{contentTop}}px">
+  <!-- 首屏加载用骨架屏，避免空白 → 内容跳变 -->
+  <block wx:if="{{loading}}">
+    <skeleton variant="today" />
+  </block>
+
+  <block wx:elif="{{error}}">
+    <state-card title="{{error}}" action-text="重试" bind:action="loadData" />
+  </block>
+
+  <block wx:else>
+    <view class="between today-head">
+      <view class="today-head-text">
+        <text class="eyebrow">{{dateText}}</text>
+        <text class="display greeting">{{isEmpty ? '今天没有待办' : greeting + '，' + nickname}}</text>
+      </view>
+      <view class="avatar today-avatar" bindtap="goMe">
+        <image wx:if="{{avatarUrl}}" class="avatar-img" src="{{avatarUrl}}" mode="aspectFill" />
+        <text wx:else>{{avatarText}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{guide.visible}}" class="card guide-card">
+      <view class="between">
+        <text class="guide-title">三步跑通第一次匹配</text>
+        <text class="guide-progress">{{guide.doneCount}}/3</text>
+      </view>
+      <view class="guide-steps">
+        <view
+          class="guide-step {{guide.resumeDone ? 'done' : ''}}"
+          hover-class="guide-step-hover"
+          bindtap="goResume"
+        >
+          <text class="guide-dot">{{guide.resumeDone ? '✓' : '1'}}</text>
+          <text class="guide-text">导入简历或补一条能力证据</text>
+          <text class="guide-arrow">›</text>
+        </view>
+        <view
+          class="guide-step {{guide.jobDone ? 'done' : ''}}"
+          hover-class="guide-step-hover"
+          bindtap="goJobs"
+        >
+          <text class="guide-dot">{{guide.jobDone ? '✓' : '2'}}</text>
+          <text class="guide-text">粘贴 JD，保存一个岗位</text>
+          <text class="guide-arrow">›</text>
+        </view>
+        <view
+          class="guide-step {{guide.appDone ? 'done' : ''}}"
+          hover-class="guide-step-hover"
+          bindtap="goApplications"
+        >
+          <text class="guide-dot">{{guide.appDone ? '✓' : '3'}}</text>
+          <text class="guide-text">看匹配报告并记录投递</text>
+          <text class="guide-arrow">›</text>
+        </view>
+      </view>
+      <view class="between guide-foot">
+        <text class="tiny muted">{{guide.doneCount === 3 ? '已完成全部步骤，可以收起' : '完成 3 步后会自动收起'}}</text>
+        <text class="link-btn" bindtap="hideGuide">收起</text>
+      </view>
+    </view>
+
+    <block wx:if="{{!isEmpty}}">
+      <view class="hero-dark">
+        <view class="hero-glow"></view>
+        <view class="between hero-top">
+          <text class="hero-label">TODAY · 今天的待办</text>
+          <text class="tag hero-tag">{{summary.overdue}} 件已逾期</text>
+        </view>
+        <text class="big-number">{{summary.pending}}</text>
+        <text class="hero-line">{{heroLine1}}</text>
+        <text class="hero-line hero-line-weak">{{heroLine2}}</text>
+      </view>
+
+      <view class="section-title">
+        <b>今天该做什么</b>
+        <text class="link-btn" bindtap="goTasks">任务中心 →</text>
+      </view>
+
+      <view wx:if="{{tasks.length}}" class="card task-card-list">
+        <view
+          class="task-row {{item.tone}}"
+          wx:for="{{tasks}}"
+          wx:key="id"
+          data-id="{{item.id}}"
+          bindtap="handleTaskTap"
+        >
+          <view class="task-icon">{{item.icon}}</view>
+          <view class="task-body">
+            <text class="task-title">{{item.title}}</text>
+            <text class="task-meta">{{item.meta}}</text>
+          </view>
+          <status-tag text="{{item.badgeText}}" tone="{{item.badgeClass}}" small />
+        </view>
+      </view>
+
+      <view wx:else class="card empty-card">
+        <text class="empty-title">今天没有待办</text>
+        <text class="empty-desc">新增一个岗位，或者从台账推进已有投递。</text>
+        <button class="btn small secondary" bindtap="goJobs">＋ 添加岗位</button>
+      </view>
+
+      <view class="section-title">
+        <b>进行中 · {{activeCount}} 家</b>
+        <text class="link-btn" bindtap="goApplications">台账 →</text>
+      </view>
+
+      <view wx:if="{{apps.length}}" class="card apps-card">
+        <view
+          class="app-tile"
+          wx:for="{{apps}}"
+          wx:key="id"
+          data-id="{{item.id}}"
+          bindtap="goApplication"
+        >
+          <view class="avatar {{item.tone}}">{{item.initial}}</view>
+          <view class="app-tile-body">
+            <text class="title">{{item.company}}</text>
+            <text class="meta">{{item.meta}}</text>
+          </view>
+          <status-tag text="{{item.statusText}}" tone="{{item.statusClass}}" />
+        </view>
+      </view>
+
+      <view wx:else class="card empty-card">
+        <text class="empty-title">还没有进行中的投递</text>
+        <text class="empty-desc">在岗位里记录一次投递，进度会出现在这里。</text>
+        <button class="btn small" bindtap="goJobs">添加岗位</button>
+      </view>
+    </block>
+
+    <block wx:else>
+      <view class="empty-hero">
+        <view class="empty-illustration">
+          <view class="empty-paper">
+            <view class="paper-line paper-line-dark"></view>
+            <view class="paper-line"></view>
+            <view class="paper-line short"></view>
+          </view>
+          <view class="empty-spark">✦</view>
+        </view>
+        <text class="empty-headline">还没有岗位记录</text>
+        <text class="empty-sub">粘贴 JD 后，系统会拆出公司与要求，并在 8 秒内返回结果。</text>
+        <button class="btn empty-primary" bindtap="goJobs">粘贴 JD</button>
+        <text class="small-note">原文会完整保存。解析失败也不会丢。</text>
+      </view>
+    </block>
+  </block>
+</view>
+
+<!-- 切页间隙的加载遮罩，放在页面根节点外，不受整页淡入动画影响 -->
+<page-mask visible="{{transitionMask}}" />

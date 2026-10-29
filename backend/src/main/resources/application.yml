@@ -39,6 +39,17 @@ offerdesk:
     secret: ${JWT_SECRET:}
     access-ttl-seconds: 7200
     refresh-ttl-seconds: 2592000
+  admin:
+    jwt:
+      # 管理端独立密钥，必须与 offerdesk.jwt.secret 不同，否则启动直接失败
+      secret: ${ADMIN_JWT_SECRET:}
+      # 管理端会话更短：access-only 令牌，到期需重新登录
+      ttl-seconds: ${ADMIN_JWT_TTL_SECONDS:7200}
+      # refresh 令牌有效期（30 天）；每次刷新都会轮换
+      refresh-ttl-seconds: ${ADMIN_JWT_REFRESH_TTL_SECONDS:2592000}
+    captcha:
+      # 仅本地联调 / 自动化验证时把答案一并返回，生产必须保持 false
+      debug-code: ${ADMIN_CAPTCHA_DEBUG_CODE:false}
   wechat:
     app-id: ${WECHAT_APP_ID:}
     app-secret: ${WECHAT_APP_SECRET:}
@@ -57,7 +68,7 @@ offerdesk:
       remark-key: ${WECHAT_SUBSCRIBE_REMARK_KEY:thing3}
   analyzer:
     # 新建岗位的默认解析引擎：RULE / AUTO / LLM。AUTO 在 AI 可用时优先 AI。
-    mode: ${ANALYZER_MODE:RULE}
+    mode: ${ANALYZER_MODE:AUTO}
   ai:
     # AI 只做 JD 抽取和报告解读，不参与匹配打分；未配置密钥时自动走规则引擎
     enabled: ${AI_ENABLED:false}
@@ -80,6 +91,9 @@ offerdesk:
   purge:
     # 每小时第 15 分钟清理已过冷静期账号
     cron: ${PURGE_CRON:0 15 * * * *}
+  retention:
+    # 每天 03:40 按保留策略清理过期审计日志与解析日志（受「清理任务」开关控制）
+    cron: ${RETENTION_CRON:0 40 3 * * *}
   storage:
     avatar-dir: ${AVATAR_DIR:./data/avatars}
     export-dir: ${EXPORT_DIR:./data/exports}

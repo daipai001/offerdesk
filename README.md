@@ -1,14 +1,24 @@
 # OfferDesk
 
-OfferDesk 求职投递作战台：Spring Boot 3 + MySQL 8 + Redis 后端，微信小程序前端。
+OfferDesk 求职投递作战台：Spring Boot 3 + MySQL 8 + Redis 后端，微信小程序用户端 + Vue 3 运营管理后台。
 
 ## 目录
 
-- `backend/`：Java 21 / Spring Boot 后端
-- `frontend/`：原生微信小程序
+- `backend/`：Java 21 / Spring Boot 后端。`com.offerdesk` 下按端分包：
+  - `common/`：两端共用（统一响应、异常、分页、限流、请求上下文）
+  - `config/`：应用级配置（`OpenApiConfig` 声明两份契约的 group）
+  - `user/`：用户端，内含 `controller · service · mapper · entity · dto · vo · security · config`
+  - `admin/`：管理端，与 `user/` 同构（`security/` 里是独立令牌与拦截器）
+  - 两端共用同一个 Spring 容器与数据源，靠包边界、路径前缀（`/api/v1/**` vs `/admin/**`）和独立令牌隔离，不拆服务
+- `frontend/`：前端工程总目录，两端前端平级放在这里
+  - `frontend/user-xcx/`：原生微信小程序（用户端）
+  - `frontend/admin-web/`：Vue 3 + Vite 运营管理后台（桌面端）
 - `docs/`：产品、接口、数据库与原型资料
 - `docs/migrations/`：可增量执行的数据库迁移
-- `docs/planned/`：尚未实现的规划项（当前包含管理端契约）
+- `docs/migrations/manual/`：不参与自动迁移的一次性脚本（如第一个管理员账号的初始化）
+- `docs/contracts/`：接口契约快照（由 `docs/tools/export-api-contract.ps1` 从 `/v3/api-docs/user` 与 `/v3/api-docs/admin` 两个 group 生成）
+- `docs/tools/`：文档与契约工具链（契约导出、接口文档自动生成、Word 正文对照与定点修订、操作手册按内容源重建）
+- `docs/planned/`：规划与设计稿（管理端契约 1.9.5、规则快照与管理员写接口设计稿）
 
 ## 环境要求
 
@@ -35,13 +45,13 @@ cd backend
 ./scripts/migrate.ps1 -Mysql $mysql
 ```
 
-已有数据库先备份，然后只登记现有迁移：
+已有数据库先备份。只有在确认现有库已经手工执行过全部增量迁移时，才用 `-Baseline` 登记；否则直接执行 `migrate.ps1`，让它按 `schema_migrations` 补跑未执行的迁移：
 
 ```powershell
 cd backend
-./scripts/migrate.ps1 -Baseline
-# 如果 mysql 不在 PATH：
-# ./scripts/migrate.ps1 -Mysql 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe' -Baseline
+./scripts/migrate.ps1 -Mysql $mysql
+# 仅在旧库已人工补齐所有增量时使用：
+# ./scripts/migrate.ps1 -Baseline
 ```
 
 迁移规则见 `docs/migrations/README.md`。不要执行 `docs/backups/` 下的 mysqldump 文件。
@@ -73,20 +83,65 @@ java -jar target/offerdesk-backend-0.1.0-SNAPSHOT.jar --spring.profiles.active=l
 健康检查：`http://127.0.0.1:8080/api/v1/health`  
 接口文档：`http://127.0.0.1:8080/swagger-ui.html`
 
+> **启动踩坑**：如果控制台代码页不是 936（例如被切成 UTF-8/65001），Java 进程会收不到中文路径参数，
+> `mvn spring-boot:run` 会报 `ClassNotFoundException: com.offerdesk.OfferDeskApplication`（不是因为类没编译出来）。
+> 两种解法：把控制台切回 GBK，或者绕过 Maven 的 fork 进程直接用 `java -cp` 启动：
+>
+> ```powershell
+> [Console]::OutputEncoding = [System.Text.Encoding]::GetEncoding(936)
+> $OutputEncoding = [System.Text.Encoding]::GetEncoding(936)
+> mvn dependency:build-classpath "-Dmdep.outputFile=$env:TEMP\od_cp.txt"
+> $deps = (Get-Content "$env:TEMP\od_cp.txt" -Raw).Trim()
+> java -cp "target\classes;$deps" com.offerdesk.OfferDeskApplication --spring.profiles.active=local
+> ```
+
 ### 3. 前端
 
-用微信开发者工具打开 `frontend/` 目录，修改 `frontend/config/index.js` 中的地址：
+用微信开发者工具打开 `frontend/user-xcx/` 目录，修改 `frontend/user-xcx/config/index.js` 中的地址：
 
 - 开发环境默认使用局域网地址，也可以通过本地缓存覆盖：
   `wx.setStorageSync('offerdesk.apiBaseUrl', 'http://192.168.x.x:8080/api/v1')`
 - 体验版/正式版必须替换成已配置的 HTTPS 合法域名。
 - 共享的 `project.config.json` 已开启域名校验；本地 HTTP 联调可在被忽略的 `project.private.config.json` 中临时关闭 `urlCheck`，发布前请按微信要求配置 request/upload/download 合法域名。
 
+### 4. 管理端后台
+
+管理端与用户端是**两套账号体系**：管理员存在 `admin_users`，不复用 `users`；令牌用独立密钥签发（`offerdesk.admin.jwt.secret`），路径前缀是 `/admin/**`。用户端令牌打不进管理端，管理端令牌也打不进 `/api/v1/**`。
+
+**先初始化第一个管理员**（一次性，不参与自动迁移）：
+
+```powershell
+Copy-Item 'docs/migrations/manual/2026-10-27-admin-bootstrap.example.sql' `
+  'docs/migrations/manual/2026-10-27-admin-bootstrap.sql'
+# 编辑临时文件：换成自己的管理员邮箱、显示名和 BCrypt 口令哈希
+Get-Content -Raw 'docs/migrations/manual/2026-10-27-admin-bootstrap.sql' |
+  & $mysql -uroot -p --default-character-set=utf8mb4 offerdesk
+```
+
+初始账号和口令由你在本地生成；仓库只保留 `.example.sql` 模板，不提交真实口令或哈希。**登录后请立刻修改口令**，生产环境不要使用本地初始账号。
+
+**启动管理端前端**：
+
+```powershell
+cd frontend/admin-web
+npm install
+npm run dev
+```
+
+打开 `http://localhost:5173`。接口地址默认指向 `http://127.0.0.1:8080`，部署时用 `VITE_API_BASE_URL` 覆盖。
+
+两份接口契约分开看：
+
+- 用户端：`http://127.0.0.1:8080/v3/api-docs/user`
+- 管理端：`http://127.0.0.1:8080/v3/api-docs/admin`
+
 ## 生产配置
 
 不要把生产密钥写进仓库。使用环境变量（参考根目录 `.env.example`），至少设置：
 
 - `JWT_SECRET`（每个环境不同，至少 32 字节）
+- `ADMIN_JWT_SECRET`（管理端专用，**必须与 `JWT_SECRET` 不同**，否则后端启动直接失败）
+- `ADMIN_CAPTCHA_DEBUG_CODE=false`（生产必须关闭；打开后验证码接口会直接回传答案）
 - `DB_URL`、`DB_USERNAME`、`DB_PASSWORD`
 - `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`
 - `WECHAT_APP_ID`、`WECHAT_APP_SECRET`
@@ -99,9 +154,62 @@ java -jar target/offerdesk-backend-0.1.0-SNAPSHOT.jar --spring.profiles.active=l
 - `mvn package` 已排除 `application-local.yml`，不要把旧 `target` 目录直接分发。
 - 生产必须使用 HTTPS，并在微信后台配置合法域名。
 
+### 上线步骤
+
+```powershell
+# 1. 构建（测试单独在 CI / 发布前跑）
+cd backend
+mvn clean package
+
+# 2. 数据库迁移（新库先执行 schema-v1.8(1).sql 与 schema-v1.9-admin.sql）
+./scripts/migrate.ps1 -Mysql 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe'
+
+# 3. 用环境变量启动（示例，实际按部署平台注入）
+java -jar target/offerdesk-backend-0.1.0-SNAPSHOT.jar
+
+# 4. 初始化第一个管理员：改邮箱与 BCrypt 哈希后执行
+#    docs/migrations/manual/2026-10-27-admin-bootstrap.sql
+
+# 5. 管理端静态文件：VITE_API_BASE_URL 指到同域地址后构建，产物交给 Nginx
+cd ../frontend/admin-web
+npm ci
+$env:VITE_API_BASE_URL = 'https://admin.example.com'
+npm run build
+```
+
+管理端推荐**同域反向代理**（前端与 `/admin/**` 同一域名），这样不依赖 CORS：
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name admin.example.com;
+    root /srv/offerdesk/admin-web;
+    location / { try_files $uri $uri/ /index.html; }
+    location /admin/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+}
+```
+
+跨域部署时必须修改 `AdminWebConfig.allowedOriginPatterns`，默认只放行 localhost。
+
+上线前检查：
+
+- [ ] `ADMIN_JWT_SECRET` 与 `JWT_SECRET` 不同，且都不是示例值
+- [ ] `ADMIN_CAPTCHA_DEBUG_CODE=false`、`WECHAT_MOCK_LOGIN=false`
+- [ ] 数据库使用独立账号（非 root），并限制来源 IP
+- [ ] HTTPS 证书有效，管理端只同域反代
+- [ ] 管理员初始口令已修改，本地初始化脚本已删除
+- [ ] 备份：MySQL 每日全量 + 数据目录（`AVATAR_DIR` / `EXPORT_DIR` / `RESUME_DIR`）随文件系统备份；Redis 只存验证码、限流计数与微信 access_token，可丢
+- [ ] 恢复演练：至少验证一次「备份恢复到空库 + 健康检查通过」
+- [ ] 验证码用 JDK AWT 绘制：Alpine 等精简镜像需安装 `fontconfig` 与 `ttf-dejavu`，否则登录页验证码无法渲染
+
 ### 密钥轮换
 
 - **JWT**：修改 `offerdesk.jwt.secret`（或 `JWT_SECRET`）为新的随机值并重启；旧 token 会立即失效，用户需要重新登录。
+- **管理端 JWT**：修改 `offerdesk.admin.jwt.secret`（或 `ADMIN_JWT_SECRET`）并重启。管理端只有 access-only 令牌，重启即可让所有管理端会话立刻失效。
 - **DeepSeek / OpenCode / 其他模型**：在对应平台控制台创建新 key、删除旧 key，然后更新 `AI_API_KEY` / `AI_VISION_API_KEY` 或本地配置。
 - **微信 AppSecret**：在小程序后台「开发管理 → 开发设置」重置 AppSecret，更新 `WECHAT_APP_SECRET` 后重启后端。
 - **数据库密码**：修改数据库账号密码后同步更新 `DB_PASSWORD`；不要继续使用 root 账号运行生产服务。
@@ -115,7 +223,20 @@ cd backend
 mvn test
 ```
 
-当前测试覆盖游标编解码、脱敏、JWT 轮换、限流、岗位族映射和异步导出任务。新增业务逻辑时请补充对应测试。
+当前测试覆盖游标编解码、脱敏、JWT 轮换、限流、岗位族映射（含规则表补充）、异步导出任务、多简历版本快照、批量删除、导入目标绑定、截止提醒保护、系统开关读取、解析自动重试调度、订阅消息开关短路、保留策略清理、规则快照校验、管理员账号护栏、管理端会话轮换与 TOTP（RFC 6238 向量）。新增业务逻辑时请补充对应测试。
+
+### 小程序前端集成测试
+
+前置：后端已在 8080 运行，测试账号 user 9 有简历和岗位数据；微信开发者工具已打开 `frontend/user-xcx`。
+
+```powershell
+cd frontend/user-xcx
+npm install
+npm run automation:start   # 启动 cli auto，端口 9420
+npm run test:integration   # miniprogram-automator + node:test
+```
+
+覆盖：我的能力页与版本切换、快捷删除确认（只取消）、岗位详情的解析来源与要求项、AI 使用说明入口。测试数据、环境变量与排障说明见 `frontend/user-xcx/tests/integration/README.md`。
 
 ## 数据导出
 
@@ -129,4 +250,33 @@ mvn test
 
 ## 当前范围
 
-本仓库已实现用户端后端与小程序。`docs/planned/openapi-admin-v1.9.yaml` 是管理端规划契约，管理端 API/页面尚未实现；`docs/archive/` 中的旧 OpenAPI 仅用于历史对照，当前契约以 `/v3/api-docs` 为准。
+用户端：后端与小程序已实现，当前契约以 `/v3/api-docs/user` 为准。
+
+管理端：数据库（`schema-v1.9-admin.sql`）、后端（`com.offerdesk.admin`）与前端（`frontend/admin-web/`）已实现，
+覆盖认证、总览、用户与账号状态、解析任务、匹配质量、规则版本与发布（草稿行级编辑 + CSV 导入导出）、审计、数据工单、系统设置、管理员与角色。
+规划契约 `docs/planned/openapi-admin-v1.9.yaml`（1.9.5）已全部实现（含 refresh / logout、会话即时吊销、图形验证码、MFA 接口与规则草稿编辑）。
+管理端会话：access 2 小时、refresh 30 天且每次刷新轮换；退出登录吊销当前会话，禁用账号 / 重置口令 / 删除账号吊销该管理员全部会话。
+
+管理端登录增加图形验证码：先 `GET /admin/auth/captcha` 取 4 位 PNG（data URL），登录时回传 `captcha_id` + `captcha_code`；
+验证码 2 分钟有效、一次作废、不区分大小写。同一来源每分钟最多 10 次登录尝试。
+本地联调可用 `offerdesk.admin.captcha.debug-code=true` 让接口一并返回答案（自动化验证用），生产必须保持 false。
+
+MFA（TOTP 动态码，不接短信网关）后端已实现，**本期前端入口暂隐藏**，接口保留在契约中、文档已写明：
+
+- 口令通过后若账号已绑定 MFA，不建会话、不发令牌，只返回 5 分钟的 `mfa_ticket`，第二步校验 6 位码后才签发令牌；票据验证成功后立即作废（jti 记录在 Redis），不能重放；
+- `/admin/auth/mfa/setup|enable|disable` 与 `/admin/admins/{id}/mfa/reset` 均可直接调用，后续版本补回「我的账号安全」入口即可启用；
+- 动态码错误计入登录失败次数（5 次锁 15 分钟）；密钥用管理端 JWT 密钥派生的 AES-GCM 密钥加密后存 `admin_users.mfa_secret_ref`，轮换 `offerdesk.admin.jwt.secret` 会让已有绑定解不开，需先重置 MFA 再重新绑定。
+
+计划内的管理端功能已全部实现。
+
+管理端「系统设置」的五个开关都已接入运行时：
+
+| 开关 | 关闭后的行为 |
+| --- | --- |
+| `externalParse` | 所有解析强制走规则引擎 |
+| `purgeJob` | 注销到期清理与过期日志清理都跳过（日志保留天数取「保留策略」） |
+| `wechatPush` | 停止发送微信订阅消息，站内待办照常生成 |
+| `autoRetry` | 停止自动重试失败解析（每 10 分钟一批、最多 3 次），只保留管理端手动重试 |
+| `manualReview` | 新匹配报告直接标记 REVIEWED，不再进入管理端待复核队列 |
+
+`docs/archive/` 中的旧 OpenAPI 仅用于历史对照。

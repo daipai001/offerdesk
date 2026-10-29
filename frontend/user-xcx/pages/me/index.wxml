@@ -1,0 +1,188 @@
+<view class="screen page-enter-{{pageAnim}}" style="padding-top: {{contentTop}}px">
+  <view class="app-head">
+    <view class="icon-btn"></view>
+    <view class="head-mid">
+      <text class="kicker">Me</text>
+      <text class="head-title">我的</text>
+    </view>
+    <view class="icon-btn dots" bindtap="showMore">···</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="scroll">
+    <skeleton variant="profile" />
+  </view>
+
+  <view wx:else class="scroll">
+    <view class="card profile-card">
+      <view class="profile-head">
+        <view class="profile-avatar-col">
+          <view class="profile-avatar-wrap">
+            <image wx:if="{{editAvatar}}" class="profile-image" src="{{editAvatar}}" mode="aspectFill" />
+            <view wx:else class="profile-avatar">{{avatarInitial}}</view>
+          </view>
+          <text class="avatar-edit">换头像</text>
+          <!-- 透明按钮覆盖头像与「换头像」文字，点击触发微信头像选择，避免原生按钮样式干扰布局 -->
+          <button
+            class="avatar-picker"
+            open-type="chooseAvatar"
+            bindchooseavatar="onChooseAvatar"
+            style="position: absolute; left: 0; top: 0; right: 0; bottom: 0; padding: 0; margin: 0; opacity: 0;"
+          ></button>
+        </view>
+        <view class="profile-body">
+          <text class="profile-name">{{nickname || '体验用户'}}</text>
+          <text class="profile-sub">{{city ? city + ' · ' : ''}}{{wechatText}} · 待办 {{tasksToday}} · 岗位 {{jobs}}</text>
+          <text wx:if="{{profileIncomplete}}" class="profile-hint">微信未返回头像昵称，请在这里补充</text>
+        </view>
+      </view>
+
+      <view class="profile-form">
+        <view class="profile-field">
+          <text class="profile-field-label">昵称</text>
+          <input
+            class="profile-field-input"
+            type="nickname"
+            value="{{editNickname}}"
+            maxlength="32"
+            placeholder="点击填写昵称"
+            bindinput="onNicknameInput"
+          />
+        </view>
+        <view class="profile-field">
+          <text class="profile-field-label">城市</text>
+          <input
+            class="profile-field-input"
+            value="{{editCity}}"
+            maxlength="64"
+            placeholder="如 北京，用于城市硬门槛"
+            bindinput="onCityInput"
+          />
+        </view>
+        <button
+          class="profile-save-btn"
+          loading="{{saving}}"
+          disabled="{{saving}}"
+          bindtap="saveProfile"
+          style="width: 100%; margin: 22rpx 0 0;"
+        >保存资料</button>
+        <text class="profile-note">资料非必填；城市用于匹配报告的城市门槛。</text>
+      </view>
+    </view>
+
+    <view class="section-title"><b>画像</b></view>
+    <view class="card settings-card">
+      <view class="settings-row" bindtap="goProfile">
+        <view class="settings-text">
+          <b>用户画像</b>
+          <small>经验、学历、目标城市与技能画像</small>
+        </view>
+        <text class="row-icon">›</text>
+      </view>
+      <view class="settings-row" bindtap="reopenGuide">
+        <view class="settings-text">
+          <b>新手引导</b>
+          <small>重新查看三步进度</small>
+        </view>
+        <text class="row-icon">›</text>
+      </view>
+    </view>
+
+    <view class="section-title"><b>提醒</b></view>
+    <view class="card settings-card">
+      <view class="settings-row" wx:for="{{reminders}}" wx:key="key">
+        <view class="settings-text">
+          <b>{{item.label}}</b>
+          <small>{{item.desc}}</small>
+        </view>
+        <view
+          class="toggle {{item.on ? 'on' : ''}}"
+          data-index="{{index}}"
+          bindtap="toggleReminder"
+        ></view>
+      </view>
+      <view class="settings-row">
+        <view class="settings-text">
+          <b>微信推送</b>
+          <small>{{!subscribeEnabled ? '服务端未配置订阅模板' : (wechatReminder ? (quotaLeft > 0 ? '剩余 ' + quotaLeft + ' 次推送' : '额度已用完，关闭后重开可补充授权') : '关闭后只保留站内待办')}}</small>
+        </view>
+        <view class="toggle {{wechatReminder ? 'on' : ''}}" bindtap="toggleWechatReminder"></view>
+      </view>
+    </view>
+
+    <view class="section-title"><b>推送频率与免打扰</b></view>
+    <view class="card settings-card">
+      <picker mode="selector" range="{{dailyLimitLabels}}" value="{{dailyLimitIndex}}" bindchange="onDailyLimitChange">
+        <view class="settings-row">
+          <view class="settings-text"><b>每日微信上限</b><small>超出后顺延到次日</small></view>
+          <text class="row-icon">{{dailyLimitLabels[dailyLimitIndex]}} ›</text>
+        </view>
+      </picker>
+      <picker mode="selector" range="{{hourLabels}}" value="{{quietStartIndex}}" bindchange="onQuietStartChange">
+        <view class="settings-row">
+          <view class="settings-text"><b>免打扰开始</b><small>此时间后不发送微信消息</small></view>
+          <text class="row-icon">{{hourLabels[quietStartIndex]}} ›</text>
+        </view>
+      </picker>
+      <picker mode="selector" range="{{hourLabels}}" value="{{quietEndIndex}}" bindchange="onQuietEndChange">
+        <view class="settings-row">
+          <view class="settings-text"><b>免打扰结束</b><small>此时间后恢复发送</small></view>
+          <text class="row-icon">{{hourLabels[quietEndIndex]}} ›</text>
+        </view>
+      </picker>
+      <picker mode="selector" range="{{hourLabels}}" value="{{reviewHourIndex}}" bindchange="onReviewHourChange">
+        <view class="settings-row">
+          <view class="settings-text"><b>复盘提醒时间</b><small>面试复盘任务默认提醒时刻</small></view>
+          <text class="row-icon">{{hourLabels[reviewHourIndex]}} ›</text>
+        </view>
+      </picker>
+    </view>
+
+    <view class="section-title"><b>数据与隐私</b></view>
+    <view class="card settings-card">
+      <view class="settings-row" bindtap="exportData">
+        <view class="settings-text">
+          <b>导出我的数据</b>
+          <small>JSON / CSV · 含 schema 版本</small>
+        </view>
+        <text class="row-icon">↓</text>
+      </view>
+      <view class="settings-row" bindtap="goResume">
+        <view class="settings-text">
+          <b>简历与能力库</b>
+          <small>管理项目、技能证据和岗位定制版</small>
+        </view>
+        <text class="row-icon">›</text>
+      </view>
+      <view class="settings-row" hover-class="settings-row-hover" bindtap="toggleDesensitize">
+        <view class="settings-text">
+          <b>外部解析前脱敏</b>
+          <small>姓名、手机、邮箱替换为占位符</small>
+        </view>
+        <view class="toggle {{desensitize ? 'on' : ''}}"></view>
+      </view>
+      <view class="settings-row" id="aiSetting" hover-class="settings-row-hover" bindtap="toggleAiConsent">
+        <view class="settings-text">
+          <b>外部 AI 解析</b>
+          <small>{{aiConsent ? '已授权：JD、简历和截图可能发送给外部模型' : '未授权：只使用本地规则'}}</small>
+          <text class="settings-detail" catchtap="openAiInfo">哪里用了 AI？详情 ›</text>
+        </view>
+        <view class="toggle {{aiConsent ? 'on' : ''}}"></view>
+      </view>
+      <view class="settings-row danger" bindtap="deleteAccount">
+        <view class="settings-text">
+          <b>注销账号</b>
+          <small>立即永久删除账号与全部数据，不可恢复</small>
+        </view>
+        <text class="row-icon danger-icon">⌫</text>
+      </view>
+    </view>
+
+    <view class="dashed-note">
+      不登录招聘 App，不自动投递，日志不保存 JD 与简历全文。
+    </view>
+  </view>
+</view>
+
+<!-- 切页间隙的加载遮罩，放在页面根节点外，不受整页淡入动画影响 -->
+<page-mask visible="{{transitionMask}}" />
+

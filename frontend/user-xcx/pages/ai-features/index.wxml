@@ -1,0 +1,56 @@
+<view class="ai-page">
+  <view class="ai-hero">
+    <text class="ai-kicker">AI USE</text>
+    <text class="ai-title">AI 负责读懂，规则负责判断</text>
+    <text class="ai-desc">匹配分数、门槛和要求判定不会因为 AI 改变。AI 只用于理解文本、识别截图和生成解释。</text>
+  </view>
+
+  <view class="section-title"><b>会调用外部 AI</b></view>
+  <view class="card ai-card">
+    <view class="ai-row">
+      <view class="ai-row-head"><text class="ai-badge ai">AI</text><text class="ai-name">简历文件解析</text></view>
+      <text class="ai-note">开启外部 AI 时优先用模型把简历整理成能力卡片；失败自动回退本地规则。</text>
+    </view>
+    <view class="ai-row">
+      <view class="ai-row-head"><text class="ai-badge ai">AI</text><text class="ai-name">JD 解析</text></view>
+      <text class="ai-note">新建岗位和「重新解析」默认 AUTO：已授权且 AI 可用时优先用模型抽取岗位、公司、要求和加分项，失败自动回退规则。</text>
+    </view>
+    <view class="ai-row">
+      <view class="ai-row-head"><text class="ai-badge ai">AI</text><text class="ai-name">招聘截图识别</text></view>
+      <text class="ai-note">使用视觉模型把截图里的招聘文字识别出来，再填入文本框确认。</text>
+    </view>
+    <view class="ai-row">
+      <view class="ai-row-head"><text class="ai-badge ai">AI</text><text class="ai-name">匹配报告的 AI 解读</text></view>
+      <text class="ai-note">根据已生成的规则报告，补充总结、优势、风险和行动建议；不改变分数。</text>
+    </view>
+    <view class="ai-row">
+      <view class="ai-row-head"><text class="ai-badge ai">AI</text><text class="ai-name">简历优化建议</text></view>
+      <text class="ai-note">在报告缺口基础上生成改写建议，只有你接受后才会生成新的简历版本。</text>
+    </view>
+  </view>
+
+  <view class="section-title"><b>不会调用 AI</b></view>
+  <view class="card ai-card">
+    <view class="ai-row">
+      <view class="ai-row-head"><text class="ai-badge rule">规则</text><text class="ai-name">匹配分数与门槛</text></view>
+      <text class="ai-note">城市、学历、经验、语言门槛和要求项判定都由确定性规则计算。</text>
+    </view>
+    <view class="ai-row">
+      <view class="ai-row-head"><text class="ai-badge rule">规则</text><text class="ai-name">岗位、投递、任务与提醒</text></view>
+      <text class="ai-note">状态流转、待办生成、提醒时间和统计都按本地规则执行。</text>
+    </view>
+    <view class="ai-row">
+      <view class="ai-row-head"><text class="ai-badge rule">规则</text><text class="ai-name">能力库与版本管理</text></view>
+      <text class="ai-note">能力条目的增删改、版本切换和快照同步不依赖 AI。</text>
+    </view>
+    <view class="ai-row">
+      <view class="ai-row-head"><text class="ai-badge rule">规则</text><text class="ai-name">关闭 AI 后的降级解析</text></view>
+      <text class="ai-note">简历和 JD 仍可用本地规则解析，只是复杂版式的效果会差一些。</text>
+    </view>
+  </view>
+
+  <view class="ai-footer">
+    <text class="ai-footer-text">外部 AI 可以在「我的 → 数据与隐私」随时开启或关闭。关闭后，需要 AI 的功能会提示你去开启。</text>
+    <button class="ai-footer-btn" bindtap="openSettings">去设置</button>
+  </view>
+</view>

@@ -1,0 +1,86 @@
+package com.offerdesk.user.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.offerdesk.user.mapper.SystemSettingsMapper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+/**
+ * 系统开关的运行时读取：缺省一律按开启处理，JSON 损坏也不能静默改变业务行为。
+ */
+@ExtendWith(MockitoExtension.class)
+class SystemSettingsServiceTest {
+
+    @Mock
+    private SystemSettingsMapper systemSettingsMapper;
+
+    private SystemSettingsService service() {
+        return new SystemSettingsService(systemSettingsMapper, new ObjectMapper());
+    }
+
+    @Test
+    void missingSettingsEnableEverything() {
+        when(systemSettingsMapper.findValue("feature.flags")).thenReturn(null);
+        SystemSettingsService service = service();
+        assertTrue(service.externalParseEnabled());
+        assertTrue(service.purgeJobEnabled());
+        assertTrue(service.wechatPushEnabled());
+        assertTrue(service.autoRetryEnabled());
+        assertTrue(service.manualReviewEnabled());
+    }
+
+    @Test
+    void flagsTurnSpecificSwitchesOff() {
+        when(systemSettingsMapper.findValue("feature.flags"))
+                .thenReturn("{\"wechatPush\":false,\"autoRetry\":false,\"manualReview\":false}");
+        SystemSettingsService service = service();
+        assertFalse(service.wechatPushEnabled());
+        assertFalse(service.autoRetryEnabled());
+        assertFalse(service.manualReviewEnabled());
+        // 未声明的开关仍按开启处理
+        assertTrue(service.externalParseEnabled());
+    }
+
+    @Test
+    void brokenJsonFallsBackToEnabled() {
+        when(systemSettingsMapper.findValue("feature.flags")).thenReturn("{not-json");
+        SystemSettingsService service = service();
+        assertTrue(service.wechatPushEnabled());
+        assertTrue(service.autoRetryEnabled());
+        assertTrue(service.manualReviewEnabled());
+    }
+
+    @Test
+    void retentionDaysUseDefaultsAndConfiguredValues() {
+        when(systemSettingsMapper.findValue("retention.policy"))
+                .thenReturn("{\"auditDays\":90,\"analyzerDays\":7,\"backupDays\":30}");
+        SystemSettingsService service = service();
+        assertEquals(90, service.auditRetentionDays());
+        assertEquals(7, service.analyzerRetentionDays());
+    }
+
+    @Test
+    void retentionDaysFallBackWhenMissingOrOutOfRange() {
+        when(systemSettingsMapper.findValue("retention.policy"))
+                .thenReturn("{\"auditDays\":0,\"analyzerDays\":5000}");
+        SystemSettingsService service = service();
+        // 越界值按默认处理：不能因为一条脏配置删掉全部历史或永不清理
+        assertEquals(730, service.auditRetentionDays());
+        assertEquals(30, service.analyzerRetentionDays());
+    }
+
+    @Test
+    void retentionDaysFallBackWhenJsonBroken() {
+        when(systemSettingsMapper.findValue("retention.policy")).thenReturn("{broken");
+        SystemSettingsService service = service();
+        assertEquals(730, service.auditRetentionDays());
+        assertEquals(30, service.analyzerRetentionDays());
+    }
+}

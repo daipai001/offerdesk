@@ -4,12 +4,22 @@ backend/target/
 *.jar
 !**/maven-wrapper.jar
 
-# Node / uni-app
-frontend/node_modules/
-frontend/dist/
-frontend/unpackage/
-frontend/.hbuilderx/
-frontend/project.private.config.json
+# Node / uni-app（小程序）
+frontend/user-xcx/node_modules/
+frontend/user-xcx/dist/
+frontend/user-xcx/unpackage/
+frontend/user-xcx/.hbuilderx/
+frontend/user-xcx/project.private.config.json
+
+# 管理端前端（另有 frontend/admin-web/.gitignore，这里是兜底）
+frontend/admin-web/node_modules/
+frontend/admin-web/dist/
+
+# 文档工具链依赖与构建产物（截图脚本、Word 修订工具）
+docs/tools/*/node_modules/
+docs/tools/*/package-lock.json
+docs/tools/*/target/
+docs/tools/*/dependency-reduced-pom.xml
 
 # 本地配置与凭据（不提交）
 .env
@@ -49,6 +59,26 @@ docs/backups/
 docs/*.zip
 docs/*.7z
 
-# Redis ���ؿ���
+# Redis 本地快照
 dump.rdb
 *.rdb
+
+# 通用依赖 / 测试缓存
+node_modules/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# Office 临时锁文件与本地截图缓存
+~$*
+.screenshots/
+
+# 一次性初始化脚本：真实文件含初始口令哈希，只提交 .example 模板
+docs/migrations/manual/*-admin-bootstrap.sql
+!docs/migrations/manual/*-admin-bootstrap.example.sql
+
+# 本地临时文件
+*.bak
+*.orig
+*.rej
+*.tmp

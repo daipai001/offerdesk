@@ -1,0 +1,16 @@
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+
+/**
+ * 管理端前端构建配置。
+ *
+ * 开发期直接跨域访问后端（后端 AdminWebConfig 已放开 localhost 端口的 CORS），
+ * 所以这里不配 proxy —— 只留一套机制，避免「本地走代理、线上走跨域」两边行为不一致。
+ */
+export default defineConfig({
+  plugins: [vue()],
+  server: {
+    port: 5173,
+    strictPort: true
+  }
+})

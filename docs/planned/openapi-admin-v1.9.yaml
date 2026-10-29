@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: OfferDesk Admin API
-  version: 1.9.1
-  x-revision-date: '2026-10-24'
+  version: 1.9.5
+  x-revision-date: '2026-10-28'
   description: |
     OfferDesk 运营管理端契约，补充用户端 OpenAPI 1.8.3，不替代用户端接口。
     管理端使用独立 admin 账号、RBAC 和 bearer token；用户端 token 不能访问 /admin/*。
@@ -11,6 +11,26 @@ info:
     - 管理端不返回简历、JD 全文或模型请求原文，只返回脱敏账号、任务元数据、统计和审计记录。
     - 删除工单必须在 7 天冷静期结束后处理，不能提前清理。
     - 审计日志只记录操作者、资源 ID、事件类型、request_id、IP 和结果。
+
+    1.9.2 变更：
+    - 规则快照升级为 schema v2（对象数组，见 RuleSnapshot），发布/回滚时物化到规则表。
+    - RuleDiff 扩展 modified，描述同键但内容变化的规则。
+    - 管理员账号补齐写接口（POST/PATCH/DELETE /admin/admins、重置口令）与 GET /admin/roles。
+
+    1.9.3 变更：
+    - 管理员登录支持 MFA（TOTP 动态码，不依赖短信）：口令通过后若已开启 MFA，
+      只返回 mfa_required 与 5 分钟的 mfa_ticket，再调 /admin/auth/mfa/verify 换令牌。
+    - 新增 /admin/auth/mfa/setup、/enable、/disable 与 /admin/admins/{id}/mfa/reset。
+    - AdminProfile 增加 mfa_enabled，供前端展示本账号的第二因素状态。
+
+    1.9.4 变更：
+    - 管理员登录增加图形验证码：先 GET /admin/auth/captcha 取图，登录时带 captcha_id + captcha_code；
+      验证码 2 分钟有效、一次作废、不区分大小写。
+    - MFA 接口与登录第二步保留在契约中，但本期前端不提供绑定入口（文档保留，后续版本启用）。
+
+    1.9.5 变更：
+    - 新增 PATCH /admin/rules/versions/{id}：只允许草稿，整份快照覆盖替换（行级编辑由前端完成）。
+    - 规则草稿支持行级表格编辑与 CSV 导入导出（CSV 在前端解析，后端仍按版本整体校验）。
 
 servers:
   - url: https://api.offerdesk.example.com/api/v1
@@ -40,19 +60,43 @@ tags:
     description: 系统设置与管理员角色
 
 paths:
+  /admin/auth/captcha:
+    get:
+      tags: [admin-auth]
+      summary: 登录图形验证码
+      operationId: get_admin_auth_captcha
+      security: []
+      description: |
+        返回 4 位图形验证码（PNG data URL），答案存 Redis 2 分钟且一次有效。
+        debug_code 只在本地 profile 返回，供自动化验证使用；生产为 null 且不出现在 JSON 中。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCaptcha'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /admin/auth/login:
     post:
       tags: [admin-auth]
-      summary: 管理员登录
+      summary: 管理员登录（第一步：口令 + 图形验证码）
       operationId: post_admin_auth_login
       security: []
+      description: |
+        口令与图形验证码都正确且该账号未开启 MFA 时，直接返回 access/refresh 令牌。
+        已开启 MFA 时不建会话、不发令牌，只返回 mfa_required=true 与 mfa_ticket，
+        客户端必须再调 /admin/auth/mfa/verify 完成第二步。
+        验证码校验一次即作废；连续失败 5 次锁定 15 分钟。
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [email, password]
+              required: [email, password, captcha_id, captcha_code]
               properties:
                 email:
                   type: string
@@ -60,12 +104,55 @@ paths:
                 password:
                   type: string
                   minLength: 12
-                mfa_code:
+                captcha_id:
                   type: string
-                  description: 已开启 MFA 时必填
+                  description: GET /admin/auth/captcha 返回的 captcha_id
+                captcha_code:
+                  type: string
+                  minLength: 4
+                  maxLength: 4
+                  description: 用户输入的 4 位字符，不区分大小写
       responses:
         '200':
-          description: 登录成功
+          description: 登录成功，或需要 MFA 第二步
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/auth/mfa/verify:
+    post:
+      tags: [admin-auth]
+      summary: 管理员登录第二步（TOTP 动态码）
+      operationId: post_admin_auth_mfa_verify
+      security: []
+      description: |
+        凭 mfa_ticket + 6 位动态码换正式令牌；票据 5 分钟有效，
+        验证成功后立即作废（jti 记录在 Redis，单次消费，不能重放）。
+        mfa_ticket 是 typ=mfa 的 JWT，不能当作 bearer 令牌访问任何业务接口。
+        动态码错误计入登录失败次数（5 次锁 15 分钟）。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mfa_ticket, code]
+              properties:
+                mfa_ticket:
+                  type: string
+                code:
+                  type: string
+                  pattern: '^\d{6}$'
+      responses:
+        '200':
+          description: 验证通过，返回令牌对
           content:
             application/json:
               schema:
@@ -74,6 +161,84 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+
+  /admin/auth/mfa/setup:
+    post:
+      tags: [admin-auth]
+      summary: 生成待绑定的 TOTP 密钥
+      operationId: post_admin_auth_mfa_setup
+      description: |
+        返回 Base32 密钥与 otpauth 链接，前端展示给用户手动输入 Authenticator。
+        密钥只在服务端暂存 10 分钟，不落库；已开启 MFA 时返回 409。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMfaSetup'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/auth/mfa/enable:
+    post:
+      tags: [admin-auth]
+      summary: 确认绑定 MFA
+      operationId: post_admin_auth_mfa_enable
+      description: 校验暂存密钥 + 6 位动态码，通过后写入加密密钥并开启 MFA；审计 ADMIN_MFA_ENABLE。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  pattern: '^\d{6}$'
+      responses:
+        '200':
+          description: 已开启，返回最新 AdminProfile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/auth/mfa/disable:
+    post:
+      tags: [admin-auth]
+      summary: 关闭 MFA
+      operationId: post_admin_auth_mfa_disable
+      description: |
+        需再验一次口令；成功后清空密钥、关闭开关并吊销该管理员全部会话，
+        因此调用方需要重新登录。审计 ADMIN_MFA_DISABLE。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+                  maxLength: 72
+      responses:
+        '200':
+          description: 已关闭
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /admin/auth/refresh:
     post:
@@ -114,7 +279,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/OkResponse'
 
-  /admin/me:
+  /admin/auth/me:
     get:
       tags: [admin-auth]
       summary: 当前管理员与权限
@@ -125,15 +290,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required: [admin, permissions]
-                properties:
-                  admin:
-                    $ref: '#/components/schemas/AdminUser'
-                  permissions:
-                    type: array
-                    items:
-                      type: string
+                $ref: '#/components/schemas/AdminProfile'
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -483,8 +640,7 @@ paths:
                   type: string
                   maxLength: 255
                 snapshot:
-                  type: object
-                  additionalProperties: true
+                  $ref: '#/components/schemas/RuleSnapshot'
       responses:
         '201':
           description: 已创建草稿
@@ -509,6 +665,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RuleVersionDetail'
+    patch:
+      tags: [admin-rules]
+      summary: 编辑规则草稿（整份快照替换）
+      operationId: patch_admin_rules_versions_id
+      description: |
+        只允许 DRAFT；前端做行级编辑，提交仍是整份 schema v2 快照，由后端整体校验。
+        note 传 null 表示保持原备注，传空串表示清空；成功记审计 RULE_DRAFT_UPDATE。
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [snapshot]
+              properties:
+                note:
+                  type: string
+                  maxLength: 255
+                snapshot:
+                  $ref: '#/components/schemas/RuleSnapshot'
+      responses:
+        '200':
+          description: 已保存
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /admin/rules/versions/{id}/diff:
     get:
@@ -840,6 +1031,187 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/AdminUser'
+    post:
+      tags: [admin-settings]
+      summary: 创建管理员（admin.manage）
+      operationId: post_admin_admins
+      description: |
+        邮箱全局唯一（含已软删除账号），创建后不可修改；口令只存 BCrypt 哈希。
+        口令规则：12..72 字符，大写/小写/数字/符号至少 3 类，不含首尾空白，不得等于邮箱或显示名。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, display_name, password, roles]
+              properties:
+                email:
+                  type: string
+                  maxLength: 255
+                display_name:
+                  type: string
+                  maxLength: 64
+                password:
+                  type: string
+                  minLength: 12
+                  maxLength: 72
+                roles:
+                  type: array
+                  minItems: 1
+                  maxItems: 3
+                  items:
+                    $ref: '#/components/schemas/AdminRoleCode'
+                status:
+                  type: string
+                  enum: [ACTIVE, DISABLED]
+                  default: ACTIVE
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/admins/{id}:
+    patch:
+      tags: [admin-settings]
+      summary: 修改显示名 / 角色 / 状态（admin.manage）
+      operationId: patch_admin_admins_id
+      description: |
+        局部更新，字段为 null 表示不修改。邮箱不可修改。
+        护栏：不能修改自己的角色、不能禁用自己；系统必须保留至少 1 个 ACTIVE 的 OPS_ADMIN。
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                display_name:
+                  type: string
+                  maxLength: 64
+                roles:
+                  type: array
+                  maxItems: 3
+                  items:
+                    $ref: '#/components/schemas/AdminRoleCode'
+                status:
+                  type: string
+                  enum: [ACTIVE, DISABLED]
+      responses:
+        '200':
+          description: 已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [admin-settings]
+      summary: 软删除管理员（admin.manage）
+      operationId: delete_admin_admins_id
+      description: deleted_at + DISABLED，行保留；不能删除自己，且系统必须保留至少 1 个 ACTIVE 的 OPS_ADMIN。
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: 已删除（返回被删账号的 VO，status=DISABLED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/admins/{id}/password:
+    post:
+      tags: [admin-settings]
+      summary: 重置管理员口令（admin.manage）
+      operationId: post_admin_admins_id_password
+      description: 成功后清空失败计数与锁定时间；口令永不回显、不写日志、不进审计。
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+                  minLength: 12
+                  maxLength: 72
+      responses:
+        '200':
+          description: 已重置
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/admins/{id}/mfa/reset:
+    post:
+      tags: [admin-settings]
+      summary: 重置管理员 MFA（admin.manage）
+      operationId: post_admin_admins_id_mfa_reset
+      description: |
+        丢手机或管理端密钥轮换后的兜底：清空 mfa_secret_ref、关闭 mfa_enabled，
+        并吊销该管理员全部会话，下次登录回到单口令流程，可重新绑定。
+        不能重置自己的 MFA（请在「账号安全」中用口令关闭）；审计 ADMIN_MFA_RESET。
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: 已重置
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/roles:
+    get:
+      tags: [admin-settings]
+      summary: 角色选项（admin.read）
+      operationId: get_admin_roles
+      description: 供前端角色多选；只返回 code / name / description / 权限数量。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminRole'
 
 components:
   securitySchemes:
@@ -894,6 +1266,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    BadRequest:
+      description: 参数校验失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     NotFound:
       description: 资源不存在
       content:
@@ -937,7 +1315,9 @@ components:
 
     AdminLoginResponse:
       type: object
-      required: [access_token, refresh_token, expires_in, admin]
+      description: |
+        两种形态：未开启 MFA 时返回 access_token/refresh_token/expires_in/profile；
+        已开启 MFA 时只返回 mfa_required=true 与 mfa_ticket（5 分钟），其余字段缺省。
       properties:
         access_token:
           type: string
@@ -945,8 +1325,62 @@ components:
           type: string
         expires_in:
           type: integer
-        admin:
-          $ref: '#/components/schemas/AdminUser'
+        profile:
+          $ref: '#/components/schemas/AdminProfile'
+        mfa_required:
+          type: boolean
+        mfa_ticket:
+          type: string
+
+    AdminProfile:
+      type: object
+      required: [id, email, display_name, roles, permissions, mfa_enabled]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+          format: email
+        display_name:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminRoleCode'
+        permissions:
+          type: array
+          items:
+            type: string
+        mfa_enabled:
+          type: boolean
+
+    AdminCaptcha:
+      type: object
+      required: [captcha_id, image]
+      properties:
+        captcha_id:
+          type: string
+          description: 登录时回传，用于定位 Redis 里的答案
+        image:
+          type: string
+          description: 'data:image/png;base64,... 可直接放进 img 的 src'
+        debug_code:
+          type: string
+          description: 仅本地 profile（offerdesk.admin.captcha.debug-code=true）返回，生产不出现
+
+    AdminMfaSetup:
+      type: object
+      required: [secret, otpauth_url, expires_in]
+      properties:
+        secret:
+          type: string
+          description: Base32 密钥，供手动输入 Authenticator；不落库，10 分钟有效
+        otpauth_url:
+          type: string
+          description: otpauth://totp/OfferDesk:<email>?secret=...&issuer=OfferDesk
+        expires_in:
+          type: integer
+          description: 待绑定密钥的存活秒数
 
     AdminUser:
       type: object
@@ -975,6 +1409,23 @@ components:
         created_at:
           type: string
           format: date-time
+
+    AdminRoleCode:
+      type: string
+      enum: [OPS_ADMIN, OPS_VIEWER, SECURITY_AUDITOR]
+
+    AdminRole:
+      type: object
+      required: [code, name, permission_count]
+      properties:
+        code:
+          $ref: '#/components/schemas/AdminRoleCode'
+        name:
+          type: string
+        description:
+          type: [string, 'null']
+        permission_count:
+          type: integer
 
     UserStatus:
       type: string
@@ -1205,18 +1656,77 @@ components:
           type: string
           format: date-time
 
+    RuleSnapshot:
+      type: object
+      required: [rules]
+      description: |
+        规则快照 schema v2。rules 为对象数组，允许 0..2000 条；
+        发布 0 条会用空规则清空该类型当前生效规则（前端需二次确认）。
+        JOB_FAMILY 条目用 family / parent / keywords；SKILL_ALIAS 条目用 alias / canonical。
+        normalized_alias 由服务端按 alias.trim().toLowerCase(ROOT) 计算，与用户端查找口径一致。
+      properties:
+        schema_version:
+          type: integer
+          enum: [2]
+          default: 2
+        rules:
+          type: array
+          maxItems: 2000
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/JobFamilyRule'
+              - $ref: '#/components/schemas/SkillAliasRule'
+
+    JobFamilyRule:
+      type: object
+      required: [family]
+      properties:
+        family:
+          type: string
+          minLength: 1
+          maxLength: 32
+        parent:
+          type: [string, 'null']
+          maxLength: 32
+          description: 必须出现在同一快照的 family 列表中
+        keywords:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
+        enabled:
+          type: boolean
+          default: true
+
+    SkillAliasRule:
+      type: object
+      required: [alias, canonical]
+      properties:
+        alias:
+          type: string
+          minLength: 1
+          maxLength: 64
+        canonical:
+          type: string
+          minLength: 1
+          maxLength: 64
+        enabled:
+          type: boolean
+          default: true
+
     RuleVersionDetail:
       allOf:
         - $ref: '#/components/schemas/RuleVersion'
         - type: object
           properties:
             snapshot:
-              type: object
-              additionalProperties: true
+              $ref: '#/components/schemas/RuleSnapshot'
 
     RuleDiff:
       type: object
-      required: [added, removed]
+      required: [added, removed, modified]
       properties:
         added:
           type: array
@@ -1224,6 +1734,13 @@ components:
             type: string
         removed:
           type: array
+          items:
+            type: string
+        modified:
+          type: array
+          description: |
+            同键但内容变化的条目（1.9.2 扩展），例如
+            `互联网（keywords: 前端,小程序 → 前端,Vue）` 或 `JS（JavaScript → ECMAScript）`。
           items:
             type: string
 

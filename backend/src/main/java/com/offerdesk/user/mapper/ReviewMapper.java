@@ -1,0 +1,28 @@
+package com.offerdesk.user.mapper;
+
+import com.offerdesk.user.entity.ReviewEntity;
+import java.util.List;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
+/**
+ * 面试复盘 Mapper。复盘只追加，不修改历史。
+ */
+@Mapper
+public interface ReviewMapper {
+
+    String COLUMNS = "id, application_id, user_id, round, raw_text, summary, created_at ";
+
+    @Select("SELECT " + COLUMNS + "FROM reviews WHERE user_id = #{userId} "
+            + "AND application_id = #{applicationId} ORDER BY created_at DESC, id DESC")
+    List<ReviewEntity> listByApplication(@Param("userId") long userId,
+            @Param("applicationId") long applicationId);
+
+    @Insert("INSERT INTO reviews (application_id, user_id, round, raw_text, summary) "
+            + "VALUES (#{applicationId}, #{userId}, #{round}, #{rawText}, #{summary})")
+    @Options(useGeneratedKeys = true, keyProperty = "id", keyColumn = "id")
+    int insert(ReviewEntity review);
+}

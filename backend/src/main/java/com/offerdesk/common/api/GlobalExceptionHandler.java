@@ -1,6 +1,7 @@
 package com.offerdesk.common.api;
 
 import com.offerdesk.common.web.RequestContext;
+import com.offerdesk.user.service.AiUnavailableException;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +69,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Object>> handleTooLarge(MaxUploadSizeExceededException ex) {
         return ResponseEntity.status(ErrorCode.FILE_TOO_LARGE.httpStatus())
                 .body(ApiResponse.error(ErrorCode.FILE_TOO_LARGE, ErrorCode.FILE_TOO_LARGE.defaultMessage()));
+    }
+
+    @ExceptionHandler(AiUnavailableException.class)
+    public ResponseEntity<ApiResponse<Object>> handleAiUnavailable(AiUnavailableException ex) {
+        log.warn("ai unavailable, request_id={}, message={}", RequestContext.currentRequestId(), ex.getMessage());
+        return ResponseEntity.status(ErrorCode.MODEL_UNAVAILABLE.httpStatus())
+                .body(ApiResponse.error(ErrorCode.MODEL_UNAVAILABLE,
+                        "AI 服务暂不可用，请稍后重试或改用粘贴文本导入"));
     }
 
     @ExceptionHandler(Exception.class)

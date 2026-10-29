@@ -1,0 +1,152 @@
+<view class="screen" style="padding-top: {{contentTop}}px">
+  <view class="app-head">
+    <view class="icon-btn" bindtap="goBack">‹</view>
+    <view class="head-mid">
+      <text class="kicker">Match report</text>
+      <text class="head-title">匹配报告</text>
+    </view>
+    <view class="icon-btn"></view>
+  </view>
+
+  <view class="scroll">
+    <state-card wx:if="{{loading}}" loading="{{true}}" title="正在读取匹配报告…" />
+    <state-card wx:elif="{{error}}" title="{{error}}" action-text="重试" bind:action="load" />
+
+    <block wx:else>
+      <text class="eyebrow">{{job.company || '未命名公司'}} · {{job.city || '城市未填写'}}</text>
+      <text class="display report-title">{{job.title || '岗位待解析'}}</text>
+      <text class="report-resume">
+        简历：{{report.resume_name || '未记录'}}{{report.resume_deleted ? '（已删除）' : ''}} · {{report.resume_version_name || '未记录版本'}}
+      </text>
+
+      <view class="card report-hero">
+        <view class="hero-score">
+          <view class="score-number-wrap">
+            <text class="score-number">{{score}}</text>
+            <text class="score-unit">/ 100</text>
+          </view>
+          <status-tag text="{{tone === 'green' ? '推荐投递' : tone === 'orange' ? '可以一试' : '谨慎投递'}}" tone="{{tone}}" />
+        </view>
+
+        <view wx:if="{{report.input_snapshot && report.input_snapshot.resume_item_ids && report.input_snapshot.resume_item_ids.length === 0}}" class="helper-box limited-report-note">
+          <text class="checkmark">i</text>
+          <text>当前简历还没有能力条目，这份报告基于有限信息生成；补充项目或技能后重新匹配会更准确。</text>
+        </view>
+
+        <view class="hero-bars">
+          <view class="bar-row">
+            <text class="bar-label">要求覆盖</text>
+            <view class="bar"><view class="bar-fill" style="width: {{coveragePercent}}%"></view></view>
+            <text class="bar-value">{{coveragePercent}}</text>
+          </view>
+          <view class="bar-row">
+            <text class="bar-label">门槛分</text>
+            <view class="bar"><view class="bar-fill gate" style="width: {{gatePercent}}%"></view></view>
+            <text class="bar-value">{{gatePercent}}</text>
+          </view>
+        </view>
+
+        <text class="formula">匹配分 = 70% 要求覆盖 + 30% 门槛分（硬门槛 75% + 偏好 25%） · {{capText}}</text>
+        <text wx:if="{{rawScore !== score}}" class="raw-score">原始分 {{rawScore}}，已按硬门槛封顶</text>
+      </view>
+
+      <view class="section-title">
+        <b>门槛与偏好</b>
+        <text>{{gateItems.length ? '逐项判断' : 'JD 未提出硬门槛'}}</text>
+      </view>
+      <view wx:if="{{gateItems.length}}" class="card gate-card">
+        <view class="gate-row" wx:for="{{gateItems}}" wx:key="type">
+          <view class="gate-body">
+            <text class="gate-type">{{item.type}}</text>
+            <text class="gate-note">{{item.note}}</text>
+          </view>
+          <status-tag text="{{item.judgementText}}" tone="{{item.judgementTone}}" />
+        </view>
+      </view>
+
+      <view class="section-title">
+        <b>逐项要求 · {{items.length}}</b>
+        <text>按证据判断</text>
+      </view>
+      <view class="req-list">
+        <view class="card req-card" wx:for="{{items}}" wx:key="requirement_id">
+          <view class="between">
+            <text class="tag {{item.weight === 3 ? 'orange' : 'neutral'}}">{{item.weightText}}</text>
+            <status-tag text="{{item.judgementText}}" tone="{{item.judgementTone}}" small />
+          </view>
+          <text class="req-title">{{item.content}}</text>
+          <text class="req-reason">{{item.reason}}</text>
+          <text wx:if="{{item.evidenceText}}" class="req-evidence">{{item.evidenceText}}</text>
+        </view>
+      </view>
+
+      <block wx:if="{{gaps.length}}">
+        <view class="section-title">
+          <b>还缺什么 · {{gaps.length}}</b>
+          <text>按权重排序</text>
+        </view>
+        <view class="gap-list">
+          <view class="card gap-card" wx:for="{{gaps}}" wx:key="requirement_id">
+            <text class="gap-title">{{item.title}}</text>
+            <text class="gap-suggestion">{{item.suggestion}}</text>
+          </view>
+        </view>
+      </block>
+
+      <view class="section-title">
+        <b>AI 分析</b>
+        <text>只解读，不改分</text>
+      </view>
+      <view class="card ai-card">
+        <view wx:if="{{aiLoading}}" class="ai-loading">
+          <text class="ai-loading-text">AI 正在解读这份报告…</text>
+        </view>
+        <block wx:elif="{{aiAnalysis}}">
+          <text class="ai-summary">{{aiAnalysis.summary}}</text>
+          <view wx:if="{{aiStrengths.length}}" class="ai-block">
+            <text class="ai-label">优势</text>
+            <text class="ai-line" wx:for="{{aiStrengths}}" wx:key="*this">· {{item}}</text>
+          </view>
+          <view wx:if="{{aiRisks.length}}" class="ai-block">
+            <text class="ai-label">风险</text>
+            <text class="ai-line" wx:for="{{aiRisks}}" wx:key="*this">· {{item}}</text>
+          </view>
+          <view wx:if="{{aiActions.length}}" class="ai-block">
+            <text class="ai-label">行动建议</text>
+            <text class="ai-line" wx:for="{{aiActions}}" wx:key="*this">· {{item}}</text>
+          </view>
+          <button class="btn secondary ai-refresh" loading="{{aiLoading}}" disabled="{{aiLoading}}" bindtap="generateAiAnalysis">重新分析</button>
+        </block>
+        <block wx:else>
+          <text class="ai-empty">用 AI 解读本次匹配，给出优势和下一步行动建议；分数仍以规则报告为准。</text>
+          <button class="btn secondary ai-refresh" loading="{{aiLoading}}" disabled="{{aiLoading}}" bindtap="generateAiAnalysis">生成 AI 分析</button>
+        </block>
+      </view>
+
+      <button
+        wx:if="{{report.resume_version_id && !report.resume_deleted}}"
+        class="btn secondary cta-optimize"
+        bindtap="goOptimize"
+      >针对岗位优化简历</button>
+
+      <!-- 已放弃的岗位在报告页不展示状态操作；岗位详情页可恢复为暂存岗 -->
+      <view wx:if="{{!applicationId && job.decision !== 'ABANDONED'}}" class="decision-row">
+        <button wx:if="{{job.decision !== 'STASHED'}}" class="btn secondary" bindtap="stashJob">暂存</button>
+        <button wx:else class="btn ghost" disabled="{{true}}">已在暂存岗</button>
+        <button class="btn danger" bindtap="abandonJob">放弃</button>
+      </view>
+
+      <button
+        wx:if="{{applicationId || !report.resume_deleted}}"
+        class="btn cta-main"
+        loading="{{applying}}"
+        disabled="{{applying}}"
+        bindtap="goApply"
+      >
+        {{applicationId ? '查看投递' : '投递这个岗位'}}
+      </button>
+      <text wx:else class="deleted-resume-hint">这份报告来自已删除的简历，不能直接投递；请回岗位详情选择其他简历。</text>
+      <button class="btn secondary cta-secondary" bindtap="goBack">返回岗位详情</button>
+    </block>
+  </view>
+</view>

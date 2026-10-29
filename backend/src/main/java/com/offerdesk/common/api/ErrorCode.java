@@ -25,7 +25,9 @@ public enum ErrorCode {
     RATE_LIMITED(42901, HttpStatus.TOO_MANY_REQUESTS, "请求过于频繁"),
     INTERNAL_ERROR(50000, HttpStatus.INTERNAL_SERVER_ERROR, "服务器内部错误"),
     MODEL_UNAVAILABLE(50301, HttpStatus.SERVICE_UNAVAILABLE, "模型不可用，已降级"),
-    PARSE_QUEUE_UNAVAILABLE(50302, HttpStatus.SERVICE_UNAVAILABLE, "解析队列暂不可用");
+    PARSE_QUEUE_UNAVAILABLE(50302, HttpStatus.SERVICE_UNAVAILABLE, "解析队列暂不可用"),
+    SERVICE_UNAVAILABLE(50303, HttpStatus.SERVICE_UNAVAILABLE, "服务暂时不可用，请稍后重试"),
+    AI_CONSENT_REQUIRED(50304, HttpStatus.SERVICE_UNAVAILABLE, "尚未开启外部 AI 解析");
 
     private final int code;
     private final HttpStatus httpStatus;

@@ -1,0 +1,150 @@
+/**
+ * 全局样式与设计变量。
+ *
+ * 管理端是桌面端界面（按 1440×900 设计），与小程序端不共用样式：
+ * 小程序是移动端原生 wxss，这里是普通 Web CSS。
+ */
+
+:root {
+  --bg: #f5f6f7;
+  --surface: #ffffff;
+  --surface-muted: #f0f1f3;
+  --sidebar: #16181d;
+  --sidebar-muted: #9aa0aa;
+  --text: #16181d;
+  --text-muted: #6b7280;
+  --border: #e3e5e9;
+  --brand: #0f9d58;
+  --brand-soft: #e7f6ee;
+  --danger: #c0392b;
+
+  --radius: 8px;
+  --radius-card: 12px;
+  --shadow-card: 0 1px 2px rgba(16, 18, 22, 0.06);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "SF Pro Text", "PingFang SC", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+}
+
+/* 通用按钮：主操作、次操作、危险操作三种，不引入组件库 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  color: var(--text);
+  transition: opacity 0.15s ease;
+}
+
+.btn:hover {
+  opacity: 0.86;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn--primary {
+  background: var(--text);
+  color: #fff;
+}
+
+.btn--danger {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.btn--block {
+  width: 100%;
+}
+
+/* 卡片与表单 */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  padding: 20px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.field label {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.field input {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.field input:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+
+.alert {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: #fdecea;
+  color: var(--danger);
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 12px;
+}

@@ -1,0 +1,20 @@
+{
+  "name": "offerdesk-admin-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "OfferDesk 运营管理后台（桌面端）。与小程序端完全独立：不同技术栈、不同入口、不同令牌。",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "vue": "^3.5.0",
+    "vue-router": "^4.4.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.0",
+    "vite": "^6.0.0"
+  }
+}

@@ -1,0 +1,350 @@
+<!-- 弹窗由底部遮罩拦截滑动，不再通过 page-meta 改动页面 overflow，避免页面重排导致发虚 -->
+<view class="screen" style="padding-top: {{contentTop}}px">
+  <view class="app-head">
+    <view class="icon-btn" bindtap="goBack">‹</view>
+    <view class="head-mid">
+      <text class="kicker">Ability library</text>
+      <text class="head-title">我的能力</text>
+    </view>
+    <view class="icon-btn dots" bindtap="showMore">···</view>
+  </view>
+
+  <view class="scroll {{selecting ? 'selecting' : ''}}">
+    <view class="ability-head">
+      <view class="display ability-title">
+        <text>能证明什么，</text>
+        <text>比写了什么重要</text>
+      </view>
+      <view wx:if="{{!loading && !error}}" class="ability-score-box" bindtap="showOverallScore">
+        <text class="ability-score">{{ability.score}}%</text>
+        <text class="ability-score-label">材料完整度 · 查看说明</text>
+      </view>
+    </view>
+    <text wx:if="{{!loading && !error}}" class="ability-stats">{{ability.stats}}</text>
+
+    <!-- 简历切换：最多 3 份；点非当前那份直接切换，点当前那份可重命名/删除 -->
+    <view wx:if="{{!loading && !error}}" class="resume-switch-head">
+      <view class="resume-switch-copy">
+        <text class="resume-switch-label">简历 {{resumes.length}}/{{resumeLimit}}</text>
+        <text class="resume-switch-hint">{{contentRefreshing ? '正在切换…' : '点简历名切换'}}</text>
+      </view>
+      <view class="version-entry" bindtap="openVersionList">
+        <text>版本记录</text>
+        <text class="version-entry-count">{{versions.length}} 个</text>
+        <text class="version-entry-arrow">›</text>
+      </view>
+    </view>
+    <view wx:if="{{!loading && !error}}" class="resume-switch">
+      <view
+        wx:for="{{resumes}}"
+        wx:key="id"
+        class="resume-chip {{item.isCurrent ? 'active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onResumeTap"
+      >
+        <text class="resume-chip-name">{{item.name}}</text>
+      </view>
+      <view
+        class="resume-chip add"
+        bindtap="createResume"
+      >+ 新建</view>
+    </view>
+    <view wx:if="{{!loading && !error}}" class="current-resume-card">
+      <view class="current-resume-copy">
+        <text class="current-resume-label">{{contentRefreshing ? '切换中' : '当前查看'}}</text>
+        <text class="current-resume-name">{{currentResumeName}}</text>
+        <text class="current-resume-version" bindtap="openVersionList">当前版本 {{defaultVersionName || '未创建'}} ›</text>
+      </view>
+      <view class="current-resume-actions">
+        <text class="current-resume-action" bindtap="renameCurrentResume">重命名</text>
+        <text class="current-resume-action danger" bindtap="deleteCurrentResume">删除</text>
+      </view>
+    </view>
+
+    <view class="import-card" bindtap="chooseResumeFile">
+      <view class="import-copy">
+        <text class="import-title">导入简历文件</text>
+        <text class="import-tip">PDF / DOCX / TXT · 解析后逐条确认</text>
+      </view>
+      <text class="import-action">选择文件 ›</text>
+    </view>
+
+    <!-- 类型筛选 + 关键词搜索，只在前端过滤，不额外请求接口 -->
+    <view class="filter-head">
+      <text class="filter-title">能力筛选</text>
+      <text wx:if="{{!selecting && ability.cards.length}}" class="select-entry" bindtap="startSelecting">批量管理</text>
+    </view>
+    <view class="filter-row">
+      <view
+        class="filter-chip {{filter === 'ALL' ? 'active' : ''}}"
+        data-key="ALL"
+        bindtap="setFilter"
+      >全部</view>
+      <view
+        wx:for="{{categories}}"
+        wx:key="key"
+        class="filter-chip {{filter === item.key ? 'active' : ''}}"
+        data-key="{{item.key}}"
+        bindtap="setFilter"
+      >{{item.label}}</view>
+    </view>
+    <view class="search-box">
+      <view class="search-icon"></view>
+      <input
+        class="search-input"
+        value="{{keyword}}"
+        bindinput="onKeywordInput"
+        confirm-type="search"
+        placeholder="搜索标题、描述或技能标签"
+        placeholder-class="search-placeholder"
+      />
+      <text wx:if="{{keyword}}" class="search-clear" bindtap="clearKeyword">×</text>
+    </view>
+
+
+
+    <!-- 批量管理模式的操作条：选中后一次删除多条，只生成一个新版本 -->
+    <view wx:if="{{selecting}}" class="select-bar">
+      <text class="select-count">已选 {{selectedIds.length}} 条</text>
+      <view class="select-actions">
+        <text class="select-btn" bindtap="toggleSelectAll">{{allSelected ? '取消全选' : '全选'}}</text>
+        <text class="select-btn" bindtap="exitSelecting">取消</text>
+        <text class="select-btn danger" bindtap="deleteSelected">删除</text>
+      </view>
+    </view>
+
+    <state-card wx:if="{{loading}}" loading="{{true}}" title="正在读取能力库…" />
+    <state-card wx:elif="{{error}}" title="{{error}}" action-text="重试" bind:action="load" />
+    <state-card
+      wx:elif="{{!allCards.length}}"
+      title="能力库还是空的"
+      description="先写一条可以验证的项目、实习、技能或奖项，它会成为匹配报告的证据。"
+      action-text="新增一条能力"
+      bind:action="addAbility"
+    />
+    <state-card
+      wx:elif="{{!ability.cards.length}}"
+      title="没有符合筛选的能力"
+      description="换个关键词，或切换回「全部」看看。"
+      action-text="清除筛选"
+      bind:action="clearFilters"
+    />
+
+    <view wx:else class="ability-list">
+      <view
+        class="card ability-card {{selecting && item.selected ? 'selected' : ''}}"
+        wx:for="{{ability.cards}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="onCardTap"
+      >
+        <view wx:if="{{selecting}}" class="select-mark {{item.selected ? 'on' : ''}}">{{item.selected ? '✓' : ''}}</view>
+        <view class="between">
+          <text class="tag tag-soft {{item.tagClass}}">{{item.tag}}</text>
+          <text
+            wx:if="{{!selecting}}"
+            class="ability-right"
+            data-id="{{item.id}}"
+            catchtap="showCompleteness"
+          >完整度 {{item.right}}</text>
+        </view>
+        <text class="ability-card-title">{{item.title}}</text>
+        <text class="ability-card-desc">{{item.desc}}</text>
+        <view wx:if="{{item.chips.length}}" class="chip-row ability-chips">
+          <text class="chip" wx:for="{{item.chips}}" wx:for-item="chip" wx:key="*this">{{chip}}</text>
+        </view>
+        <view wx:if="{{!selecting}}" class="ability-foot">
+          <text class="ability-delete-link" data-id="{{item.id}}" catchtap="quickDelete">删除</text>
+          <text class="ability-edit-link" data-id="{{item.id}}" catchtap="editEvidence">编辑 ›</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 批量管理模式下隐藏悬浮新增按钮，避免误触 -->
+  <view wx:if="{{!selecting}}" class="add-ability" bindtap="addAbility">＋ 新增一条能力</view>
+</view>
+
+<bottom-sheet
+  visible="{{editorVisible}}"
+  title="{{editingId ? '编辑能力证据' : '新增能力证据'}}"
+  bind:close="closeEditor"
+>
+  <text class="editor-hint">把「熟悉」改成可以验证的事实；保存后会生成新的简历版本快照。</text>
+
+  <text class="field-label">类型</text>
+  <view class="segmented editor-segments">
+    <view
+      wx:for="{{categories}}"
+      wx:key="key"
+      class="segment {{form.category === item.key ? 'active' : ''}}"
+      data-category="{{item.key}}"
+      bindtap="selectCategory"
+    >{{item.label}}</view>
+  </view>
+  <!-- 四类共用字段，但提示和示例按类型变化，避免填起来完全一样 -->
+  <text class="category-hint">{{categoryHint}}</text>
+
+  <view class="field">
+    <text class="field-label">标题</text>
+    <input
+      class="field-input"
+      value="{{form.title}}"
+      data-field="title"
+      bindinput="onFieldInput"
+      maxlength="200"
+      placeholder="{{titlePlaceholder}}"
+    />
+  </view>
+
+  <view class="field field-block">
+    <text class="field-label">事实描述</text>
+    <!-- 用原生 textarea：内部可上下滑动，且不会像 editor 那样让整层发虚 -->
+    <textarea
+      class="form-textarea"
+      value="{{form.content}}"
+      data-field="content"
+      bindinput="onFieldInput"
+      maxlength="5000"
+      placeholder="{{contentPlaceholder}}"
+      fixed="{{true}}"
+      disable-default-padding="{{true}}"
+    />
+    <text class="textarea-hint">内容超出时可在框内上下滑动</text>
+  </view>
+
+  <view class="field">
+    <text class="field-label">量化结果</text>
+    <input
+      class="field-input"
+      value="{{form.metrics}}"
+      data-field="metrics"
+      bindinput="onFieldInput"
+      maxlength="256"
+      placeholder="如 峰值 3000 QPS、耗时下降 80%"
+    />
+  </view>
+
+  <view class="tag-editor">
+    <view class="tag-head">
+      <text class="field-label">技能标签</text>
+      <text class="tag-hint">参与岗位匹配的关键词，如 Java、MySQL</text>
+    </view>
+    <view class="chip-row editor-chips">
+      <view wx:for="{{form.tags}}" wx:key="*this" class="tag-chip">
+        <text class="tag-chip-text">{{item}}</text>
+        <text class="tag-chip-x" data-index="{{index}}" catchtap="removeTag">×</text>
+      </view>
+      <view class="tag-input-box">
+        <input
+          class="tag-input"
+          value="{{tagInput}}"
+          bindinput="onTagInput"
+          bindconfirm="addTag"
+          bindblur="onTagBlur"
+          confirm-type="done"
+          maxlength="64"
+          placeholder="添加标签"
+          placeholder-class="tag-input-ph"
+        />
+      </view>
+    </view>
+  </view>
+
+  <button class="sheet-save" loading="{{saving}}" disabled="{{saving}}" bindtap="saveAbility">保存为新快照</button>
+  <text wx:if="{{editingId}}" class="delete-link" bindtap="deleteAbility">删除这条能力</text>
+</bottom-sheet>
+
+<bottom-sheet visible="{{importVisible}}" title="确认导入能力" bind:close="closeImport">
+  <text class="editor-hint">已从 {{importFileName}} 识别 {{importItems.length}} 条，本次解析：{{importParseEngineText || '本地规则'}}；将写入「{{importResumeName}}」{{importResumeDeleted ? '（该简历已删除，请重新上传）' : ''}}并生成新版本。</text>
+  <view class="import-list">
+    <view
+      class="import-item"
+      wx:for="{{importItems}}"
+      wx:key="index"
+      data-index="{{index}}"
+      bindtap="toggleImportItem"
+    >
+      <view class="import-check {{item.checked ? 'on' : ''}}">{{item.checked ? '✓' : ''}}</view>
+      <view class="import-body">
+        <view class="between import-head">
+          <text class="tag tag-soft">{{item.categoryText}}</text>
+          <text class="import-title">{{item.title}}</text>
+        </view>
+        <text class="import-content">{{item.content}}</text>
+        <view wx:if="{{item.skill_tags.length}}" class="chip-row">
+          <text class="chip" wx:for="{{item.skill_tags}}" wx:for-item="chip" wx:key="*this">{{chip}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+  <button class="sheet-save" loading="{{importing}}" disabled="{{importing}}" bindtap="confirmImport">
+    导入选中的 {{importSelectedCount}} 条
+  </button>
+</bottom-sheet>
+
+<bottom-sheet
+  visible="{{versionVisible}}"
+  title="{{versionMode === 'list' ? '当前简历的版本快照' : (versionDetail.name || '版本快照')}}"
+  bind:close="closeVersion"
+>
+  <block wx:if="{{versionMode === 'list'}}">
+    <text class="version-sheet-hint">每份简历最多 3 个版本。切换版本后，当前能力库会变成该版本的内容，并作为后续匹配和投递使用的版本。</text>
+    <text class="version-sheet-hint">点版本行查看内容；点「切换到此版本」把内容加载到当前能力库。</text>
+    <view wx:if="{{versions.length}}" class="version-list sheet-version-list">
+      <view
+        class="version-row"
+        wx:for="{{versions}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        bindtap="openVersion"
+        hover-class="version-row-hover"
+      >
+        <view class="version-main">
+          <text class="version-name">{{item.name}}</text>
+          <text class="version-meta">{{item.itemCount}} 条能力 · {{item.createdText}} · {{item.isDefault ? '当前展示' : '历史版本'}}</text>
+        </view>
+        <text
+          wx:if="{{!item.isDefault}}"
+          class="link-btn"
+          data-id="{{item.id}}"
+          catchtap="switchVersion"
+        >切换到此版本</text>
+        <text wx:else class="version-default">当前</text>
+        <text class="version-chevron">›</text>
+      </view>
+    </view>
+    <state-card wx:else title="还没有版本" description="点下方按钮创建第一个版本。" />
+    <button wx:if="{{versions.length < 3}}" class="sheet-create" loading="{{versionBusy}}" disabled="{{versionBusy}}" bindtap="createVersion">新建版本（复制当前内容）</button>
+    <text wx:else class="version-limit">已达 3 个版本上限；打开历史版本删除后再新建。</text>
+  </block>
+
+  <block wx:else>
+    <text class="version-back" bindtap="backToVersionList">‹ 返回版本列表</text>
+    <text class="version-sheet-hint">这是 {{versionDetail.name}} 的完整内容。切换后当前能力库会变成这些条目，并用于后续匹配和投递。</text>
+    <view wx:if="{{versionLoading}}" class="version-detail-loading">正在读取版本内容…</view>
+    <block wx:else>
+      <view class="version-detail-head">
+        <text class="version-detail-meta">{{versionDetail.itemCount}} 条能力 · {{versionDetail.createdText}}</text>
+        <text wx:if="{{versionDetail.isDefault}}" class="version-default">当前</text>
+      </view>
+      <view wx:if="{{versionDetail.items.length}}" class="version-detail-list">
+        <view class="version-detail-item" wx:for="{{versionDetail.items}}" wx:key="id">
+          <view class="between version-item-head">
+            <text class="tag tag-soft">{{item.categoryText}}</text>
+            <text class="version-item-title">{{item.title}}</text>
+          </view>
+          <text class="version-item-content">{{item.content}}</text>
+          <text wx:if="{{item.metrics}}" class="version-item-metrics">量化结果：{{item.metrics}}</text>
+          <view wx:if="{{item.tags.length}}" class="chip-row version-item-chips">
+            <text class="chip" wx:for="{{item.tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+          </view>
+        </view>
+      </view>
+      <state-card wx:else title="这个版本还没有能力内容" description="切换后当前能力库会变空，可继续添加新能力。" />
+      <text wx:if="{{versionDetail.isDefault}}" class="version-current-note">当前正在展示，后续匹配和投递使用这个版本。</text>
+      <button wx:else class="sheet-save" loading="{{versionBusy}}" disabled="{{versionBusy}}" bindtap="switchVersionFromDetail">切换到此版本（{{versionDetail.itemCount}} 条）</button>
+      <text wx:if="{{!versionDetail.isDefault}}" class="delete-link" bindtap="deleteVersion">删除此版本</text>
+    </block>
+  </block>
+</bottom-sheet>

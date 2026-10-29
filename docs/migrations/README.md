@@ -7,11 +7,27 @@
   1. `docs/schema-v1.8(1).sql`
   2. `docs/schema-v1.9-admin.sql`
   3. `backend/scripts/migrate.ps1`
+- 基础 schema 冻结在 v1.8 口径（例如 `jobs.decision` 默认值仍是 `UNDECIDED`、没有 `resumes` 表），由本目录的增量改正到当前结构，不要直接改基础文件。
 - 已有数据库第一次接入迁移脚本时，先备份，再执行：
   `backend/scripts/migrate.ps1 -Baseline`
   该命令只登记现有迁移，不重复执行 SQL。
 - 备份文件已移到 `docs/backups/`，不会被迁移脚本执行。
-- 历史增量 `schema-v1.10` ~ `schema-v1.14` 已归档到 `docs/archive/schema/`，仅用于对照，不要重复执行。
+- 历史增量 `schema-v1.10` ~ `schema-v1.15` 已归档到 `docs/archive/schema/`，仅用于对照，不要重复执行。
+- 多简历相关增量按顺序执行：
+  1. `2026-10-27-multi-resume.sql`：新增 `resumes`，能力条目和版本挂到 `resume_id`
+  2. `2026-10-27-multi-resume-purge.sql`：注销清理补充 `resumes`
+  3. `2026-10-27-multi-resume-import-target.sql`：`resume_imports` 记录上传时的目标简历
+- 外部 AI 授权增量：
+  - `2026-10-27-ai-consent.sql`：`users.ai_consent` 初始默认 0，未授权时只走本地规则
+  - `2026-10-28-ai-consent-default-on.sql`：新账号默认开启外部 AI（默认 1）；登录页隐私说明同步告知，可在「我的 → 数据与隐私」关闭
+- 简历版本槽位增量：
+  - `2026-10-28-resume-version-archive.sql`：`resume_versions` 增加 `archived_at`，支持每份简历最多 3 个可见版本、旧版本归档保留历史报告
+- 解析来源增量：
+  - `2026-10-28-resume-import-parse-engine.sql`：`resume_imports` 增加 `parse_engine`，前端显示本次导入使用「外部 AI / 本地规则」
+- 解析自动重试增量：
+  - `2026-10-28-jobs-parse-retry-index.sql`：`jobs` 增加 `(parse_status, updated_at)` 索引，供失败岗位自动重试调度扫描
+- 保留策略清理增量：
+  - `2026-10-28-retention-indexes.sql`：`audit_logs` 与 `analyzer_logs` 增加 `created_at` 索引，供按天清理过期日志
 - 不要把包含 `DROP TABLE` 的 mysqldump 文件放进本目录。
 
 ## 示例

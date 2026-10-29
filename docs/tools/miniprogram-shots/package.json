@@ -1,0 +1,13 @@
+{
+  "name": "miniprogram-shots",
+  "private": true,
+  "version": "1.0.0",
+  "description": "用 miniprogram-automator 驱动微信开发者工具，为操作手册按实际小程序逐页截图",
+  "main": "capture.js",
+  "scripts": {
+    "capture": "node capture.js"
+  },
+  "dependencies": {
+    "miniprogram-automator": "^0.12.1"
+  }
+}
