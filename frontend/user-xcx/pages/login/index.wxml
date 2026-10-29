@@ -68,7 +68,13 @@
   <view class="sheet-profile">
     <!-- 头像选择：透明按钮覆盖在头像上，避免原生 button 的白底样式 -->
     <view class="sheet-avatar">
-      <image wx:if="{{avatarPath}}" class="sheet-avatar-img" src="{{avatarPath}}" mode="aspectFill" />
+      <image
+        wx:if="{{avatarPath}}"
+        class="sheet-avatar-img"
+        src="{{avatarPath}}"
+        mode="aspectFill"
+        binderror="onAvatarError"
+      />
       <view wx:else class="sheet-avatar-img sheet-avatar-ph">{{nicknameInitial}}</view>
       <button
         class="sheet-avatar-btn"

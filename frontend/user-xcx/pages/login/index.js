@@ -1,8 +1,9 @@
 // 登录页：微信登录 + 官方头像昵称填写 + 数据使用说明确认。
 // 微信已不再通过 getUserProfile 返回真实资料，登录页直接用
 // button open-type="chooseAvatar" 和 input type="nickname" 让用户主动填写。
-const { request, upload, getTokens, saveTokens } = require('../../utils/request')
+const { request, upload, getTokens, saveTokens, assetUrl } = require('../../utils/request')
 const { getStatusBarHeight } = require('../../utils/layout')
+const profileCache = require('../../utils/profile-cache')
 
 const AGREEMENT_VERSION = 'prd-2026-11'
 const AGREEMENT_TEXT =
@@ -18,6 +19,9 @@ Page({
     profileVisible: false,
     avatarPath: '',
     nickname: '',
+    // 用户是否真的改过昵称/头像：只有改过才写回后端，避免默认值覆盖旧资料
+    nicknameDirty: false,
+    avatarDirty: false,
     // WXML 不支持调用字符串方法，头像占位字在 JS 里算好
     nicknameInitial: '微',
   },
@@ -41,12 +45,19 @@ Page({
   /** 点登录先弹底部资料确认，不直接发起登录。 */
   openLoginSheet() {
     if (this.data.loggingIn) return
-    const lastNickname = wx.getStorageSync('offerdesk.lastNickname') || '微信用户'
-    const nickname = this.data.nickname || lastNickname
+    const cached = profileCache.read()
+    // 本次已经手动改过就保留输入，否则优先回显上一次登录后的资料
+    const nickname = this.data.nicknameDirty
+      ? this.data.nickname
+      : (cached.nickname || this.data.nickname || '微信用户')
+    const avatarPath = this.data.avatarDirty
+      ? this.data.avatarPath
+      : (cached.avatarUrl ? assetUrl(cached.avatarUrl) : this.data.avatarPath)
     this.setData({
       profileVisible: true,
       nickname,
-      nicknameInitial: nickname.slice(0, 1),
+      avatarPath,
+      nicknameInitial: nickname.trim() ? nickname.trim().slice(0, 1) : '微',
     })
   },
 
@@ -81,39 +92,54 @@ Page({
 
   /** 官方头像选择：只拿本地临时文件，登录成功后再上传。 */
   onChooseAvatar(event) {
-    this.setData({ avatarPath: event.detail.avatarUrl || '' })
+    this.setData({ avatarPath: event.detail.avatarUrl || '', avatarDirty: true })
+  },
+
+  /** 缓存里的旧头像可能已被新头像替换删除，加载失败时退回昵称首字占位。 */
+  onAvatarError() {
+    this.setData({ avatarPath: '', avatarDirty: false })
   },
 
   onNicknameInput(event) {
     const nickname = event.detail.value || ''
     this.setData({
       nickname,
+      nicknameDirty: true,
       nicknameInitial: nickname.trim() ? nickname.trim().slice(0, 1) : '微',
     })
   },
 
-  /** 登录成功后保存登录页填写的昵称和头像；失败不阻断登录。 */
+  /**
+   * 登录成功后只写回用户真正改过的字段：
+   * - 没改昵称就不 PATCH，避免用默认「微信用户」覆盖「我的」里保存的昵称；
+   * - 没选头像就不上传，后端已有头像保持不变；
+   * - 最后统一拉一次 /me，把最新资料写入本地缓存，供下次登录回显。
+   */
   saveLoginProfile() {
     const nickname = (this.data.nickname || '').trim()
     const avatarPath = this.data.avatarPath
-    if (!nickname && !avatarPath) {
-      return Promise.resolve()
-    }
     const tasks = []
-    if (avatarPath) {
+
+    if (this.data.avatarDirty && avatarPath) {
       tasks.push(this.uploadAvatar(avatarPath).catch(err => {
         console.warn('avatar upload failed', err)
       }))
     }
-    if (nickname) {
+    if (this.data.nicknameDirty && nickname) {
       tasks.push(request('/me/profile', {
         method: 'PATCH',
         data: { nickname, city: null },
-      }).then(() => wx.setStorageSync('offerdesk.lastNickname', nickname)).catch(err => {
+      }).catch(err => {
         console.warn('profile save failed', err)
       }))
     }
+
     return Promise.all(tasks)
+      .then(() => request('/me'))
+      .then(me => profileCache.saveFromMe(me))
+      .catch(err => {
+        console.warn('profile cache refresh failed', err)
+      })
   },
 
   /** 头像上传复用统一封装，access token 过期时自动刷新。 */
@@ -134,8 +160,18 @@ Page({
           expiresAt: Date.now() + Number(data.expires_in || 0) * 1000,
         })
         getApp().globalData.user = data.user || null
+        if (data.user) {
+          profileCache.saveFromMe(data.user)
+        }
         const finish = () => {
-          this.setData({ loggingIn: false, profileVisible: false, avatarPath: '', nickname: '' })
+          this.setData({
+            loggingIn: false,
+            profileVisible: false,
+            avatarPath: '',
+            nickname: '',
+            nicknameDirty: false,
+            avatarDirty: false,
+          })
           wx.switchTab({ url: '/pages/today/index' })
         }
         this.saveLoginProfile().then(finish).catch(finish)

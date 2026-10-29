@@ -1,6 +1,7 @@
 // 我的：账号资料、头像昵称完善、提醒规则、数据导出与注销。
 // 资料全部通过 /me、/me/profile、/me/avatar 读取和保存，不使用 mock 数据。
 const { request, upload, getTokens, clearTokens, assetUrl } = require('../../utils/request')
+const profileCache = require('../../utils/profile-cache')
 const { getContentTop } = require('../../utils/layout')
 const { syncTabBar } = require('../../utils/tabbar')
 
@@ -132,6 +133,8 @@ Page({
       editAvatar: avatarUrl,
       avatarChanged: false,
     })
+    // 每次拿到最新 /me 资料都更新登录页缓存，退出后下一次登录可原样回显。
+    profileCache.saveFromMe(data)
   },
 
   /** 订阅消息配置由后端下发，模板 ID 不在前端硬编码。 */
@@ -442,6 +445,7 @@ Page({
       .then(() => {
         wx.hideLoading()
         clearTokens()
+        profileCache.clear()
         wx.showToast({ title: '账号已删除', icon: 'success' })
         setTimeout(() => wx.reLaunch({ url: '/pages/login/index' }), 600)
       })
