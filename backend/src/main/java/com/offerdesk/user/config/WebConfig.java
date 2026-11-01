@@ -1,5 +1,6 @@
 package com.offerdesk.user.config;
 
+import com.offerdesk.config.CorsProperties;
 import com.offerdesk.user.service.AvatarStorage;
 import com.offerdesk.user.security.AuthInterceptor;
 import org.springframework.context.annotation.Configuration;
@@ -16,10 +17,13 @@ public class WebConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
     private final AvatarStorage avatarStorage;
+    private final CorsProperties corsProperties;
 
-    public WebConfig(AuthInterceptor authInterceptor, AvatarStorage avatarStorage) {
+    public WebConfig(AuthInterceptor authInterceptor, AvatarStorage avatarStorage,
+            CorsProperties corsProperties) {
         this.authInterceptor = authInterceptor;
         this.avatarStorage = avatarStorage;
+        this.corsProperties = corsProperties;
     }
 
     @Override
@@ -30,12 +34,14 @@ public class WebConfig implements WebMvcConfigurer {
     }
 
     /**
-     * 本地 H5 预览需要跨域；小程序请求不受浏览器 CORS 限制。
+     * H5 预览/管理端需要跨域；小程序请求不受浏览器 CORS 限制。
+     * 允许来源由 offerdesk.cors.allowed-origins（CORS_ALLOWED_ORIGINS）配置，
+     * 不再把 localhost 写死在代码里。
      */
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/api/v1/**")
-                .allowedOriginPatterns("http://localhost:*", "http://127.0.0.1:*")
+                .allowedOriginPatterns(corsProperties.originPatterns())
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
                 .exposedHeaders("X-Request-Id")

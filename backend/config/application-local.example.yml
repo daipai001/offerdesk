@@ -8,6 +8,9 @@ offerdesk:
   jwt:
     # 至少 32 字节；不要使用示例值，不要提交真实值
     secret: "replace-with-at-least-32-bytes-of-random-text"
+  cors:
+    # 本地开发默认只放开本机；需要局域网访问管理端时追加 http://192.168.x.x:*
+    allowed-origins: http://localhost,http://localhost:*,http://127.0.0.1,http://127.0.0.1:*
   admin:
     jwt:
       # 管理端专用密钥；必须与上面的 offerdesk.jwt.secret 不同，否则后端启动直接失败

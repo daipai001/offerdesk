@@ -146,6 +146,7 @@ npm run dev
 - `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD`
 - `WECHAT_APP_ID`、`WECHAT_APP_SECRET`
 - `WECHAT_MOCK_LOGIN=false`
+- `CORS_ALLOWED_ORIGINS`（浏览器跨域来源，逗号分隔，支持 `https://*.example.com`；生产只填实际域名，不要用 `*`）
 - `AI_API_KEY`、`AI_VISION_API_KEY`（按需）
 
 注意：
@@ -193,12 +194,13 @@ server {
 }
 ```
 
-跨域部署时必须修改 `AdminWebConfig.allowedOriginPatterns`，默认只放行 localhost。
+跨域部署时通过 `CORS_ALLOWED_ORIGINS` 注入实际前端域名（逗号分隔，支持 `https://*.example.com`），不用改 Java 代码；默认只放行本机开发地址。
 
 上线前检查：
 
 - [ ] `ADMIN_JWT_SECRET` 与 `JWT_SECRET` 不同，且都不是示例值
 - [ ] `ADMIN_CAPTCHA_DEBUG_CODE=false`、`WECHAT_MOCK_LOGIN=false`
+- [ ] `CORS_ALLOWED_ORIGINS` 只包含实际前端域名，不使用 `*`
 - [ ] 数据库使用独立账号（非 root），并限制来源 IP
 - [ ] HTTPS 证书有效，管理端只同域反代
 - [ ] 管理员初始口令已修改，本地初始化脚本已删除

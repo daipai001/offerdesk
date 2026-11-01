@@ -1,6 +1,7 @@
 package com.offerdesk.admin.config;
 
 import com.offerdesk.admin.security.AdminAuthInterceptor;
+import com.offerdesk.config.CorsProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -17,9 +18,11 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class AdminWebConfig implements WebMvcConfigurer {
 
     private final AdminAuthInterceptor adminAuthInterceptor;
+    private final CorsProperties corsProperties;
 
-    public AdminWebConfig(AdminAuthInterceptor adminAuthInterceptor) {
+    public AdminWebConfig(AdminAuthInterceptor adminAuthInterceptor, CorsProperties corsProperties) {
         this.adminAuthInterceptor = adminAuthInterceptor;
+        this.corsProperties = corsProperties;
     }
 
     @Override
@@ -32,13 +35,15 @@ public class AdminWebConfig implements WebMvcConfigurer {
     }
 
     /**
-     * 管理端前端在开发期跑在 Vite dev server（默认 5173）上，与后端不同源；
+     * 管理端前端开发期跑在 Vite dev server（默认 5173）上，与后端不同源；
      * 用 Bearer 头而非 Cookie，因此不需要 allowCredentials。
+     * 允许来源由 offerdesk.cors.allowed-origins（CORS_ALLOWED_ORIGINS）配置，
+     * 局域网/生产域名不需要改代码。
      */
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/admin/**")
-                .allowedOriginPatterns("http://localhost:*", "http://127.0.0.1:*")
+                .allowedOriginPatterns(corsProperties.originPatterns())
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
                 .exposedHeaders("X-Request-Id")
