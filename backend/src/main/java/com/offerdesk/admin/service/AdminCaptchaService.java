@@ -77,10 +77,15 @@ public class AdminCaptchaService {
         String key = PREFIX + captchaId.trim();
         String expected;
         try {
-            // 不用 GETDEL：部分本地 Redis 版本不支持（会直接 500），这里先读后删，
-            // 代价是极窄的并发窗口，但验证码本身只挡脚本爆破，不承担身份职责。
+            // 不用 GETDEL：部分本地 Redis 版本不支持（会直接 500）。
+            // 但「先读后删」是两次往返，两个并发请求可能读到同一份答案；
+            // 这里用 DELETE 的返回值作闸门：只有真正删掉 key 的请求才继续比对，
+            // 同一张验证码因此只可能被消费一次。
             expected = redis.opsForValue().get(key);
-            redis.delete(key);
+            Boolean removed = redis.delete(key);
+            if (!Boolean.TRUE.equals(removed)) {
+                return false;
+            }
         } catch (DataAccessException ex) {
             throw new BizException(ErrorCode.SERVICE_UNAVAILABLE, "验证码服务暂不可用，请稍后重试");
         }

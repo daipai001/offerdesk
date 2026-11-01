@@ -60,11 +60,16 @@ public interface AdminMatchMapper {
     @Select("SELECT " + COLUMNS + FROM + "WHERE r.id = #{id}")
     MatchReportRowEntity findById(@Param("id") long id);
 
-    /** 复核落库：状态、复核人、时间与备注一次写完。 */
+    /**
+     * 复核落库：状态、复核人、时间与备注一次写完。
+     * 带「当前状态」条件做乐观校验：两个管理员同时复核同一份报告时，
+     * 后提交的一方返回 0 而不是静默覆盖前者的结论。
+     */
     @Update("UPDATE match_reports SET review_status = #{reviewStatus}, "
             + "reviewed_by_admin_id = #{adminId}, reviewed_at = #{reviewedAt}, review_note = #{note} "
-            + "WHERE id = #{id}")
+            + "WHERE id = #{id} AND review_status = #{expectedStatus}")
     int updateReview(@Param("id") long id, @Param("reviewStatus") String reviewStatus,
+            @Param("expectedStatus") String expectedStatus,
             @Param("adminId") long adminId, @Param("reviewedAt") LocalDateTime reviewedAt,
             @Param("note") String note);
 

@@ -34,12 +34,20 @@ public interface AdminOverviewMapper {
             + "AND created_at >= #{fromTime} AND created_at < #{toTime}")
     long countParseSuccess(@Param("fromTime") LocalDateTime fromTime, @Param("toTime") LocalDateTime toTime);
 
-    /** 取降序第 offset 个耗时：offset = floor(0.05 * 样本数) 即 P95。 */
-    @Select("SELECT latency_ms FROM analyzer_logs WHERE target_type = 'JOB' "
-            + "AND created_at >= #{fromTime} AND created_at < #{toTime} "
-            + "ORDER BY latency_ms DESC LIMIT 1 OFFSET #{offset}")
-    Integer findLatencyAtDescOffset(@Param("fromTime") LocalDateTime fromTime,
-            @Param("toTime") LocalDateTime toTime, @Param("offset") int offset);
+    /**
+     * P95 耗时：在「有耗时样本」的日志里取降序第 floor(5%) + 1 个。
+     *
+     * <p>只统计 latency_ms 非空的行：解析失败的日志往往没有耗时，
+     * 若用总日志数算 offset，样本数会被虚增，P95 的位置偏后，甚至取不到值。
+     */
+    @Select("SELECT latency_ms FROM ("
+            + "SELECT latency_ms, ROW_NUMBER() OVER (ORDER BY latency_ms DESC) AS rn, "
+            + "COUNT(*) OVER () AS cnt FROM analyzer_logs WHERE target_type = 'JOB' "
+            + "AND latency_ms IS NOT NULL "
+            + "AND created_at >= #{fromTime} AND created_at < #{toTime}) t "
+            + "WHERE t.rn = FLOOR(t.cnt * 0.05) + 1")
+    Integer findP95Latency(@Param("fromTime") LocalDateTime fromTime,
+            @Param("toTime") LocalDateTime toTime);
 
     @Select("SELECT COALESCE(SUM(cost_cny), 0) FROM analyzer_logs "
             + "WHERE created_at >= #{fromTime} AND created_at < #{toTime}")

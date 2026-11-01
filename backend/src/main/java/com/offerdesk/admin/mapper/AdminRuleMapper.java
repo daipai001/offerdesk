@@ -40,6 +40,16 @@ public interface AdminRuleMapper {
     @Select("SELECT COALESCE(MAX(version_no), 0) FROM rule_versions WHERE rule_type = #{type}")
     int maxVersionNo(@Param("type") String type);
 
+    /**
+     * 锁住某一类型的最新版本行，作为「发布/回滚」的类型级互斥锁。
+     * 同一类型同一时刻只应该有一个 PUBLISHED 版本，两个管理员并发发布时
+     * 各自先归档再标记的顺序会互相穿插，可能留下两条 PUBLISHED；
+     * 这里让第二个事务在锁上等待，等它拿到锁时前一次发布已提交，重新读到的状态才是准的。
+     */
+    @Select("SELECT id FROM rule_versions WHERE rule_type = #{type} "
+            + "ORDER BY version_no DESC, id DESC LIMIT 1 FOR UPDATE")
+    Long lockLatest(@Param("type") String type);
+
     /** 同一类型中 version_no 小于给定值的最近一个版本，用于 diff 对比。 */
     @Select("SELECT " + COLUMNS + FROM
             + "WHERE rv.rule_type = #{type} AND rv.version_no < #{versionNo} "

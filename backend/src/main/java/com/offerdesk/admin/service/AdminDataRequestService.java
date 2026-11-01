@@ -11,13 +11,17 @@ import com.offerdesk.admin.vo.ExportRequestVO;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.paging.CursorCodec;
+import com.offerdesk.user.mapper.UserMapper;
 import com.offerdesk.user.service.ExportRequestedEvent;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,13 +29,15 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 管理端数据工单（导出 / 删除）的列表与处理。
  *
- * <p>三条业务规则：
+ * <p>四条业务规则：
  * <ol>
  *   <li>导出交付只允许 DONE —— 文件没生成就不算交付；重试只允许 FAILED / EXPIRED；</li>
  *   <li>删除批准必须在冷静期结束后（否则 40905），批准只是转入 PURGE_QUEUED，
  *       真正的物理删除由定时任务调用 purge_user 完成，接口里不直接删数据；</li>
+ *   <li>只有冷静期中的工单可以撤销（CANCELED），撤销同时把账号恢复为 ACTIVE；
+ *       已批准的工单不再回退，避免与清理任务竞争出现半清理状态；</li>
  *   <li>所有处理动作都写审计（REQUEST_EXPORT_RETRY / REQUEST_EXPORT_DELIVER /
- *       REQUEST_DELETION_APPROVE），与业务同事务。</li>
+ *       REQUEST_DELETION_APPROVE / REQUEST_DELETION_CANCEL），与业务同事务。</li>
  * </ol>
  */
 @Service
@@ -45,14 +51,20 @@ public class AdminDataRequestService {
     private static final Set<String> DELETION_STATUSES = Set.of(
             "COOLING", "PURGE_QUEUED", "PURGED", "CANCELED");
 
+    private static final Logger log = LoggerFactory.getLogger(AdminDataRequestService.class);
+
     private final AdminDataRequestMapper adminDataRequestMapper;
     private final AdminAuditService adminAuditService;
+    /** 撤销注销时恢复账号状态；与用户端共用同一句条件更新，避免语义分叉。 */
+    private final UserMapper userMapper;
     private final ApplicationEventPublisher eventPublisher;
 
     public AdminDataRequestService(AdminDataRequestMapper adminDataRequestMapper,
-            AdminAuditService adminAuditService, ApplicationEventPublisher eventPublisher) {
+            AdminAuditService adminAuditService, UserMapper userMapper,
+            ApplicationEventPublisher eventPublisher) {
         this.adminDataRequestMapper = adminDataRequestMapper;
         this.adminAuditService = adminAuditService;
+        this.userMapper = userMapper;
         this.eventPublisher = eventPublisher;
     }
 
@@ -111,9 +123,20 @@ public class AdminDataRequestService {
         String scope = ticket.scope == null ? "ALL" : ticket.scope;
         String format = ticket.format == null ? "JSON" : ticket.format;
         long userId = ticket.userId;
-        // 工单落库提交后再投递，保证异步线程能读到 RUNNING 的任务
-        AfterCommit.run(() -> eventPublisher.publishEvent(
-                new ExportRequestedEvent(userId, id, scope, format)));
+        // 工单落库提交后再投递，保证异步线程能读到 RUNNING 的任务。
+        // 此时事务已提交，投递失败无法再回滚，只能补偿为 FAILED，否则工单会永远停在 RUNNING。
+        AfterCommit.run(() -> {
+            try {
+                eventPublisher.publishEvent(new ExportRequestedEvent(userId, id, scope, format));
+            } catch (RuntimeException ex) {
+                log.error("export {} dispatch failed", id, ex);
+                try {
+                    adminDataRequestMapper.markExportDispatchFailed(id, "DISPATCH_FAILED");
+                } catch (RuntimeException markEx) {
+                    log.error("export {} mark dispatch failed error", id, markEx);
+                }
+            }
+        });
         return ExportRequestVO.of(requireExport(id));
     }
 
@@ -191,6 +214,42 @@ public class AdminDataRequestService {
         }
         adminAuditService.log(ticket.userId, "REQUEST_DELETION_APPROVE", "DELETION", id, "SUCCESS",
                 Map.of("purge_at", ticket.purgeAt.toString()), ip);
+        return DeletionRequestVO.of(requireDeletion(id));
+    }
+
+    /**
+     * 撤销注销：驳回冷静期中的工单，并把账号恢复为 ACTIVE。
+     * 已批准的工单（PURGE_QUEUED / PURGED）不可撤销 —— 清理任务随时可能执行，
+     * 回退会让同一个账号出现「部分数据已删、状态却是 ACTIVE」的裂开状态。
+     */
+    @Transactional
+    public DeletionRequestVO cancelDeletion(long id, String ip) {
+        AdminContext.requirePermission("request.process");
+        DeletionRowEntity ticket = requireDeletion(id);
+        if ("CANCELED".equals(ticket.status)) {
+            return DeletionRequestVO.of(ticket);
+        }
+        if (!"COOLING".equals(ticket.status)) {
+            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "只有冷静期中的工单可以撤销");
+        }
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        if (adminDataRequestMapper.markDeletionCanceled(id, AdminContext.requireAdminId(), now) == 0) {
+            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变更，请刷新后重试");
+        }
+        if (ticket.userId != null && ticket.purgeAt != null) {
+            // 条件更新：只有用户仍停在本次工单的清理时间上才恢复，避免误改被单独禁用的账号
+            if (userMapper.restoreFromDeletion(ticket.userId, ticket.purgeAt) == 0) {
+                log.warn("deletion ticket {} canceled but user {} not restored (status/purge_at changed)",
+                        id, ticket.userId);
+            }
+        }
+        Map<String, Object> meta = new LinkedHashMap<>();
+        meta.put("from", ticket.status);
+        if (ticket.purgeAt != null) {
+            meta.put("purge_at", ticket.purgeAt.toString());
+        }
+        adminAuditService.log(ticket.userId, "REQUEST_DELETION_CANCEL", "DELETION", id, "SUCCESS",
+                meta, ip);
         return DeletionRequestVO.of(requireDeletion(id));
     }
 

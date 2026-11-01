@@ -88,4 +88,11 @@ public class AdminRequestsController {
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminDataRequestService.approveDeletion(id, httpRequest.getRemoteAddr()));
     }
+
+    @PostMapping("/deletions/{id}/cancel")
+    @AdminPermission("request.process")
+    public ApiResponse<DeletionRequestVO> cancelDeletion(@PathVariable("id") long id,
+            HttpServletRequest httpRequest) {
+        return ApiResponse.ok(adminDataRequestService.cancelDeletion(id, httpRequest.getRemoteAddr()));
+    }
 }

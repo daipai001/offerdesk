@@ -71,7 +71,14 @@ public class AdminAuthInterceptor implements HandlerInterceptor {
         // 角色与权限每请求现查：管理员被降权后，旧令牌立即失去高权限能力
         Set<String> permissions = Set.copyOf(adminUserMapper.findPermissionCodes(adminId));
         AdminContext.set(adminId, sessionId, admin.email, adminUserMapper.findRoleCodes(adminId), permissions);
-        enforcePermission(request, handler);
+        try {
+            enforcePermission(request, handler);
+        } catch (RuntimeException ex) {
+            // preHandle 抛出异常时 Spring 不会回调 afterCompletion，
+            // 而线程是复用的：这里不清，下一个请求会带着上一个管理员的身份跑
+            AdminContext.clear();
+            throw ex;
+        }
         return true;
     }
 

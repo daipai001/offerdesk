@@ -142,6 +142,10 @@ public class AdminRuleService {
     public RuleVersionVO publish(long id, String ip) {
         AdminContext.requirePermission("rule.publish");
         RuleVersionRowEntity row = require(id);
+        // 类型级互斥：并发发布同一类型的两个草稿时，「各自先归档再标记」的顺序会互相穿插，
+        // 可能留下两条 PUBLISHED。锁住后再读一次，拿到的才是前一个事务提交后的状态
+        adminRuleMapper.lockLatest(row.ruleType);
+        row = require(id);
         if ("PUBLISHED".equals(row.status)) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "该版本已经是发布版本");
         }
@@ -165,6 +169,10 @@ public class AdminRuleService {
     public RuleVersionVO rollback(long id, String ip) {
         AdminContext.requirePermission("rule.rollback");
         RuleVersionRowEntity target = require(id);
+        // 与发布共用同一把类型级锁：回滚也是「归档已有的 PUBLISHED + 生成新的 PUBLISHED」，
+        // 不加锁会与并发的发布互相互相覆盖，version_no 也可能取到同一个值
+        adminRuleMapper.lockLatest(target.ruleType);
+        target = require(id);
         if ("DRAFT".equals(target.status)) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "草稿版本不能回滚，请先发布或用发布操作");
         }

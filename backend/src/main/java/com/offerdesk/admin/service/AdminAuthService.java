@@ -13,7 +13,10 @@ import com.offerdesk.common.api.ErrorCode;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -59,6 +62,8 @@ public class AdminAuthService {
     private final StringRedisTemplate redis;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
+    private static final Logger log = LoggerFactory.getLogger(AdminAuthService.class);
+
     public AdminAuthService(AdminUserMapper adminUserMapper, AdminTokenService adminTokenService,
             AdminSessionService adminSessionService, AdminAuditService adminAuditService,
             TotpService totpService, MfaSecretCipher mfaSecretCipher, StringRedisTemplate redis) {
@@ -81,17 +86,22 @@ public class AdminAuthService {
     public LoginResult login(String email, String password, String ip) {
         AdminUserEntity admin = adminUserMapper.findByEmail(email);
         if (admin == null || admin.passwordHash == null) {
+            auditAuth(null, "ADMIN_LOGIN", "FAILED", email, "ACCOUNT_NOT_FOUND", ip);
             throw new BizException(ErrorCode.UNAUTHORIZED, CREDENTIAL_MESSAGE);
         }
         if (!"ACTIVE".equals(admin.status)) {
-            throw new BizException(ErrorCode.FORBIDDEN, "该管理员账号已被禁用，请联系安全管理员");
+            // 未通过口令校验前不回显账号状态，避免枚举；具体原因只写进审计
+            auditAuth(admin.id, "ADMIN_LOGIN", "FAILED", email, "ACCOUNT_DISABLED", ip);
+            throw new BizException(ErrorCode.UNAUTHORIZED, CREDENTIAL_MESSAGE);
         }
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         if (admin.lockedUntil != null && admin.lockedUntil.isAfter(now)) {
-            throw new BizException(ErrorCode.FORBIDDEN, "连续登录失败次数过多，账号已临时锁定，请稍后再试");
+            auditAuth(admin.id, "ADMIN_LOGIN", "FAILED", email, "ACCOUNT_LOCKED", ip);
+            throw new BizException(ErrorCode.UNAUTHORIZED, CREDENTIAL_MESSAGE);
         }
         if (!passwordEncoder.matches(password, admin.passwordHash)) {
             adminUserMapper.markLoginFailure(admin.id, MAX_FAILED_ATTEMPTS, now.plus(LOCK_DURATION));
+            auditAuth(admin.id, "ADMIN_LOGIN", "FAILED", email, "BAD_PASSWORD", ip);
             throw new BizException(ErrorCode.UNAUTHORIZED, CREDENTIAL_MESSAGE);
         }
         if (Boolean.TRUE.equals(admin.mfaEnabled)) {
@@ -105,6 +115,7 @@ public class AdminAuthService {
         adminUserMapper.markLoginSuccess(admin.id, now);
         AdminSessionService.Issued session = adminSessionService.create(admin.id, ip);
         AdminTokenService.Issued issued = adminTokenService.issue(admin.id, admin.email, session.sessionId());
+        auditAuth(admin.id, "ADMIN_LOGIN", "SUCCESS", email, null, ip);
         return new LoginResult(issued, session.refreshToken(), profile(admin), false, null);
     }
 
@@ -117,14 +128,17 @@ public class AdminAuthService {
         long adminId = ticket.adminId();
         AdminUserEntity admin = adminUserMapper.findById(adminId);
         if (admin == null || admin.passwordHash == null) {
+            auditAuth(null, "ADMIN_LOGIN_MFA", "FAILED", null, "ACCOUNT_NOT_FOUND", ip);
             throw new BizException(ErrorCode.UNAUTHORIZED, CREDENTIAL_MESSAGE);
         }
         if (!"ACTIVE".equals(admin.status)) {
-            throw new BizException(ErrorCode.FORBIDDEN, "该管理员账号已被禁用，请联系安全管理员");
+            auditAuth(admin.id, "ADMIN_LOGIN_MFA", "FAILED", admin.email, "ACCOUNT_DISABLED", ip);
+            throw new BizException(ErrorCode.UNAUTHORIZED, CREDENTIAL_MESSAGE);
         }
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         if (admin.lockedUntil != null && admin.lockedUntil.isAfter(now)) {
-            throw new BizException(ErrorCode.FORBIDDEN, "连续登录失败次数过多，账号已临时锁定，请稍后再试");
+            auditAuth(admin.id, "ADMIN_LOGIN_MFA", "FAILED", admin.email, "ACCOUNT_LOCKED", ip);
+            throw new BizException(ErrorCode.UNAUTHORIZED, CREDENTIAL_MESSAGE);
         }
         if (!Boolean.TRUE.equals(admin.mfaEnabled)) {
             throw new BizException(ErrorCode.UNAUTHORIZED, "该账号未开启 MFA，请重新登录");
@@ -137,6 +151,7 @@ public class AdminAuthService {
         }
         if (!totpService.verify(secret, code)) {
             adminUserMapper.markLoginFailure(admin.id, MAX_FAILED_ATTEMPTS, now.plus(LOCK_DURATION));
+            auditAuth(admin.id, "ADMIN_LOGIN_MFA", "FAILED", admin.email, "BAD_MFA_CODE", ip);
             throw new BizException(ErrorCode.UNAUTHORIZED, "验证码不正确，请重新输入");
         }
         // 单次消费：只有验证码正确后才作废票据，输错一次不影响重试
@@ -147,6 +162,7 @@ public class AdminAuthService {
         adminUserMapper.markLoginSuccess(admin.id, now);
         AdminSessionService.Issued session = adminSessionService.create(admin.id, ip);
         AdminTokenService.Issued issued = adminTokenService.issue(admin.id, admin.email, session.sessionId());
+        auditAuth(admin.id, "ADMIN_LOGIN_MFA", "SUCCESS", admin.email, null, ip);
         return new LoginResult(issued, session.refreshToken(), profile(admin), false, null);
     }
 
@@ -159,6 +175,8 @@ public class AdminAuthService {
         AdminUserEntity admin = adminUserMapper.findById(rotated.adminId());
         if (admin == null || !"ACTIVE".equals(admin.status)) {
             adminSessionService.revokeAll(rotated.adminId());
+            // 只记失败：正常续期每 2 小时一次，全部落库会把审计表淹掉
+            auditAuth(rotated.adminId(), "ADMIN_TOKEN_REFRESH", "FAILED", null, "ACCOUNT_DISABLED", ip);
             throw new BizException(ErrorCode.FORBIDDEN, "该管理员账号已被禁用，请联系安全管理员");
         }
         AdminTokenService.Issued issued = adminTokenService.issue(admin.id, admin.email, rotated.sessionId());
@@ -166,8 +184,32 @@ public class AdminAuthService {
     }
 
     /** 退出登录：吊销当前会话，已签发的 access 令牌下一次请求即失效。 */
-    public void logout() {
-        adminSessionService.revoke(AdminContext.requireSessionId());
+    public void logout(String ip) {
+        long sessionId = AdminContext.requireSessionId();
+        adminSessionService.revoke(sessionId);
+        auditAuth(AdminContext.currentAdminId(), "ADMIN_LOGOUT", "SUCCESS",
+                AdminContext.currentEmail(), null, ip);
+    }
+
+    /**
+     * 登录链路审计：口令、票据、验证码都不进 meta，只记邮箱与失败原因。
+     * 登录阶段还没有 AdminContext，操作者可能是 null，被审计的管理员记在 resourceId。
+     * 审计写失败只告警，不拦住登录 —— 登录是只读动作，没有业务改动会因此丢失。
+     */
+    private void auditAuth(Long adminId, String action, String result, String email, String detail, String ip) {
+        try {
+            Map<String, Object> meta = new LinkedHashMap<>();
+            if (email != null) {
+                meta.put("email", email);
+            }
+            if (detail != null) {
+                meta.put("detail", detail);
+            }
+            adminAuditService.log(null, action, "ADMIN", adminId, result,
+                    meta.isEmpty() ? null : meta, ip);
+        } catch (RuntimeException ex) {
+            log.warn("admin auth audit failed: action={} result={}", action, result, ex);
+        }
     }
 
     /** 按 id 读当前管理员信息，供 /admin/me 使用。 */

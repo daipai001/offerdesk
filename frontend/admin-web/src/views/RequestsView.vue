@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { can } from '../stores/auth'
 import {
   approveDeletion,
+  cancelDeletion,
   deliverExport,
   getDeletion,
   getExport,
@@ -152,6 +153,11 @@ function doDeliver() {
 function doApprove() {
   if (!window.confirm('批准后工单转入清理队列，定时任务会执行物理删除（不可恢复）。确认批准？')) return
   runAction(() => approveDeletion(detail.value.id), '已转入清理队列。')
+}
+
+function doCancel() {
+  if (!window.confirm('撤销后工单关闭，账号恢复为正常状态。确认撤销该注销申请？')) return
+  runAction(() => cancelDeletion(detail.value.id), '已撤销注销申请。')
 }
 
 /** 冷静期未结束时禁用批准按钮，避免必然的 409。 */
@@ -386,6 +392,15 @@ onMounted(loadFirstPage)
             <div class="ops-row">
               <button
                 v-if="can('request.process')"
+                class="btn"
+                type="button"
+                :disabled="actionBusy || detail.status !== 'COOLING'"
+                @click="doCancel"
+              >
+                撤销申请
+              </button>
+              <button
+                v-if="can('request.process')"
                 class="btn btn--danger"
                 type="button"
                 :disabled="actionBusy || detail.status !== 'COOLING' || coolingNotExpired"
@@ -395,7 +410,8 @@ onMounted(loadFirstPage)
               </button>
             </div>
             <p class="hint">
-              批准只把工单转入清理队列，实际删除由定时任务执行；冷静期未结束时不可批准，已清理/已取消的工单不可再操作。
+              撤销只在冷静期内可用，账号会恢复为正常状态；批准只把工单转入清理队列，实际删除由定时任务执行；
+              冷静期未结束时不可批准，已清理/已取消的工单不可再操作。
             </p>
           </section>
         </template>

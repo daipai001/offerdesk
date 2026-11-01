@@ -125,6 +125,14 @@ public interface AdminDataRequestMapper {
             + "WHERE id = #{id} AND status IN ('FAILED', 'EXPIRED')")
     int markExportRetry(@Param("id") long id);
 
+    /**
+     * 派发失败补偿：工单已提交为 RUNNING，但异步任务没投递出去（线程池拒绝、事件监听异常等）。
+     * 回写 FAILED 让运营可以再次重试，避免工单永远停在 RUNNING。
+     */
+    @Update("UPDATE exports SET status = 'FAILED', progress = 0, error_type = #{errorType}, "
+            + "updated_at = CURRENT_TIMESTAMP(3) WHERE id = #{id} AND status = 'RUNNING'")
+    int markExportDispatchFailed(@Param("id") long id, @Param("errorType") String errorType);
+
     /** 标记交付：只有文件已生成（DONE）才能交付，避免交付一个空工单。 */
     @Update("UPDATE exports SET status = 'DELIVERED', delivered_at = #{deliveredAt}, "
             + "updated_at = CURRENT_TIMESTAMP(3) WHERE id = #{id} AND status = 'DONE'")
@@ -135,5 +143,15 @@ public interface AdminDataRequestMapper {
             + "processed_by_admin_id = #{adminId}, processed_at = #{processedAt}, "
             + "updated_at = CURRENT_TIMESTAMP(3) WHERE id = #{id} AND status = 'COOLING'")
     int markDeletionApproved(@Param("id") long id, @Param("adminId") long adminId,
+            @Param("processedAt") LocalDateTime processedAt);
+
+    /**
+     * 撤销注销：只允许冷静期中的工单撤销。
+     * 已经批准（PURGE_QUEUED）的工单不再回退 —— 清理任务随时可能执行，撤销会让用户处于半清理状态。
+     */
+    @Update("UPDATE deletion_requests SET status = 'CANCELED', "
+            + "processed_by_admin_id = #{adminId}, processed_at = #{processedAt}, "
+            + "updated_at = CURRENT_TIMESTAMP(3) WHERE id = #{id} AND status = 'COOLING'")
+    int markDeletionCanceled(@Param("id") long id, @Param("adminId") long adminId,
             @Param("processedAt") LocalDateTime processedAt);
 }

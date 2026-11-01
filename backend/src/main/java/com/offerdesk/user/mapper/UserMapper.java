@@ -47,6 +47,15 @@ public interface UserMapper {
     int updateDeletion(@Param("id") long id, @Param("status") String status,
             @Param("purgeAt") LocalDateTime purgeAt);
 
+    /**
+     * 管理端撤销注销时恢复账号：只在用户确实处于注销流程、且 purge_at 仍等于被撤销工单的值时生效。
+     * 这样既不会把被单独禁用的账号误恢复成 ACTIVE，也不会覆盖后来新工单写入的清理时间。
+     */
+    @Update("UPDATE users SET status = 'ACTIVE', purge_at = NULL, updated_at = CURRENT_TIMESTAMP(3) "
+            + "WHERE id = #{id} AND deleted_at IS NULL AND status = 'PENDING_DELETE' "
+            + "AND purge_at = #{purgeAt}")
+    int restoreFromDeletion(@Param("id") long id, @Param("purgeAt") LocalDateTime purgeAt);
+
     @Update("UPDATE users SET avatar_url = #{avatarUrl}, updated_at = CURRENT_TIMESTAMP(3) "
             + "WHERE id = #{id} AND deleted_at IS NULL")
     int updateAvatar(@Param("id") long id, @Param("avatarUrl") String avatarUrl);

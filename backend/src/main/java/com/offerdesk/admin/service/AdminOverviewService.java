@@ -28,7 +28,7 @@ import org.springframework.stereotype.Service;
  * <p>口径说明：
  * <ul>
  *   <li>活跃用户用 users.updated_at 近似（库里没有专门的活跃时间列）；</li>
- *   <li>解析指标全部来自 analyzer_logs；P95 取降序第 floor(5%) 个样本；</li>
+ *   <li>解析指标全部来自 analyzer_logs；P95 只统计有耗时的样本，取降序第 floor(5%) + 1 个；</li>
  *   <li>告警是基于当前数据算出来的运营提示，不落库（实时计算，避免告警状态过期）；</li>
  *   <li>区间最长 90 天，避免一次扫太多数据。</li>
  * </ul>
@@ -75,7 +75,7 @@ public class AdminOverviewService {
         long parses = adminOverviewMapper.countParses(fromTime, toTime);
         long parseOk = adminOverviewMapper.countParseSuccess(fromTime, toTime);
         BigDecimal successRate = ratio(parseOk, parses);
-        BigDecimal p95Seconds = p95Seconds(fromTime, toTime, parses);
+        BigDecimal p95Seconds = p95Seconds(fromTime, toTime);
         BigDecimal cost = adminOverviewMapper.sumModelCost(fromTime, toTime);
         if (cost == null) {
             cost = BigDecimal.ZERO;
@@ -125,13 +125,9 @@ public class AdminOverviewService {
         return alerts;
     }
 
-    /** P95：样本降序后取第 floor(5%) 个；无样本返回 0。 */
-    private BigDecimal p95Seconds(LocalDateTime fromTime, LocalDateTime toTime, long parses) {
-        if (parses == 0) {
-            return BigDecimal.ZERO;
-        }
-        Integer latencyMs = adminOverviewMapper.findLatencyAtDescOffset(fromTime, toTime,
-                (int) Math.floor(parses * 0.05));
+    /** P95：只统计有耗时样本的日志，降序后取第 floor(5%) + 1 个；无样本返回 0。 */
+    private BigDecimal p95Seconds(LocalDateTime fromTime, LocalDateTime toTime) {
+        Integer latencyMs = adminOverviewMapper.findP95Latency(fromTime, toTime);
         if (latencyMs == null) {
             return BigDecimal.ZERO;
         }

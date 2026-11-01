@@ -92,7 +92,8 @@ public class AdminSettingsService {
         if (patch == null) {
             throw new BizException(ErrorCode.INVALID_PARAM, "请求体不能为空");
         }
-        Map<String, Map<String, Object>> sections = currentSections();
+        // 写前先锁行再读：整节覆盖保存时，两个管理员并发改同一节的不同字段会互相丢更新
+        Map<String, Map<String, Object>> sections = lockedSections();
         List<String> changed = new ArrayList<>();
 
         if (patch.flags() != null) {
@@ -135,7 +136,8 @@ public class AdminSettingsService {
         if (confirmText == null || !CONFIRM_TEXT.equals(confirmText.trim())) {
             throw new BizException(ErrorCode.INVALID_PARAM, "危险操作需要输入「确认执行」");
         }
-        Map<String, Map<String, Object>> sections = currentSections();
+        // 与 PATCH 共用同一把行锁，避免危险操作把别人刚提交的开关覆盖回旧值
+        Map<String, Map<String, Object>> sections = lockedSections();
         Map<String, Object> flags = sections.get(FEATURE_FLAGS_KEY);
         switch (normalized) {
             case "DISABLE_EXTERNAL_PARSE" -> flags.put("externalParse", false);
@@ -155,6 +157,22 @@ public class AdminSettingsService {
     }
 
     // ------------------------------------------------------------------
+
+    /**
+     * 写前读取：先锁住全部设置行，再按节解析内容。
+     * 拿锁之后再读，才是「前一个写入事务已提交」后的最新值，后面的整节覆盖才不会丢字段。
+     */
+    private Map<String, Map<String, Object>> lockedSections() {
+        Map<String, String> values = new HashMap<>();
+        for (SystemSettingEntity row : systemSettingsMapper.findAllForUpdate()) {
+            values.put(row.settingKey, row.settingValue);
+        }
+        Map<String, Map<String, Object>> sections = new HashMap<>();
+        sections.put(FEATURE_FLAGS_KEY, parse(values.get(FEATURE_FLAGS_KEY)));
+        sections.put(MODEL_CONFIG_KEY, parse(values.get(MODEL_CONFIG_KEY)));
+        sections.put(RETENTION_POLICY_KEY, parse(values.get(RETENTION_POLICY_KEY)));
+        return sections;
+    }
 
     private Map<String, Map<String, Object>> currentSections() {
         Map<String, Map<String, Object>> sections = new HashMap<>();

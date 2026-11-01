@@ -115,8 +115,8 @@ public class AdminAuthController {
 
     /** 退出登录：吊销当前会话，已签发的 access 令牌立刻失效。 */
     @PostMapping("/logout")
-    public ApiResponse<OkVO> logout() {
-        adminAuthService.logout();
+    public ApiResponse<OkVO> logout(HttpServletRequest httpRequest) {
+        adminAuthService.logout(httpRequest.getRemoteAddr());
         return ApiResponse.ok(OkVO.success());
     }
 

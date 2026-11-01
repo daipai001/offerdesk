@@ -41,3 +41,7 @@ export function getDeletion(id) {
 export function approveDeletion(id) {
   return request(`/admin/requests/deletions/${id}/approve`, { method: 'POST' })
 }
+
+export function cancelDeletion(id) {
+  return request(`/admin/requests/deletions/${id}/cancel`, { method: 'POST' })
+}

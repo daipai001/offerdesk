@@ -10,22 +10,28 @@ import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.paging.CursorCodec;
 import com.offerdesk.user.service.JobService;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
+import org.springframework.dao.DataAccessException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 /**
  * 管理端解析任务：列表、脱敏详情、重试、切换规则模式。
  *
- * <p>两条关键约定：
+ * <p>三条关键约定：
  * <ol>
  *   <li>重试与切规则模式直接复用小程序端的解析逻辑（JobService.reparseForAdmin），
  *       解析结果与用户端完全一致，不做第二套实现；</li>
  *   <li>解析可能调用外部模型（最长约 45 秒），因此这里刻意不包事务 ——
- *       在事务里等模型会把数据库连接占满。解析完成后单独写审计。</li>
+ *       在事务里等模型会把数据库连接占满。解析完成后单独写审计；</li>
+ *   <li>同一岗位同一时刻只允许一个解析在跑：解析是同步阻塞的，连点两次「重试」
+ *       会并发调用两次模型，既重复计费，结果也会互相覆盖。</li>
  * </ol>
  */
 @Service
@@ -35,16 +41,21 @@ public class AdminParseService {
     private static final int MAX_PAGE_SIZE = 100;
     private static final Set<String> STATUSES = Set.of("RUNNING", "DONE", "FAILED", "TIMEOUT");
     private static final Set<String> ENGINES = Set.of("LLM", "RULE");
+    /** 岗位级解析锁：覆盖模型最长 45 秒走完再留一段余量。 */
+    private static final String PARSE_LOCK_PREFIX = "admin:parse:job:";
+    private static final Duration PARSE_LOCK_TTL = Duration.ofSeconds(120);
 
     private final AdminParseMapper adminParseMapper;
     private final JobService jobService;
     private final AdminAuditService adminAuditService;
+    private final StringRedisTemplate redis;
 
     public AdminParseService(AdminParseMapper adminParseMapper, JobService jobService,
-            AdminAuditService adminAuditService) {
+            AdminAuditService adminAuditService, StringRedisTemplate redis) {
         this.adminParseMapper = adminParseMapper;
         this.jobService = jobService;
         this.adminAuditService = adminAuditService;
+        this.redis = redis;
     }
 
     /** 解析任务列表：q/状态/引擎筛选 + created_at 倒序游标分页。 */
@@ -95,7 +106,8 @@ public class AdminParseService {
         }
         requireJob(source);
         String engine = ParseTaskVO.engineOf(source);
-        String outcome = jobService.reparseForAdmin(source.userId, source.jobId, engine);
+        String outcome = withJobParseLock(source.jobId,
+                () -> jobService.reparseForAdmin(source.userId, source.jobId, engine));
         adminAuditService.log(source.userId, "PARSE_RETRY", "JOB", source.jobId,
                 "FAILED".equals(outcome) ? "FAILED" : "SUCCESS",
                 Map.of("log_id", source.id, "engine", engine), ip);
@@ -107,13 +119,41 @@ public class AdminParseService {
         AdminContext.requirePermission("parse.rule");
         ParseLogRowEntity source = requireLog(logId);
         requireJob(source);
-        String outcome = jobService.reparseForAdmin(source.userId, source.jobId, "RULE");
+        String outcome = withJobParseLock(source.jobId,
+                () -> jobService.reparseForAdmin(source.userId, source.jobId, "RULE"));
         adminAuditService.log(source.userId, "PARSE_RULE_MODE", "JOB", source.jobId,
                 "FAILED".equals(outcome) ? "FAILED" : "SUCCESS", Map.of("log_id", source.id), ip);
         return detail(requireLatestId(source));
     }
 
     // ------------------------------------------------------------------
+
+    /**
+     * 岗位级解析互斥：解析是同步阻塞的，同一岗位连点两次会并发调两次模型，
+     * 既重复计费，两次结果也会互相覆盖。锁在 finally 里释放，
+     * 释放失败最多让锁多活一个 TTL，不影响本次结果。
+     */
+    private <T> T withJobParseLock(long jobId, Supplier<T> action) {
+        String key = PARSE_LOCK_PREFIX + jobId;
+        Boolean locked;
+        try {
+            locked = redis.opsForValue().setIfAbsent(key, "1", PARSE_LOCK_TTL);
+        } catch (DataAccessException ex) {
+            throw new BizException(ErrorCode.SERVICE_UNAVAILABLE, "解析锁不可用，请稍后重试");
+        }
+        if (!Boolean.TRUE.equals(locked)) {
+            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "该岗位正在解析中，请稍后再试");
+        }
+        try {
+            return action.get();
+        } finally {
+            try {
+                redis.delete(key);
+            } catch (DataAccessException ex) {
+                // 忽略：TTL 到期会自动释放
+            }
+        }
+    }
 
     private ParseLogRowEntity requireLog(long id) {
         ParseLogRowEntity row = adminParseMapper.findById(id);

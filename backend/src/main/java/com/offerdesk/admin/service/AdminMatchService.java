@@ -102,8 +102,10 @@ public class AdminMatchService {
         }
         MatchReportRowEntity before = requireReport(id);
         String noteFiltered = blankToNull(note);
-        adminMatchMapper.updateReview(id, target, AdminContext.requireAdminId(),
-                LocalDateTime.now(ZoneOffset.UTC), noteFiltered);
+        if (adminMatchMapper.updateReview(id, target, before.reviewStatus,
+                AdminContext.requireAdminId(), LocalDateTime.now(ZoneOffset.UTC), noteFiltered) == 0) {
+            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "该报告已被其他管理员复核，请刷新后重试");
+        }
 
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("from", before.reviewStatus);
