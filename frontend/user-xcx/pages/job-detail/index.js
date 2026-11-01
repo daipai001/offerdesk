@@ -47,13 +47,14 @@ function percent(value) {
 }
 
 function decorateRequirement(item) {
+  const soft = !!item.soft
   return {
     id: item.id,
     content: item.content,
     typeText: REQ_TYPE_TEXT[item.req_type] || item.req_type,
     typeClass: REQ_TYPE_CLASS[item.req_type] || 'neutral',
-    weightText: Number(item.weight) === 3 ? '必须' : '加分',
-    weightClass: Number(item.weight) === 3 ? 'required' : 'bonus',
+    weightText: soft ? '软性' : (Number(item.weight) === 3 ? '必须' : '加分'),
+    weightClass: soft ? 'bonus' : (Number(item.weight) === 3 ? 'required' : 'bonus'),
     confidenceText: percent(item.confidence),
     sourceStart: item.source_start,
   }

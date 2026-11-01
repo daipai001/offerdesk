@@ -72,12 +72,12 @@
 
       <view class="section-title">
         <b>逐项要求 · {{items.length}}</b>
-        <text>按证据判断</text>
+        <text>{{hasSoftRequirement ? '软性要求已降权' : '按证据判断'}}</text>
       </view>
       <view class="req-list">
         <view class="card req-card" wx:for="{{items}}" wx:key="requirement_id">
           <view class="between">
-            <text class="tag {{item.weight === 3 ? 'orange' : 'neutral'}}">{{item.weightText}}</text>
+            <text class="tag {{item.weight === 3 && !item.soft ? 'orange' : 'neutral'}}">{{item.weightText}}</text>
             <status-tag text="{{item.judgementText}}" tone="{{item.judgementTone}}" small />
           </view>
           <text class="req-title">{{item.content}}</text>

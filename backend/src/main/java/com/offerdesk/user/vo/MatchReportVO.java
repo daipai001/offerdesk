@@ -52,6 +52,7 @@ public record MatchReportVO(
             String requirementId,
             String content,
             String reqType,
+            boolean soft,
             int weight,
             String judgement,
             String evidenceItemId,

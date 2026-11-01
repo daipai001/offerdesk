@@ -12,6 +12,7 @@ public record RequirementVO(
         String id,
         String content,
         String reqType,
+        boolean soft,
         int weight,
         BigDecimal confidence,
         Integer sourceStart,

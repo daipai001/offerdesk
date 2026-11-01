@@ -766,6 +766,7 @@ public class JobService {
                 Long.toString(entity.id),
                 entity.content,
                 entity.reqType,
+                RequirementSupport.isSoft(entity.content),
                 entity.weight == null ? 1 : entity.weight,
                 entity.confidence,
                 entity.sourceStart,

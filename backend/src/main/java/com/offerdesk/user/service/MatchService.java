@@ -803,6 +803,7 @@ public class MatchService {
             row.put("requirement_id", idOf(result.requirementId()));
             row.put("content", result.content());
             row.put("req_type", result.reqType());
+            row.put("soft", RequirementSupport.isSoft(result.content()));
             row.put("weight", result.weight());
             row.put("judgement", result.judgement());
             row.put("evidence_item_id", result.evidenceItemId());
@@ -1032,8 +1033,9 @@ public class MatchService {
         return false;
     }
 
+    /** 计分权重：软性/主观要求按最低权重 1 计算，其余沿用解析出的权重。 */
     private int weightOf(RequirementEntity requirement) {
-        return requirement.weight == null || requirement.weight < 1 ? 1 : requirement.weight;
+        return RequirementSupport.scoringWeight(requirement.content, requirement.weight);
     }
 
     private String safe(String value) {
