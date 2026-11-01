@@ -1,5 +1,5 @@
 .state {
-  padding: 52rpx 32rpx;
+  padding: 48rpx 32rpx;
   border: 1rpx solid var(--line);
   border-radius: 34rpx;
   background: var(--card);
@@ -33,23 +33,24 @@
 .title {
   display: block;
   color: var(--ink);
-  font-size: 26rpx;
-  font-weight: 700;
+  font-size: 27rpx;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .desc {
   display: block;
-  margin-top: 10rpx;
+  margin-top: 12rpx;
   color: var(--muted);
-  font-size: 22rpx;
-  line-height: 1.6;
+  font-size: 23rpx;
+  line-height: 1.65;
 }
 
 .action {
   display: inline-block;
-  margin-top: 18rpx;
+  margin-top: 20rpx;
   color: var(--ink);
-  font-size: 22rpx;
-  font-weight: 700;
+  font-size: 23rpx;
+  font-weight: 600;
   text-decoration: underline;
 }

@@ -7,22 +7,22 @@
   z-index: 1000;
   display: flex;
   align-items: flex-end;
-  /* 不压暗、不做透明度过渡：遮罩只负责拦截点击，背景保持清晰 */
-  background: transparent;
+  /* 轻微压暗不模糊背景：弹层和页面之间拉开层次，又不影响文字清晰度 */
+  background: rgba(21, 21, 21, 0.14);
 }
 
 .sheet {
   width: 100%;
   max-height: 88vh;
   overflow-y: auto;
-  padding: 20rpx 40rpx 40rpx;
-  padding-bottom: calc(40rpx + constant(safe-area-inset-bottom));
-  padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+  padding: 32rpx 44rpx 44rpx;
+  padding-bottom: calc(44rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(44rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
   border-radius: 44rpx 44rpx 0 0;
   background: var(--paper);
-  /* 用上方阴影拉开层次，替代压暗背景 */
-  box-shadow: 0 -20rpx 60rpx rgba(21, 21, 21, 0.12);
+  /* 阴影收窄，避免大范围模糊阴影把文字一起栅格化 */
+  box-shadow: 0 -14rpx 36rpx rgba(21, 21, 21, 0.13);
   /* 不做 transform 滑入：合成层会让版本详情里的文字在 iOS/微信上发虚 */
   transform: none;
 }
@@ -36,7 +36,7 @@
 .grabber {
   width: 64rpx;
   height: 8rpx;
-  margin: 0 auto 24rpx;
+  margin: 0 auto 28rpx;
   border-radius: 999rpx;
   background: #d9d6cc;
 }
@@ -45,17 +45,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 24rpx;
 }
 
 .title {
-  font-size: 36rpx;
-  font-weight: 750;
-  letter-spacing: -0.5rpx;
+  font-size: 38rpx;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.3;
   color: var(--ink);
 }
 
 .close {
-  padding: 8rpx 0 8rpx 24rpx;
+  flex: 0 0 auto;
+  padding: 10rpx 0 10rpx 24rpx;
   color: var(--muted);
-  font-size: 24rpx;
+  font-size: 25rpx;
 }

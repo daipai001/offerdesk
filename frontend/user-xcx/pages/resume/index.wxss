@@ -294,8 +294,8 @@ page {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18rpx;
-  padding: 20rpx 0;
+  gap: 20rpx;
+  padding: 24rpx 0;
   border-bottom: 1rpx solid var(--line);
 }
 
@@ -312,32 +312,33 @@ page {
   display: block;
   overflow: hidden;
   color: var(--ink);
-  font-size: 24rpx;
-  font-weight: 650;
+  font-size: 26rpx;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .version-meta {
   display: block;
-  margin-top: 4rpx;
+  margin-top: 6rpx;
   color: var(--muted);
-  font-size: 19rpx;
+  font-size: 21rpx;
+  line-height: 1.5;
 }
 
 .version-default {
   flex: 0 0 auto;
-  padding: 4rpx 12rpx;
+  padding: 5rpx 14rpx;
   border-radius: 999rpx;
   background: var(--ink);
   color: #fff;
-  font-size: 18rpx;
+  font-size: 20rpx;
 }
 
 .version-chevron {
   flex: 0 0 auto;
   color: var(--faint);
-  font-size: 30rpx;
+  font-size: 32rpx;
   line-height: 1;
 }
 
@@ -348,28 +349,33 @@ page {
 /* 版本快照详情弹层 */
 .version-sheet-hint {
   display: block;
-  margin: 8rpx 0 4rpx;
+  margin: 16rpx 0 0;
   color: var(--muted);
-  font-size: 20rpx;
-  line-height: 1.5;
+  font-size: 24rpx;
+  line-height: 1.7;
 }
 
 .sheet-version-list {
   padding: 0;
-  margin-top: 4rpx;
+  margin-top: 18rpx;
+}
+
+.version-empty {
+  display: block;
+  margin-top: 22rpx;
 }
 
 .version-back {
   display: inline-block;
-  margin-bottom: 12rpx;
+  margin-bottom: 16rpx;
   color: var(--muted);
-  font-size: 21rpx;
+  font-size: 23rpx;
 }
 
 .version-detail-loading {
-  padding: 40rpx 0;
+  padding: 44rpx 0;
   color: var(--muted);
-  font-size: 22rpx;
+  font-size: 23rpx;
   text-align: center;
 }
 
@@ -378,21 +384,23 @@ page {
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
-  padding-bottom: 18rpx;
+  margin-top: 18rpx;
+  padding-bottom: 20rpx;
   border-bottom: 1rpx solid var(--line);
 }
 
 .version-detail-meta {
   color: var(--muted);
-  font-size: 20rpx;
+  font-size: 22rpx;
+  line-height: 1.5;
 }
 
 .version-detail-list {
-  margin-top: 8rpx;
+  margin-top: 10rpx;
 }
 
 .version-detail-item {
-  padding: 20rpx 0;
+  padding: 24rpx 0;
   border-bottom: 1rpx solid var(--line);
 }
 
@@ -408,24 +416,25 @@ page {
   flex: 1;
   min-width: 0;
   color: var(--ink);
-  font-size: 25rpx;
-  font-weight: 700;
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 1.45;
   text-align: left;
 }
 
 .version-item-content {
   display: block;
-  margin-top: 10rpx;
+  margin-top: 12rpx;
   color: var(--ink);
-  font-size: 22rpx;
-  line-height: 1.6;
+  font-size: 23rpx;
+  line-height: 1.7;
 }
 
 .version-item-metrics {
   display: block;
-  margin-top: 8rpx;
+  margin-top: 10rpx;
   color: var(--orange);
-  font-size: 20rpx;
+  font-size: 21rpx;
   line-height: 1.5;
 }
 
@@ -871,10 +880,17 @@ page {
 }
 
 .sheet-save {
-  margin-top: 28rpx;
+  width: 100% !important;
+  height: 96rpx;
+  margin: 32rpx 0 0;
+  padding: 0 32rpx;
   border-radius: 32rpx;
   background: var(--ink);
   color: #ffffff;
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 96rpx;
+  box-sizing: border-box;
 }
 
 .sheet-save[disabled] {
@@ -883,33 +899,42 @@ page {
 }
 
 .sheet-create {
-  margin-top: 24rpx;
+  width: 100% !important;
+  height: 96rpx;
+  margin: 30rpx 0 0;
+  padding: 0 32rpx;
   border-radius: 32rpx;
   background: var(--ink);
   color: #ffffff;
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 96rpx;
+  box-sizing: border-box;
 }
 
 .version-limit {
   display: block;
-  margin-top: 20rpx;
+  margin-top: 24rpx;
   color: var(--muted);
-  font-size: 20rpx;
+  font-size: 22rpx;
+  line-height: 1.6;
   text-align: center;
 }
 
 .version-current-note {
   display: block;
-  margin-top: 24rpx;
+  margin-top: 28rpx;
   color: var(--muted);
-  font-size: 21rpx;
+  font-size: 22rpx;
+  line-height: 1.6;
   text-align: center;
 }
 
 .delete-link {
   display: block;
-  margin-top: 26rpx;
+  margin-top: 28rpx;
   color: var(--red);
-  font-size: 23rpx;
+  font-size: 24rpx;
   text-align: center;
 }
 

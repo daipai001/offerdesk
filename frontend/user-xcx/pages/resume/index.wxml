@@ -285,12 +285,11 @@
 
 <bottom-sheet
   visible="{{versionVisible}}"
-  title="{{versionMode === 'list' ? '当前简历的版本快照' : (versionDetail.name || '版本快照')}}"
+  title="{{versionMode === 'list' ? '版本记录' : (versionDetail.name || '版本快照')}}"
   bind:close="closeVersion"
 >
   <block wx:if="{{versionMode === 'list'}}">
-    <text class="version-sheet-hint">每份简历最多 3 个版本。切换版本后，当前能力库会变成该版本的内容，并作为后续匹配和投递使用的版本。</text>
-    <text class="version-sheet-hint">点版本行查看内容；点「切换到此版本」把内容加载到当前能力库。</text>
+    <text class="version-sheet-hint">每份简历最多 3 个版本。点版本行查看内容，点「切换到此版本」加载到当前能力库，并用于后续匹配和投递。</text>
     <view wx:if="{{versions.length}}" class="version-list sheet-version-list">
       <view
         class="version-row"
@@ -314,7 +313,7 @@
         <text class="version-chevron">›</text>
       </view>
     </view>
-    <state-card wx:else title="还没有版本" description="点下方按钮创建第一个版本。" />
+    <state-card wx:else class="version-empty" title="还没有版本" description="点下方按钮创建第一个版本。" />
     <button wx:if="{{versions.length < 3}}" class="sheet-create" loading="{{versionBusy}}" disabled="{{versionBusy}}" bindtap="createVersion">新建版本（复制当前内容）</button>
     <text wx:else class="version-limit">已达 3 个版本上限；打开历史版本删除后再新建。</text>
   </block>
