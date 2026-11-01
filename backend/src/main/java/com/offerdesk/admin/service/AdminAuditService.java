@@ -42,14 +42,30 @@ public class AdminAuditService {
      */
     public void log(Long userId, String action, String resourceType, Long resourceId,
             String result, Map<String, Object> meta, String ip) {
-        Long adminId = AdminContext.currentAdminId();
+        write(AdminContext.currentAdminId(), primaryRole(), userId, action, resourceType, resourceId,
+                result, meta, ip);
+    }
+
+    /**
+     * 认证链路专用：登录成功/失败时还没有 AdminContext，操作者必须由调用方显式传入。
+     *
+     * <p>只允许 AdminAuthService 调用 —— 操作者仍然不能从接口参数里取，
+     * 否则「谁登录失败了」就可以被伪造。登录成功后会话已建立时，角色仍取当前上下文。
+     */
+    public void logAuth(Long actorAdminId, Long userId, String action, String resourceType,
+            Long resourceId, String result, Map<String, Object> meta, String ip) {
+        write(actorAdminId, primaryRole(), userId, action, resourceType, resourceId, result, meta, ip);
+    }
+
+    private void write(Long adminId, String adminRole, Long userId, String action,
+            String resourceType, Long resourceId, String result, Map<String, Object> meta, String ip) {
         String metaJson;
         try {
             metaJson = meta == null ? null : objectMapper.writeValueAsString(meta);
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("审计 meta 序列化失败", ex);
         }
-        adminAuditMapper.insert(userId, adminId, primaryRole(), action, resourceType, resourceId,
+        adminAuditMapper.insert(userId, adminId, adminRole, action, resourceType, resourceId,
                 RequestContext.currentRequestId(), ip, result, metaJson);
     }
 

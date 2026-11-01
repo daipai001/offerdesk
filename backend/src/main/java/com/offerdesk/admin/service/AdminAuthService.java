@@ -193,7 +193,8 @@ public class AdminAuthService {
 
     /**
      * 登录链路审计：口令、票据、验证码都不进 meta，只记邮箱与失败原因。
-     * 登录阶段还没有 AdminContext，操作者可能是 null，被审计的管理员记在 resourceId。
+     * 登录阶段还没有 AdminContext，操作者由这里显式传入（否则审计列表会把本人显示成「已删除」）；
+     * 账号不存在时操作者为 null，只能靠 meta.email 回溯。
      * 审计写失败只告警，不拦住登录 —— 登录是只读动作，没有业务改动会因此丢失。
      */
     private void auditAuth(Long adminId, String action, String result, String email, String detail, String ip) {
@@ -205,7 +206,7 @@ public class AdminAuthService {
             if (detail != null) {
                 meta.put("detail", detail);
             }
-            adminAuditService.log(null, action, "ADMIN", adminId, result,
+            adminAuditService.logAuth(adminId, null, action, "ADMIN", adminId, result,
                     meta.isEmpty() ? null : meta, ip);
         } catch (RuntimeException ex) {
             log.warn("admin auth audit failed: action={} result={}", action, result, ex);
