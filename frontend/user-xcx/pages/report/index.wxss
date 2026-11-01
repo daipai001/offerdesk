@@ -234,6 +234,33 @@ page {
   line-height: 1.55;
 }
 
+.req-hint {
+  display: block;
+  margin: -6rpx 0 14rpx;
+  color: var(--muted);
+  font-size: 19rpx;
+  line-height: 1.5;
+}
+
+.req-status {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6rpx;
+  padding: 2rpx 0 2rpx 8rpx;
+}
+
+.req-status-hover {
+  opacity: 0.6;
+}
+
+.req-status-edit {
+  color: var(--muted);
+  font-size: 18rpx;
+  text-decoration: underline;
+  text-underline-offset: 4rpx;
+}
+
 .req-list,
 .gap-list {
   display: grid;

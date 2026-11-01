@@ -50,6 +50,7 @@ Page({
     showProfileAction: false,
     tailoredResume: false,
     hasSoftRequirement: false,
+    updatingJudgementId: '',
     gaps: [],
     applicationId: '',
     aiAnalysis: null,
@@ -215,6 +216,59 @@ Page({
           return
         }
         wx.showToast({ title: err.message || 'AI 分析失败', icon: 'none' })
+      })
+  },
+
+  /** 点要求右上角状态，人工修正判定；后端会立即重算覆盖度和分数。 */
+  editJudgement(event) {
+    if (this.data.updatingJudgementId) return
+    const id = String(event.currentTarget.dataset.id || '')
+    const item = this.data.items.find(row => String(row.requirement_id) === id)
+    if (!id || !item) return
+    const choices = [
+      { label: '我具备，记为覆盖', value: 'MET' },
+      { label: '部分具备，记为部分覆盖', value: 'PARTIAL' },
+      { label: '我不具备，记为缺失', value: 'MISSING' },
+      { label: '保持待确认', value: 'UNKNOWN' },
+    ].filter(choice => choice.value !== item.judgement)
+    wx.showActionSheet({
+      itemList: choices.map(choice => choice.label),
+      success: res => {
+        const choice = choices[res.tapIndex]
+        if (choice) this.submitJudgement(id, choice.value)
+      },
+    })
+  },
+
+  submitJudgement(requirementId, judgement) {
+    if (this.data.updatingJudgementId || !this.data.report) return
+    const previousScore = Number(this.data.score) || 0
+    this.setData({ updatingJudgementId: String(requirementId) })
+    request(`/reports/${this.data.report.id}/items/${requirementId}`, {
+      method: 'PATCH',
+      data: { judgement },
+    })
+      .then(report => {
+        this.applyReport(report, this.data.job)
+        // 人工改判后旧 AI 解读可能已经过时，清空让用户按需重新生成。
+        this.applyAiAnalysis(null)
+        this.setData({ updatingJudgementId: '' })
+        const nextScore = Number(report.score) || 0
+        wx.showToast({
+          title: nextScore === previousScore
+            ? '判定已更新，当前分数受门槛封顶'
+            : `分数已更新 ${previousScore} → ${nextScore}`,
+          icon: nextScore === previousScore ? 'none' : 'success',
+        })
+      })
+      .catch(err => {
+        this.setData({ updatingJudgementId: '' })
+        if (err.status === 401) {
+          clearTokens()
+          wx.reLaunch({ url: '/pages/login/index' })
+          return
+        }
+        wx.showToast({ title: err.message || '更新失败', icon: 'none' })
       })
   },
 

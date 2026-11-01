@@ -7,9 +7,11 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 /**
- * 匹配报告 Mapper。报告是只读快照，只有插入和查询，没有更新操作。
+ * 匹配报告 Mapper。报告默认是只读快照，只有插入和查询；唯一的更新入口是
+ * 用户人工修正单条要求的判定并重新计分。
  * 查询时带出简历名和版本名，历史报告在简历软删后仍然能说明“来自哪份简历”。
  */
 @Mapper
@@ -51,4 +53,11 @@ public interface MatchReportMapper {
             + "AND r.resume_version_id = #{resumeVersionId} ORDER BY r.created_at DESC, r.id DESC LIMIT 1")
     MatchReportEntity findLatestByJobAndVersion(@Param("userId") long userId, @Param("jobId") long jobId,
             @Param("resumeVersionId") long resumeVersionId);
+
+    /** 用户人工修正要求判定后，更新条目、缺口和重新计算出的分数。 */
+    @Update("UPDATE match_reports SET items = #{items}, gaps = #{gaps}, score = #{score}, "
+            + "raw_score = #{rawScore}, capped = #{capped}, coverage_weighted = #{coverageWeighted}, "
+            + "coverage_total = #{coverageTotal}, coverage_ratio = #{coverageRatio} "
+            + "WHERE id = #{id} AND user_id = #{userId}")
+    int updateManualJudgement(MatchReportEntity report);
 }

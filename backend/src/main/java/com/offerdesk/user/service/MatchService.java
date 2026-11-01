@@ -4,9 +4,12 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.web.RequestContext;
+import com.offerdesk.user.dto.MatchItemJudgementRequest;
 import com.offerdesk.user.dto.MatchRequest;
 import com.offerdesk.user.entity.JobEntity;
 import com.offerdesk.user.entity.MatchReportEntity;
@@ -200,7 +203,7 @@ public class MatchService {
         return toVO(saved);
     }
 
-    /** 读取不可变报告。 */
+    /** 读取报告快照；只有人工修正判定会更新分数。 */
     public MatchReportVO get(long reportId) {
         long userId = RequestContext.requireUserId();
         MatchReportEntity report = matchReportMapper.findById(userId, reportId);
@@ -218,6 +221,62 @@ public class MatchService {
         }
         return new MatchReportListResponse(matchReportMapper.listByJob(userId, jobId, REPORT_HISTORY_LIMIT)
                 .stream().map(this::toVO).toList());
+    }
+
+    /**
+     * 人工修正单条要求的判定。规则无法判断的软性要求由用户确认后，立即重算
+     * 覆盖度、原始分和封顶分，不重新生成整份报告。
+     */
+    @Transactional
+    public MatchReportVO updateJudgement(long reportId, String requirementId,
+            MatchItemJudgementRequest request) {
+        long userId = RequestContext.requireUserId();
+        String normalized = request == null || request.judgement() == null
+                ? "" : request.judgement().trim().toUpperCase(Locale.ROOT);
+        if (!Set.of("MET", "PARTIAL", "MISSING", "UNKNOWN").contains(normalized)) {
+            throw new BizException(ErrorCode.INVALID_PARAM,
+                    "判定只能是 MET、PARTIAL、MISSING 或 UNKNOWN");
+        }
+        MatchReportEntity report = matchReportMapper.findById(userId, reportId);
+        if (report == null) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
+        JsonNode root = readTree(report.items);
+        if (root == null || !root.isArray()) {
+            throw new BizException(ErrorCode.INTERNAL_ERROR, "报告条目不可解析");
+        }
+        ArrayNode items = (ArrayNode) root;
+        // 旧报告可能还没有 soft 字段或仍保留软性要求的高权重；改判时统一按当前规则归一。
+        for (JsonNode item : items) {
+            if (!item.isObject()) {
+                continue;
+            }
+            ObjectNode row = (ObjectNode) item;
+            String rowContent = row.path("content").asText("");
+            row.put("soft", RequirementSupport.isSoft(rowContent));
+            row.put("weight", RequirementSupport.scoringWeight(rowContent, row.path("weight").asInt(1)));
+        }
+        ObjectNode target = findRequirementItem(items, requirementId);
+        if (target == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "要求项不存在");
+        }
+        target.put("judgement", normalized);
+        target.put("reason", manualReason(normalized));
+
+        List<RequirementResult> results = resultsOf(items);
+        Recalc recalc = recalc(results, report.gateScore, report.capScore);
+        report.items = writeJson(items);
+        report.gaps = writeJson(buildGaps(results));
+        report.coverageWeighted = recalc.weighted();
+        report.coverageTotal = recalc.totalWeight();
+        report.coverageRatio = recalc.ratio();
+        report.rawScore = recalc.rawScore();
+        report.score = recalc.score();
+        report.capped = recalc.capped();
+        if (matchReportMapper.updateManualJudgement(report) == 0) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
+        return toVO(matchReportMapper.findById(userId, reportId));
     }
 
     /**
@@ -829,6 +888,74 @@ public class MatchService {
             }
         }
         return gaps;
+    }
+
+    private ObjectNode findRequirementItem(ArrayNode items, String requirementId) {
+        String wanted = requirementId == null ? "" : requirementId.trim();
+        for (JsonNode item : items) {
+            if (item.isObject() && wanted.equals(item.path("requirement_id").asText())) {
+                return (ObjectNode) item;
+            }
+        }
+        return null;
+    }
+
+    private List<RequirementResult> resultsOf(ArrayNode items) {
+        List<RequirementResult> results = new ArrayList<>();
+        for (JsonNode item : items) {
+            results.add(new RequirementResult(
+                    parseLongOrNull(item.path("requirement_id").asText()),
+                    item.path("content").asText(""),
+                    item.path("req_type").asText("OTHER"),
+                    item.path("weight").asInt(1),
+                    item.path("judgement").asText("UNKNOWN"),
+                    textOrNull(item, "evidence_item_id"),
+                    textOrNull(item, "evidence_title"),
+                    item.path("reason").asText("")));
+        }
+        return results;
+    }
+
+    private Long parseLongOrNull(String value) {
+        try {
+            return value == null || value.isBlank() ? null : Long.parseLong(value.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private String manualReason(String judgement) {
+        return switch (judgement) {
+            case "MET" -> "由用户手动确认具备该要求";
+            case "PARTIAL" -> "由用户手动确认部分具备该要求";
+            case "MISSING" -> "由用户手动确认暂不具备该要求";
+            default -> "由用户标记为待确认";
+        };
+    }
+
+    /** 人工修正后沿用原报告的硬门槛分和封顶分，只重算覆盖度与总分。 */
+    private Recalc recalc(List<RequirementResult> results, BigDecimal gateScore, Integer capScore) {
+        BigDecimal totalWeight = BigDecimal.ZERO;
+        BigDecimal weighted = BigDecimal.ZERO;
+        for (RequirementResult result : results) {
+            BigDecimal weight = BigDecimal.valueOf(result.weight());
+            totalWeight = totalWeight.add(weight);
+            weighted = weighted.add(weight.multiply(coverageFactor(result.judgement())));
+        }
+        BigDecimal ratio = totalWeight.signum() == 0 ? BigDecimal.ZERO
+                : weighted.divide(totalWeight, 4, RoundingMode.HALF_UP);
+        BigDecimal gate = gateScore == null ? BigDecimal.ONE : gateScore;
+        BigDecimal raw = ratio.multiply(BigDecimal.valueOf(70))
+                .add(gate.multiply(BigDecimal.valueOf(30)));
+        int rawScore = raw.setScale(0, RoundingMode.HALF_UP).intValue();
+        int score = Math.min(rawScore, capScore == null ? 100 : capScore);
+        boolean capped = capScore != null && rawScore > capScore;
+        return new Recalc(weighted.setScale(3, RoundingMode.HALF_UP),
+                totalWeight.setScale(3, RoundingMode.HALF_UP), ratio, rawScore, score, capped);
+    }
+
+    private record Recalc(BigDecimal weighted, BigDecimal totalWeight, BigDecimal ratio,
+            int rawScore, int score, boolean capped) {
     }
 
     private Map<String, Object> inputSnapshot(JobEntity job, ResumeVersionEntity version,

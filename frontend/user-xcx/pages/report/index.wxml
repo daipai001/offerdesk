@@ -74,11 +74,20 @@
         <b>逐项要求 · {{items.length}}</b>
         <text>{{hasSoftRequirement ? '软性要求已降权' : '按证据判断'}}</text>
       </view>
+      <text class="req-hint">点右上角状态可人工修正，覆盖度和分数会实时重算</text>
       <view class="req-list">
         <view class="card req-card" wx:for="{{items}}" wx:key="requirement_id">
           <view class="between">
             <text class="tag {{item.weight === 3 && !item.soft ? 'orange' : 'neutral'}}">{{item.weightText}}</text>
-            <status-tag text="{{item.judgementText}}" tone="{{item.judgementTone}}" small />
+            <view
+              class="req-status"
+              data-id="{{item.requirement_id}}"
+              bindtap="editJudgement"
+              hover-class="req-status-hover"
+            >
+              <status-tag text="{{item.judgementText}}" tone="{{item.judgementTone}}" small />
+              <text class="req-status-edit">{{updatingJudgementId === item.requirement_id ? '更新中' : '改'}}</text>
+            </view>
           </view>
           <text class="req-title">{{item.content}}</text>
           <text class="req-reason">{{item.reason}}</text>
