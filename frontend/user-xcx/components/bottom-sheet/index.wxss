@@ -37,16 +37,6 @@
   height: 0;
 }
 
-/* 长内容改用原生 scroll-view，外层不再滚动，避免嵌套滚动层发虚 */
-.sheet.is-scrollable {
-  overflow: hidden;
-}
-
-.sheet-scroll {
-  width: 100%;
-  box-sizing: border-box;
-}
-
 /* 展开后保持无 transform，避免输入框或长文本被栅格化 */
 .mask.show .sheet {
   transform: none;

@@ -1,21 +1,11 @@
 <!-- 打开时才挂载，关闭动画结束后销毁，避免隐藏的原生组件常驻导致页面发虚 -->
 <view wx:if="{{mounted}}" class="mask {{show ? 'show' : ''}}" bindtap="onMaskTap" catchtouchmove="noop">
-  <view class="sheet {{scrollable ? 'is-scrollable' : ''}}" catchtap="noop">
+  <view class="sheet" catchtap="noop">
     <view class="grabber"></view>
     <view class="head">
       <text class="title">{{title}}</text>
       <text class="close" bindtap="onCloseTap">{{closeText}}</text>
     </view>
-    <scroll-view
-      wx:if="{{scrollable}}"
-      class="sheet-scroll"
-      scroll-y
-      enhanced
-      show-scrollbar="{{false}}"
-      style="height: {{scrollHeight}};"
-    >
-      <slot></slot>
-    </scroll-view>
-    <slot wx:else></slot>
+    <slot></slot>
   </view>
 </view>
