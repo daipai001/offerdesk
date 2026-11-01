@@ -74,7 +74,11 @@ async function logout() {
         </div>
       </header>
       <section class="content">
-        <router-view />
+        <router-view v-slot="{ Component, route }">
+          <transition name="page" mode="out-in">
+            <component :is="Component" :key="route.path" />
+          </transition>
+        </router-view>
       </section>
     </div>
   </div>
@@ -207,5 +211,34 @@ async function logout() {
   min-height: 0;
   padding: 24px;
   overflow: auto;
+  /* 切换动画期间页面会右移 38px，裁掉横向溢出以免闪出横向滚动条 */
+  overflow-x: hidden;
+}
+
+/* 页面切换：旧页左移淡出，新页从右侧滑入。
+   用 out-in 而不是并排过渡，避免两张页面在一瞬间同时占位把容器撑高。 */
+.page-enter-active {
+  transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.page-leave-active {
+  transition: opacity 0.14s ease, transform 0.16s ease;
+}
+
+.page-enter-from {
+  opacity: 0;
+  transform: translateX(38px);
+}
+
+.page-leave-to {
+  opacity: 0;
+  transform: translateX(-26px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter-active,
+  .page-leave-active {
+    transition: none;
+  }
 }
 </style>
