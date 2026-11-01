@@ -318,7 +318,7 @@
 
   <block wx:else>
     <text class="version-back" bindtap="backToVersionList">‹ 返回版本列表</text>
-    <text class="version-sheet-hint">这是 {{versionDetail.name}} 的完整内容。切换后当前能力库会变成这些条目，并用于后续匹配和投递。</text>
+    <text class="version-sheet-hint">这是 {{versionDetail.name}} 的完整内容；切换后会加载到当前能力库，并用于后续匹配和投递。</text>
     <view wx:if="{{versionLoading}}" class="version-detail-loading">正在读取版本内容…</view>
     <block wx:else>
       <view class="version-detail-head">
