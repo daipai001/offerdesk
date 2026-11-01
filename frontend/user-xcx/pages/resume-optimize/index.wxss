@@ -152,6 +152,38 @@ page {
   font-weight: 700;
 }
 
+.opt-done {
+  margin-top: 24rpx;
+  padding: 32rpx;
+  text-align: center;
+}
+
+.opt-done .success-badge {
+  width: 64rpx;
+  height: 64rpx;
+  font-size: 30rpx;
+}
+
+.opt-done-title {
+  display: block;
+  margin-top: 16rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.opt-done-note {
+  display: block;
+  margin-top: 14rpx;
+  color: var(--muted);
+  font-size: 21rpx;
+  line-height: 1.65;
+}
+
+.opt-done .btn {
+  margin-top: 20rpx;
+}
+
 .opt-form {
   margin-top: 22rpx;
   padding: 26rpx;

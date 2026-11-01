@@ -34,8 +34,8 @@
       <view class="card opt-summary">
         <text class="opt-summary-text">{{optimization.summary}}</text>
         <text class="tiny muted">引擎 {{optimization.engine}} · 共 {{suggestions.length}} 条建议</text>
-        <view class="gap-toggle" bindtap="toggleGaps">
-          <text>{{gapsVisible ? '收起缺口详情' : '查看缺口详情'}}{{gaps.length ? '（' + gaps.length + '）' : ''}}</text>
+        <view wx:if="{{!gapLoaded || gaps.length || unknownGaps.length}}" class="gap-toggle" bindtap="toggleGaps">
+          <text>{{gapsVisible ? '收起详情' : (gaps.length ? '查看缺口详情（' + gaps.length + '）' : (unknownGaps.length ? '查看软性要求（' + unknownGaps.length + '）' : '查看缺口详情'))}}</text>
           <text class="gap-toggle-arrow">{{gapsVisible ? '⌃' : '⌄'}}</text>
         </view>
       </view>
@@ -86,12 +86,34 @@
         </view>
       </view>
 
-      <view wx:else class="card opt-empty">
-        <text class="opt-empty-title">没有可安全改写的建议</text>
-        <text class="sub">{{optimization.summary}}</text>
-        <text class="gap-empty-link" bindtap="toggleGaps">{{gapsVisible ? '收起缺口详情' : '查看具体缺哪几条 ›'}}</text>
-        <button class="btn secondary" bindtap="goResume">先去补充能力证据</button>
-      </view>
+      <block wx:else>
+        <view wx:if="{{!gapLoaded && gapError}}" class="card opt-empty">
+          <text class="opt-empty-title">缺口详情加载失败</text>
+          <text class="sub">{{gapError}}</text>
+          <text class="gap-empty-link" bindtap="loadGapDetails">点此重试</text>
+        </view>
+
+        <view wx:elif="{{!gapLoaded}}" class="card opt-empty">
+          <text class="opt-empty-title">正在核对缺口…</text>
+          <text class="sub">马上告诉你这份报告缺哪几条。</text>
+        </view>
+
+        <view wx:elif="{{!gaps.length}}" class="card opt-done">
+          <text class="success-badge">✓</text>
+          <text class="opt-done-title">这份报告没有需要补证据的缺口</text>
+          <text class="sub">简历已经覆盖这份岗位的要求，不需要为了定制而改写。</text>
+          <text wx:if="{{unknownGaps.length}}" class="opt-done-note">另有 {{unknownGaps.length}} 条软性要求，规则无法自动判断，可在缺口详情里人工确认。</text>
+          <text wx:if="{{unknownGaps.length}}" class="gap-empty-link" bindtap="toggleGaps">{{gapsVisible ? '收起详情' : '查看软性要求'}}</text>
+          <button class="btn secondary" bindtap="goBack">返回匹配报告</button>
+        </view>
+
+        <view wx:else class="card opt-empty">
+          <text class="opt-empty-title">没有可安全改写的建议</text>
+          <text class="sub">{{optimization.summary}}</text>
+          <text class="gap-empty-link" bindtap="toggleGaps">查看具体缺哪几条 ›</text>
+          <button class="btn secondary" bindtap="goResume">先去补充能力证据</button>
+        </view>
+      </block>
 
       <block wx:if="{{suggestions.length}}">
         <view class="card opt-form">

@@ -54,6 +54,11 @@ public class ResumeOptimizationService {
     private static final String RULE_VERSION = "opt-rule-v1";
     private static final String AI_VERSION = "opt-ai-v1";
     private static final int MAX_SUGGESTIONS = 5;
+    /**
+     * 优化建议包含多条完整正文，1600 tokens 会在 JSON 中途截断，
+     * 导致模型调用成功但解析失败、静默退回 RULE。单独给足输出预算。
+     */
+    private static final int OPTIMIZATION_MAX_TOKENS = 4096;
     private static final int MAX_PROPOSED_LENGTH = 5000;
     private static final int MAX_SUMMARY_LENGTH = 512;
     private static final int MAX_VERSION_NAME_LENGTH = 32;
@@ -336,7 +341,8 @@ public class ResumeOptimizationService {
         payload.put("resume_items", resumeItems);
         String userPrompt = writeJson(payload);
         JsonNode root = aiClient.readJson(
-                aiClient.complete(SYSTEM_PROMPT, userPrompt, aiClient.maxTokens()));
+                aiClient.complete(SYSTEM_PROMPT, userPrompt,
+                        Math.max(aiClient.maxTokens(), OPTIMIZATION_MAX_TOKENS)));
         String summary = truncate(root.path("summary").asText(""), MAX_SUMMARY_LENGTH);
         List<ResumeOptimizationVO.Suggestion> suggestions = parseAiSuggestions(
                 root.get("suggestions"), resumeItems, gaps);

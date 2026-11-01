@@ -24,6 +24,7 @@ Page({
     gaps: [],
     unknownGaps: [],
     gapsVisible: false,
+    gapLoaded: false,
     gapLoading: false,
     gapError: '',
     versionName: '',
@@ -104,7 +105,7 @@ Page({
     if (!this.data.reportId || this.data.gapLoading) {
       return Promise.resolve()
     }
-    this.setData({ gapLoading: true, gapError: '' })
+    this.setData({ gapLoading: true, gapLoaded: false, gapError: '' })
     return request(`/reports/${this.data.reportId}`)
       .then(report => {
         const items = (report.items || []).map((item, index) => Object.assign({}, item, {
@@ -129,11 +130,12 @@ Page({
             id: item.requirement_id || String(item._order),
             content: item.content || '',
           }))
-        this.setData({ gapLoading: false, gaps, unknownGaps })
+        this.setData({ gapLoading: false, gapLoaded: true, gaps, unknownGaps })
       })
       .catch(err => {
         this.setData({
           gapLoading: false,
+          gapLoaded: false,
           gapError: err.message || '缺口详情加载失败',
         })
       })
@@ -142,7 +144,7 @@ Page({
   toggleGaps() {
     const next = !this.data.gapsVisible
     this.setData({ gapsVisible: next })
-    if (next && !this.data.gaps.length && !this.data.gapLoading && !this.data.gapError) {
+    if (next && !this.data.gapLoaded && !this.data.gapLoading) {
       this.loadGapDetails()
     }
   },
