@@ -482,17 +482,22 @@ page {
 }
 
 .import-list {
-  max-height: 600rpx;
-  margin-top: 12rpx;
-  overflow-y: auto;
+  margin-top: 16rpx;
 }
 
 .import-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 16rpx;
-  padding: 20rpx 0;
+  padding: 24rpx 0;
   border-bottom: 1rpx solid var(--line);
+}
+
+.import-item:last-child {
+  border-bottom: 0;
+}
+
+.import-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
 }
 
 .import-check {
@@ -502,7 +507,6 @@ page {
   justify-content: center;
   width: 36rpx;
   height: 36rpx;
-  margin-top: 4rpx;
   border: 1rpx solid var(--line);
   border-radius: 50%;
   color: #ffffff;
@@ -515,31 +519,29 @@ page {
   background: var(--ink);
 }
 
-.import-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.import-head {
-  gap: 12rpx;
-}
-
 .import-title {
   flex: 1;
   min-width: 0;
-  margin-left: 12rpx;
   color: var(--ink);
-  font-size: 25rpx;
+  font-size: 26rpx;
   font-weight: 600;
+  line-height: 1.5;
   text-align: left;
+  word-break: break-word;
 }
 
 .import-content {
   display: block;
-  margin-top: 8rpx;
+  margin-top: 12rpx;
   color: var(--muted);
-  font-size: 22rpx;
-  line-height: 1.55;
+  font-size: 24rpx;
+  line-height: 1.7;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.import-chips {
+  margin-top: 12rpx;
 }
 
 .ability-list {
@@ -731,8 +733,10 @@ page {
   display: block;
   margin-bottom: 20rpx;
   color: var(--muted);
-  font-size: 22rpx;
-  line-height: 1.6;
+  font-size: 24rpx;
+  line-height: 1.7;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .editor-segments {

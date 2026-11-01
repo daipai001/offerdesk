@@ -265,16 +265,14 @@
       data-index="{{index}}"
       bindtap="toggleImportItem"
     >
-      <view class="import-check {{item.checked ? 'on' : ''}}">{{item.checked ? '✓' : ''}}</view>
-      <view class="import-body">
-        <view class="between import-head">
-          <text class="tag tag-soft">{{item.categoryText}}</text>
-          <text class="import-title">{{item.title}}</text>
-        </view>
-        <text class="import-content">{{item.content}}</text>
-        <view wx:if="{{item.skill_tags.length}}" class="chip-row">
-          <text class="chip" wx:for="{{item.skill_tags}}" wx:for-item="chip" wx:key="*this">{{chip}}</text>
-        </view>
+      <view class="import-head">
+        <view class="import-check {{item.checked ? 'on' : ''}}">{{item.checked ? '✓' : ''}}</view>
+        <text class="tag tag-soft">{{item.categoryText}}</text>
+        <text class="import-title">{{item.title}}</text>
+      </view>
+      <text class="import-content">{{item.content}}</text>
+      <view wx:if="{{item.skill_tags.length}}" class="chip-row import-chips">
+        <text class="chip" wx:for="{{item.skill_tags}}" wx:for-item="chip" wx:key="*this">{{chip}}</text>
       </view>
     </view>
   </view>
