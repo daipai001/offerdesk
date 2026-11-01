@@ -368,3 +368,85 @@ page {
   text-decoration: underline;
   text-underline-offset: 6rpx;
 }
+
+/* 版本已满时，直接在当前页选择要归档的历史版本 */
+.version-sheet-hint {
+  display: block;
+  margin: 10rpx 0 20rpx;
+  color: var(--muted);
+  font-size: 23rpx;
+  line-height: 1.7;
+}
+
+.version-state {
+  padding: 20rpx 0;
+}
+
+.version-list {
+  margin-top: 4rpx;
+}
+
+.version-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.version-row:last-child {
+  border-bottom: 0;
+}
+
+.version-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.version-name {
+  display: block;
+  color: var(--ink);
+  font-size: 25rpx;
+  font-weight: 600;
+}
+
+.version-meta {
+  display: block;
+  margin-top: 5rpx;
+  color: var(--muted);
+  font-size: 20rpx;
+  line-height: 1.5;
+}
+
+.version-actions {
+  flex: 0 0 auto;
+}
+
+.version-tag {
+  display: inline-block;
+  padding: 5rpx 12rpx;
+  border-radius: 999rpx;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 19rpx;
+}
+
+.version-tag.source {
+  background: rgba(15, 157, 88, 0.12);
+  color: var(--ink);
+}
+
+.version-delete {
+  padding: 8rpx 0 8rpx 16rpx;
+  color: var(--red);
+  font-size: 22rpx;
+}
+
+.version-empty {
+  display: block;
+  padding: 20rpx 0;
+  color: var(--muted);
+  font-size: 22rpx;
+  text-align: center;
+}

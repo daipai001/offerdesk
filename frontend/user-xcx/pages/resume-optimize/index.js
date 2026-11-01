@@ -9,6 +9,11 @@ function trimLength(text, max) {
   return value.length <= max ? value : value.slice(0, max)
 }
 
+function isVersionLimitError(err) {
+  const message = (err && err.message) || ''
+  return !!err && err.code === 40001 && message.indexOf('版本') >= 0
+}
+
 Page({
   data: {
     contentTop: 64,
@@ -27,6 +32,11 @@ Page({
     gapLoaded: false,
     gapLoading: false,
     gapError: '',
+    versionSheetVisible: false,
+    versions: [],
+    versionLoading: false,
+    versionError: '',
+    versionDeletingId: '',
     versionName: '',
     setDefault: true,
     saving: false,
@@ -205,8 +215,77 @@ Page({
           wx.reLaunch({ url: '/pages/login/index' })
           return
         }
+        if (isVersionLimitError(err)) {
+          this.openVersionLimitSheet()
+          return
+        }
         wx.showToast({ title: err.message || '生成失败', icon: 'none' })
       })
+  },
+
+  /** 版本已满 3 个：让用户直接选一个历史版本归档，再自动重试生成。 */
+  openVersionLimitSheet() {
+    this.setData({ versionSheetVisible: true, versionLoading: true, versionError: '' })
+    return request('/resume')
+      .then(data => {
+        const versions = (data.versions || []).map(item => ({
+          id: String(item.id),
+          name: item.name || '未命名版本',
+          itemCount: Number(item.item_count) || 0,
+          isDefault: !!item.is_default,
+          isSource: String(item.id) === String(this.data.sourceVersionId || ''),
+          createdText: String(item.created_at || '').slice(0, 10) || '时间未知',
+        }))
+        this.setData({ versionLoading: false, versions })
+      })
+      .catch(err => {
+        this.setData({ versionLoading: false, versionError: err.message || '版本列表加载失败' })
+      })
+  },
+
+  closeVersionLimitSheet() {
+    if (this.data.versionDeletingId) return
+    this.setData({ versionSheetVisible: false })
+  },
+
+  deleteVersionForOptimization(event) {
+    if (this.data.versionDeletingId) return
+    const id = String(event.currentTarget.dataset.id || '')
+    const version = this.data.versions.find(item => item.id === id)
+    if (!id || !version) return
+    if (version.isDefault || version.isSource) {
+      wx.showToast({ title: '当前版本和本次来源不能删除', icon: 'none' })
+      return
+    }
+    wx.showModal({
+      title: `删除 ${version.name}？`,
+      content: '删除后该版本会归档，历史报告仍保留；删除后会自动继续生成定制版。',
+      confirmText: '删除',
+      confirmColor: '#a83b35',
+      success: res => {
+        if (!res.confirm) return
+        this.setData({ versionDeletingId: id })
+        request(`/resume/versions/${id}`, { method: 'DELETE' })
+          .then(() => {
+            const versions = this.data.versions.filter(item => item.id !== id)
+            this.setData({ versionDeletingId: '', versions })
+            wx.showToast({ title: '版本已删除', icon: 'success' })
+            if (versions.length < 3) {
+              this.setData({ versionSheetVisible: false })
+              this.accept()
+            }
+          })
+          .catch(err => {
+            this.setData({ versionDeletingId: '' })
+            if (err.status === 401) {
+              clearTokens()
+              wx.reLaunch({ url: '/pages/login/index' })
+              return
+            }
+            wx.showToast({ title: err.message || '删除失败', icon: 'none' })
+          })
+      },
+    })
   },
 
   /** 用定制版重新生成报告，验证改写后的覆盖度。 */

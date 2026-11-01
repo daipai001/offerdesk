@@ -3,6 +3,7 @@
   "navigationBarTitleText": "岗位定制",
   "enablePullDownRefresh": false,
   "usingComponents": {
-    "state-card": "/components/state-card/index"
+    "state-card": "/components/state-card/index",
+    "bottom-sheet": "/components/bottom-sheet/index"
   }
 }
