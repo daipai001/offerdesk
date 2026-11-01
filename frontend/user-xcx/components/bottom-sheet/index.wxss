@@ -26,6 +26,25 @@
   box-shadow: 0 -14rpx 36rpx rgba(21, 21, 21, 0.13);
   /* 不做 transform 滑入：合成层会让版本详情里的文字在 iOS/微信上发虚 */
   transform: none;
+  /* 隐藏 CSS 滚动条，但保留滚动能力 */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sheet::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* 长内容改用原生 scroll-view，外层不再滚动，避免嵌套滚动层发虚 */
+.sheet.is-scrollable {
+  overflow: hidden;
+}
+
+.sheet-scroll {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 /* 展开后保持无 transform，避免输入框或长文本被栅格化 */

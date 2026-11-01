@@ -15,6 +15,9 @@ Component({
     visible: { type: Boolean, value: false },
     title: { type: String, value: '' },
     closeText: { type: String, value: '关闭' },
+    /** 长内容用原生 scroll-view 滚动：隐藏滚动条，文字渲染更稳定 */
+    scrollable: { type: Boolean, value: false },
+    scrollHeight: { type: String, value: 'calc(88vh - 160rpx)' },
   },
 
   data: {

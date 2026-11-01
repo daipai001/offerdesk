@@ -284,6 +284,8 @@
 <bottom-sheet
   visible="{{versionVisible}}"
   title="{{versionMode === 'list' ? '版本记录' : (versionDetail.name || '版本快照')}}"
+  scrollable="{{versionMode === 'detail' && versionDetail.items.length > 3}}"
+  scroll-height="calc(88vh - 160rpx)"
   bind:close="closeVersion"
 >
   <block wx:if="{{versionMode === 'list'}}">
