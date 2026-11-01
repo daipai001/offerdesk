@@ -159,10 +159,10 @@ page {
   z-index: 1000;
   display: flex;
   align-items: flex-end;
-  /* 遮罩只拦截点击，几乎不压暗背景，避免整页看起来发灰。
+  /* 遮罩只拦截点击，不压暗背景：页面保持清晰，靠弹层圆角和顶部阴影分层。
      不使用 opacity / transform 动画：聚焦 textarea 时微信会重绘页面，
      合成层会让输入框和整张弹层发虚。 */
-  background: rgba(0, 0, 0, 0.06);
+  background: transparent;
 }
 
 .sheet {
@@ -172,7 +172,7 @@ page {
   background: var(--paper);
   overflow: hidden;
   /* 不做动画：弹层内的 textarea 聚焦、键盘弹起时不能出现合成层。 */
-  box-shadow: 0 -20rpx 60rpx rgba(21, 21, 21, 0.12);
+  box-shadow: 0 -12rpx 36rpx rgba(21, 21, 21, 0.1);
 }
 
 .sheet-scroll {
@@ -180,6 +180,15 @@ page {
   padding: 24rpx 36rpx calc(30rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
   overflow-y: auto;
+  /* 保留滚动但隐藏滚动条 */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sheet-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .sheet-handle {
@@ -315,6 +324,10 @@ page {
   margin-top: 24rpx;
 }
 
+.jd-textarea-wrap {
+  position: relative;
+}
+
 .jd-textarea {
   width: 100%;
   min-height: 340rpx;
@@ -325,6 +338,19 @@ page {
   font-size: 32rpx;
   line-height: 1.7;
   box-sizing: border-box;
+}
+
+/* 用 WebView 文本代替原生 textarea 的 placeholder，避免原生占位符在 iOS 上发虚 */
+.jd-textarea-ph {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  color: #a9aaa4;
+  font-size: 32rpx;
+  line-height: 1.7;
+  pointer-events: none;
+  user-select: none;
 }
 
 .jd-action-links {

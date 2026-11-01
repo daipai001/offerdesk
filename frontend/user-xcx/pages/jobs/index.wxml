@@ -171,17 +171,20 @@
       </view>
 
       <view class="card roomy jd-card">
-        <textarea
-          class="textarea jd-textarea"
-          value="{{jdText}}"
-          maxlength="-1"
-          placeholder="把职位描述完整粘贴进来，例如：Java 后端开发工程师 · 字节跳动 · 杭州 · 20-35K"
-          bindinput="onJdInput"
-          fixed="{{true}}"
-          cursor-spacing="24"
-          show-confirm-bar="{{false}}"
-          disable-default-padding="{{true}}"
-        />
+        <view class="jd-textarea-wrap">
+          <textarea
+            class="textarea jd-textarea"
+            value="{{jdText}}"
+            maxlength="-1"
+            placeholder=""
+            bindinput="onJdInput"
+            fixed="{{true}}"
+            cursor-spacing="24"
+            show-confirm-bar="{{false}}"
+            disable-default-padding="{{true}}"
+          />
+          <text wx:if="{{!jdText}}" class="jd-textarea-ph">把职位描述完整粘贴进来，例如：Java 后端开发工程师 · 字节跳动 · 杭州 · 20-35K</text>
+        </view>
         <view class="divider"></view>
         <view class="between jd-actions">
           <text class="tiny muted">{{charCount}} 字</text>
