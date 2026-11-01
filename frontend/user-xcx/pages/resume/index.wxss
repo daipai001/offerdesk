@@ -351,8 +351,8 @@ page {
   display: block;
   margin: 16rpx 0 0;
   color: var(--muted);
-  font-size: 25rpx;
-  line-height: 1.75;
+  font-size: 26rpx;
+  line-height: 1.8;
 }
 
 .sheet-version-list {
@@ -369,13 +369,13 @@ page {
   display: inline-block;
   margin-bottom: 18rpx;
   color: var(--muted);
-  font-size: 24rpx;
+  font-size: 25rpx;
 }
 
 .version-detail-loading {
   padding: 44rpx 0;
   color: var(--muted);
-  font-size: 24rpx;
+  font-size: 25rpx;
   text-align: center;
 }
 
@@ -391,8 +391,8 @@ page {
 
 .version-detail-meta {
   color: var(--muted);
-  font-size: 23rpx;
-  line-height: 1.5;
+  font-size: 24rpx;
+  line-height: 1.55;
 }
 
 .version-detail-list {
@@ -413,35 +413,35 @@ page {
 
 .version-item-head .tag {
   flex: 0 0 auto;
-  font-size: 20rpx;
+  font-size: 21rpx;
 }
 
 .version-item-title {
   flex: 1;
   min-width: 0;
   color: var(--ink);
-  font-size: 27rpx;
+  font-size: 29rpx;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.55;
   text-align: left;
 }
 
 .version-item-content {
   display: block;
-  margin-top: 14rpx;
-  color: #444640;
-  font-size: 25rpx;
-  line-height: 1.75;
+  margin-top: 16rpx;
+  color: #30322e;
+  font-size: 27rpx;
+  line-height: 1.8;
   word-break: break-word;
   overflow-wrap: anywhere;
 }
 
 .version-item-metrics {
   display: block;
-  margin-top: 12rpx;
+  margin-top: 14rpx;
   color: var(--orange);
-  font-size: 22rpx;
-  line-height: 1.5;
+  font-size: 23rpx;
+  line-height: 1.55;
 }
 
 .version-item-chips {

@@ -104,16 +104,6 @@
       <view class="card behavior-card">
         <view class="behavior-rates">
           <view class="rate-item">
-            <text class="rate-num">{{behavior.interviewRateText}}</text>
-            <text class="stat-label">面试率</text>
-            <text class="rate-meta">{{behavior.interviewSampleText}}</text>
-          </view>
-          <view class="rate-item">
-            <text class="rate-num">{{behavior.offerRateText}}</text>
-            <text class="stat-label">Offer 率</text>
-            <text class="rate-meta">{{behavior.offerSampleText}}</text>
-          </view>
-          <view class="rate-item">
             <text class="rate-num">{{behavior.applications}}</text>
             <text class="stat-label">投递</text>
           </view>
@@ -121,14 +111,22 @@
             <text class="rate-num">{{behavior.withdrawn}}</text>
             <text class="stat-label">撤销</text>
           </view>
+          <view class="rate-item">
+            <text class="rate-num {{behavior.rateMeasured ? '' : 'rate-num--empty'}}">{{behavior.interviewRateText}}</text>
+            <text class="stat-label">面试率</text>
+          </view>
+          <view class="rate-item">
+            <text class="rate-num {{behavior.rateMeasured ? '' : 'rate-num--empty'}}">{{behavior.offerRateText}}</text>
+            <text class="stat-label">Offer 率</text>
+          </view>
         </view>
+        <text class="behavior-hint">{{behavior.rateHint}}</text>
         <view wx:if="{{behavior.familySampleEnough && behavior.top_families.length}}" class="behavior-families">
           <text class="behavior-label">投递最多的岗位族</text>
           <view class="chip-row">
             <text class="chip" wx:for="{{behavior.top_families}}" wx:key="family">{{item.text}} · {{item.count}}</text>
           </view>
         </view>
-        <text wx:else class="empty-text">累计 10 条投递后，岗位族偏好才会形成；当前样本不足，只展示绝对数量。</text>
         <text class="behavior-note">未填写目标岗位族时，匹配会用投递最多的岗位族作为偏好。</text>
       </view>
 

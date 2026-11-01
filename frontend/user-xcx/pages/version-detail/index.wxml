@@ -1,0 +1,56 @@
+<view class="screen" style="padding-top: {{contentTop}}px">
+  <view class="app-head">
+    <view class="icon-btn" bindtap="goBack">‹</view>
+    <view class="head-mid">
+      <text class="kicker">Version snapshot</text>
+      <text class="head-title">版本快照</text>
+    </view>
+    <view class="icon-btn"></view>
+  </view>
+
+  <view wx:if="{{loading}}" class="state-wrap">
+    <state-card loading title="正在读取版本内容…" />
+  </view>
+
+  <view wx:elif="{{error}}" class="state-wrap">
+    <state-card title="{{error}}" action-text="重试" bind:action="load" />
+  </view>
+
+  <view wx:else class="scroll">
+    <view class="version-head">
+      <view class="version-head-copy">
+        <text class="version-name">{{detail.name}}</text>
+        <text class="version-meta">{{detail.itemCount}} 条能力 · {{detail.createdText}}</text>
+      </view>
+      <text wx:if="{{detail.isDefault}}" class="version-current">当前</text>
+    </view>
+
+    <text class="version-hint">这是 {{detail.name}} 的完整内容；切换后会加载到当前能力库，并用于后续匹配和投递。</text>
+
+    <view wx:if="{{detail.items.length}}" class="version-list">
+      <view class="version-item" wx:for="{{detail.items}}" wx:key="id">
+        <view class="version-item-head">
+          <text class="tag tag-soft">{{item.categoryText}}</text>
+          <text class="version-item-title">{{item.title}}</text>
+        </view>
+        <text class="version-item-content">{{item.content}}</text>
+        <text wx:if="{{item.metrics}}" class="version-item-metrics">量化结果：{{item.metrics}}</text>
+        <view wx:if="{{item.tags.length}}" class="chip-row version-item-chips">
+          <text class="chip" wx:for="{{item.tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+        </view>
+      </view>
+    </view>
+
+    <state-card wx:else title="这个版本还没有能力内容" description="切换后当前能力库会变空，可继续添加新能力。" />
+  </view>
+
+  <view wx:if="{{!loading && !error}}" class="footer">
+    <text wx:if="{{detail.isDefault}}" class="footer-note">当前正在展示</text>
+    <block wx:else>
+      <button class="btn footer-btn" loading="{{busy}}" disabled="{{busy}}" bindtap="switchVersion">
+        切换到此版本（{{detail.itemCount}} 条）
+      </button>
+      <text class="delete-link" bindtap="deleteVersion">删除此版本</text>
+    </block>
+  </view>
+</view>

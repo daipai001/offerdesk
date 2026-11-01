@@ -147,12 +147,17 @@ page {
   line-height: 1.1;
 }
 
-.rate-meta {
+.rate-num--empty {
+  color: var(--faint);
+  font-weight: 600;
+}
+
+.behavior-hint {
   display: block;
-  margin-top: 6rpx;
+  margin-top: 18rpx;
   color: var(--muted);
-  font-size: 17rpx;
-  line-height: 1.35;
+  font-size: 20rpx;
+  line-height: 1.55;
 }
 
 .behavior-families {

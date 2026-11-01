@@ -428,53 +428,24 @@ Page({
       })
   },
 
-  /** 打开当前简历的版本列表；版本详情也复用同一个弹层。 */
+  /** 打开当前简历的版本列表。 */
   openVersionList() {
     this.setData({ versionVisible: true, pageLocked: true, versionMode: 'list' })
   },
 
-  /** 查看版本快照内容；只读，不改变当前能力库。 */
+  /**
+   * 版本详情内容较长，改用独立页面展示：
+   * 底部弹层里的滚动合成层会让长文本在 iOS/微信上发虚，独立页面走原生页面滚动更清晰。
+   */
   openVersion(event) {
-    const id = event.currentTarget.dataset.id
-    if (!id || this.data.versionLoading) return
-    this.setData({
-      versionVisible: true,
-      pageLocked: true,
-      versionMode: 'detail',
-      versionLoading: true,
-      versionDetail: { id: String(id), name: '版本快照', isDefault: false, itemCount: 0, createdText: '', items: [] },
+    const id = String(event.currentTarget.dataset.id || '')
+    if (!id) return
+    // 先导航再关闭弹层：弹层卸载和 navigateTo 同一帧执行会被取消
+    wx.navigateTo({
+      url: `/pages/version-detail/index?id=${id}`,
+      success: () => this.setData({ versionVisible: false, pageLocked: false, versionMode: 'list' }),
+      fail: () => wx.showToast({ title: '版本详情打开失败', icon: 'none' }),
     })
-    request(`/resume/versions/${id}`)
-      .then(data => {
-        const items = (data.items || []).map(item => ({
-          id: item.id,
-          categoryText: categoryLabel(item.category),
-          title: item.title || '未命名能力',
-          content: item.content || '',
-          metrics: item.metrics || '',
-          tags: itemTags(item),
-        }))
-        this.setData({
-          versionLoading: false,
-          versionDetail: {
-            id: data.id,
-            name: data.name || '版本快照',
-            isDefault: !!data.is_default,
-            itemCount: Number(data.item_count) || items.length,
-            createdText: versionDate(data.created_at),
-            items,
-          },
-        })
-      })
-      .catch(err => {
-        this.setData({ versionLoading: false, versionVisible: false, pageLocked: false })
-        if (err.status === 401) {
-          clearTokens()
-          wx.reLaunch({ url: '/pages/login/index' })
-          return
-        }
-        wx.showToast({ title: err.message || '版本读取失败', icon: 'none' })
-      })
   },
 
   closeVersion() {

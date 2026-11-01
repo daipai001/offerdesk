@@ -12,6 +12,7 @@
     "pages/tasks/index",
     "pages/task-detail/index",
     "pages/resume/index",
+    "pages/version-detail/index",
     "pages/profile/index",
     "pages/export/index",
     "pages/me/index",

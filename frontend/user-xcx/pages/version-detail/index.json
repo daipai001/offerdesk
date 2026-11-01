@@ -1,0 +1,9 @@
+{
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "版本快照",
+  "backgroundColor": "#F1EFE8",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "state-card": "/components/state-card/index"
+  }
+}

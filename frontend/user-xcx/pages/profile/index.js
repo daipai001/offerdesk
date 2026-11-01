@@ -46,10 +46,10 @@ Page({
       offer_rate: 0,
       offer_rate_low: 0,
       offer_rate_high: 0,
-      interviewRateText: '样本不足',
-      interviewSampleText: '0/0',
-      offerRateText: '样本不足',
-      offerSampleText: '0/0',
+      interviewRateText: '—',
+      offerRateText: '—',
+      rateMeasured: false,
+      rateHint: '样本不足（0/10）：累计 10 条投递后才显示比率与置信区间。',
       familySampleEnough: false,
       top_families: [],
     },
@@ -125,14 +125,14 @@ Page({
     const behavior = Object.assign({}, raw)
     const matured = Number(behavior.matured_applications) || 0
     const enough = matured >= 10
-    behavior.interviewRateText = enough ? `${Number(behavior.interview_rate) || 0}%` : '样本不足'
-    behavior.offerRateText = enough ? `${Number(behavior.offer_rate) || 0}%` : '样本不足'
-    behavior.interviewSampleText = enough
-      ? `${behavior.matured_interviewed || 0}/${matured} · 95% CI ${behavior.interview_rate_low || 0}-${behavior.interview_rate_high || 0}%`
-      : `${behavior.matured_interviewed || 0}/${matured} · 累计 10 条后显示`
-    behavior.offerSampleText = enough
-      ? `${behavior.matured_offers || 0}/${matured} · 95% CI ${behavior.offer_rate_low || 0}-${behavior.offer_rate_high || 0}%`
-      : `${behavior.matured_offers || 0}/${matured} · 累计 10 条后显示`
+    // 样本不足时不把「样本不足」当成数值塞进大数字位：改用占位符 + 一行说明
+    behavior.rateMeasured = enough
+    behavior.interviewRateText = enough ? `${Number(behavior.interview_rate) || 0}%` : '—'
+    behavior.offerRateText = enough ? `${Number(behavior.offer_rate) || 0}%` : '—'
+    behavior.rateHint = enough
+      ? `样本 ${matured} 条 · 面试 95% CI ${behavior.interview_rate_low || 0}-${behavior.interview_rate_high || 0}%`
+        + ` · Offer 95% CI ${behavior.offer_rate_low || 0}-${behavior.offer_rate_high || 0}%`
+      : `样本不足（${matured}/10）：累计 10 条投递后才显示比率与置信区间。`
     behavior.familySampleEnough = (Number(behavior.applications) || 0) >= 10
     return behavior
   },
