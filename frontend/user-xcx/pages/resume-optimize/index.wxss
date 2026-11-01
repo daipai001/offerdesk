@@ -223,3 +223,116 @@ page {
   font-size: 21rpx;
   line-height: 1.65;
 }
+
+/* 缺口详情：让用户直接看到缺哪几条，再回能力库补证据 */
+.gap-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx solid var(--line);
+  color: var(--ink);
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.gap-toggle-arrow {
+  color: var(--muted);
+  font-size: 24rpx;
+}
+
+.gap-panel {
+  margin-top: 16rpx;
+  padding: 24rpx;
+}
+
+.gap-loading,
+.gap-error,
+.gap-empty {
+  padding: 12rpx 0;
+  color: var(--muted);
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.gap-error {
+  color: var(--red);
+}
+
+.gap-item {
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.gap-item:last-child {
+  border-bottom: 0;
+}
+
+.gap-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+}
+
+.gap-head .tag {
+  flex: 0 0 auto;
+  font-size: 20rpx;
+}
+
+.gap-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.gap-reason {
+  display: block;
+  margin-top: 8rpx;
+  color: var(--muted);
+  font-size: 21rpx;
+  line-height: 1.65;
+}
+
+.gap-evidence {
+  display: block;
+  margin-top: 6rpx;
+  color: var(--orange);
+  font-size: 20rpx;
+  line-height: 1.5;
+}
+
+.gap-unknown {
+  margin-top: 16rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx dashed var(--line);
+}
+
+.gap-unknown-title {
+  display: block;
+  color: var(--muted);
+  font-size: 21rpx;
+  line-height: 1.65;
+}
+
+.gap-unknown-item {
+  display: block;
+  margin-top: 6rpx;
+  color: var(--muted);
+  font-size: 21rpx;
+  line-height: 1.6;
+}
+
+.gap-empty-link {
+  display: block;
+  margin: 14rpx 0 16rpx;
+  color: var(--ink);
+  font-size: 23rpx;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 6rpx;
+}

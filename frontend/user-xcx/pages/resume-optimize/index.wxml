@@ -34,6 +34,31 @@
       <view class="card opt-summary">
         <text class="opt-summary-text">{{optimization.summary}}</text>
         <text class="tiny muted">引擎 {{optimization.engine}} · 共 {{suggestions.length}} 条建议</text>
+        <view class="gap-toggle" bindtap="toggleGaps">
+          <text>{{gapsVisible ? '收起缺口详情' : '查看缺口详情'}}{{gaps.length ? '（' + gaps.length + '）' : ''}}</text>
+          <text class="gap-toggle-arrow">{{gapsVisible ? '⌃' : '⌄'}}</text>
+        </view>
+      </view>
+
+      <view wx:if="{{gapsVisible}}" class="card gap-panel">
+        <view wx:if="{{gapLoading}}" class="gap-loading">正在读取缺口详情…</view>
+        <view wx:elif="{{gapError}}" class="gap-error" bindtap="loadGapDetails">{{gapError}}，点此重试</view>
+        <block wx:elif="{{gaps.length}}">
+          <view class="gap-item" wx:for="{{gaps}}" wx:key="id">
+            <view class="gap-head">
+              <text class="tag {{item.tone}}">{{item.judgementText}}</text>
+              <text class="gap-title">{{item.content}}</text>
+            </view>
+            <text wx:if="{{item.reason}}" class="gap-reason">{{item.reason}}</text>
+            <text wx:if="{{item.evidenceTitle}}" class="gap-evidence">现有证据：{{item.evidenceTitle}}</text>
+          </view>
+        </block>
+        <text wx:else class="gap-empty">这份报告没有需要补充的硬性缺口。</text>
+
+        <view wx:if="{{unknownGaps.length}}" class="gap-unknown">
+          <text class="gap-unknown-title">另有 {{unknownGaps.length}} 条软性要求，规则无法自动判断，需要你自己确认：</text>
+          <text wx:for="{{unknownGaps}}" wx:key="id" class="gap-unknown-item">· {{item.content}}</text>
+        </view>
       </view>
 
       <view wx:if="{{suggestions.length}}" class="section-title">
@@ -64,6 +89,7 @@
       <view wx:else class="card opt-empty">
         <text class="opt-empty-title">没有可安全改写的建议</text>
         <text class="sub">{{optimization.summary}}</text>
+        <text class="gap-empty-link" bindtap="toggleGaps">{{gapsVisible ? '收起缺口详情' : '查看具体缺哪几条 ›'}}</text>
         <button class="btn secondary" bindtap="goResume">先去补充能力证据</button>
       </view>
 

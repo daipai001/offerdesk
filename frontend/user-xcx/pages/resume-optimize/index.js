@@ -21,6 +21,11 @@ Page({
     optimization: null,
     suggestions: [],
     selectedIds: [],
+    gaps: [],
+    unknownGaps: [],
+    gapsVisible: false,
+    gapLoading: false,
+    gapError: '',
     versionName: '',
     setDefault: true,
     saving: false,
@@ -74,6 +79,7 @@ Page({
           suggestions,
           selectedIds: suggestions.map(item => item.id),
         })
+        this.loadGapDetails()
       })
       .catch(err => {
         this.setData({ loading: false })
@@ -88,6 +94,57 @@ Page({
         }
         this.setData({ error: err.message || '优化建议生成失败' })
       })
+  },
+
+  /**
+   * 拉取当前报告的具体缺口，供用户逐条对照补充证据。
+   * 只展示 PARTIAL / MISSING；UNKNOWN 是软性要求，单独提示人工确认。
+   */
+  loadGapDetails() {
+    if (!this.data.reportId || this.data.gapLoading) {
+      return Promise.resolve()
+    }
+    this.setData({ gapLoading: true, gapError: '' })
+    return request(`/reports/${this.data.reportId}`)
+      .then(report => {
+        const items = (report.items || []).map((item, index) => Object.assign({}, item, {
+          _order: index,
+        }))
+        const rank = { MISSING: 0, PARTIAL: 1 }
+        const gaps = items
+          .filter(item => item.judgement === 'MISSING' || item.judgement === 'PARTIAL')
+          .sort((a, b) => (rank[a.judgement] - rank[b.judgement]) || (a._order - b._order))
+          .map(item => ({
+            id: item.requirement_id || String(item._order),
+            content: item.content || '',
+            judgement: item.judgement,
+            judgementText: item.judgement === 'MISSING' ? '缺少证据' : '部分覆盖',
+            tone: item.judgement === 'MISSING' ? 'red' : 'orange',
+            reason: item.reason || '',
+            evidenceTitle: item.evidence_title || item.evidenceTitle || '',
+          }))
+        const unknownGaps = items
+          .filter(item => item.judgement === 'UNKNOWN')
+          .map(item => ({
+            id: item.requirement_id || String(item._order),
+            content: item.content || '',
+          }))
+        this.setData({ gapLoading: false, gaps, unknownGaps })
+      })
+      .catch(err => {
+        this.setData({
+          gapLoading: false,
+          gapError: err.message || '缺口详情加载失败',
+        })
+      })
+  },
+
+  toggleGaps() {
+    const next = !this.data.gapsVisible
+    this.setData({ gapsVisible: next })
+    if (next && !this.data.gaps.length && !this.data.gapLoading && !this.data.gapError) {
+      this.loadGapDetails()
+    }
   },
 
   toggleSuggestion(event) {
