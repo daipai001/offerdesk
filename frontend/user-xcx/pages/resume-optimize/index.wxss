@@ -421,6 +421,19 @@ page {
 
 .version-actions {
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.version-chevron {
+  color: var(--faint);
+  font-size: 30rpx;
+  line-height: 1;
+}
+
+.version-row-hover {
+  opacity: 0.65;
 }
 
 .version-tag {

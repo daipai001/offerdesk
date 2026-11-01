@@ -154,7 +154,7 @@
   close-text="取消"
   bind:close="closeVersionLimitSheet"
 >
-  <text class="version-sheet-hint">当前简历已有 3 个版本。当前版本和本次优化来源不能删除；删除一个历史版本后会自动继续生成定制版。删除只是归档，历史报告仍保留。</text>
+  <text class="version-sheet-hint">点版本行可查看完整内容；当前版本和本次优化来源不能删除；删除一个历史版本后会自动继续生成定制版。删除只是归档，历史报告仍保留。</text>
 
   <view wx:if="{{versionLoading}}" class="version-state">
     <state-card loading title="正在读取版本…" />
@@ -163,7 +163,14 @@
     <state-card title="{{versionError}}" action-text="重试" bind:action="openVersionLimitSheet" />
   </view>
   <view wx:else class="version-list">
-    <view class="version-row" wx:for="{{versions}}" wx:key="id">
+    <view
+      class="version-row"
+      wx:for="{{versions}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="previewVersion"
+      hover-class="version-row-hover"
+    >
       <view class="version-main">
         <text class="version-name">{{item.name}}</text>
         <text class="version-meta">{{item.itemCount}} 条能力 · {{item.createdText}}</text>
@@ -175,8 +182,9 @@
           wx:else
           class="version-delete"
           data-id="{{item.id}}"
-          bindtap="deleteVersionForOptimization"
+          catchtap="deleteVersionForOptimization"
         >{{versionDeletingId === item.id ? '删除中…' : '删除'}}</text>
+        <text class="version-chevron">›</text>
       </view>
     </view>
     <text wx:if="{{!versions.length}}" class="version-empty">没有可删除的版本。</text>

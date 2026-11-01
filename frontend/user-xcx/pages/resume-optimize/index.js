@@ -248,6 +248,14 @@ Page({
     this.setData({ versionSheetVisible: false })
   },
 
+  /** 先查看版本内容再决定删哪一个；预览页是只读的，不会改动当前版本。 */
+  previewVersion(event) {
+    if (this.data.versionDeletingId) return
+    const id = String(event.currentTarget.dataset.id || '')
+    if (!id) return
+    wx.navigateTo({ url: `/pages/version-detail/index?id=${id}&mode=preview` })
+  },
+
   deleteVersionForOptimization(event) {
     if (this.data.versionDeletingId) return
     const id = String(event.currentTarget.dataset.id || '')

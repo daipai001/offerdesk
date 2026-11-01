@@ -45,12 +45,18 @@
   </view>
 
   <view wx:if="{{!loading && !error}}" class="footer">
-    <text wx:if="{{detail.isDefault}}" class="footer-note">当前正在展示</text>
+    <block wx:if="{{previewMode}}">
+      <text class="footer-note">只读预览 · 返回上一页继续选择要删除的版本</text>
+      <button class="btn footer-btn" bindtap="goBack">返回选择版本</button>
+    </block>
     <block wx:else>
-      <button class="btn footer-btn" loading="{{busy}}" disabled="{{busy}}" bindtap="switchVersion">
-        切换到此版本（{{detail.itemCount}} 条）
-      </button>
-      <text class="delete-link" bindtap="deleteVersion">删除此版本</text>
+      <text wx:if="{{detail.isDefault}}" class="footer-note">当前正在展示</text>
+      <block wx:else>
+        <button class="btn footer-btn" loading="{{busy}}" disabled="{{busy}}" bindtap="switchVersion">
+          切换到此版本（{{detail.itemCount}} 条）
+        </button>
+        <text class="delete-link" bindtap="deleteVersion">删除此版本</text>
+      </block>
     </block>
   </view>
 </view>

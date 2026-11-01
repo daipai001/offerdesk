@@ -23,6 +23,7 @@ Page({
     error: '',
     id: '',
     busy: false,
+    previewMode: false,
     detail: {
       id: '',
       name: '',
@@ -37,6 +38,7 @@ Page({
     this.setData({
       id: options.id || '',
       contentTop: getContentTop(),
+      previewMode: options.mode === 'preview',
     })
   },
 
