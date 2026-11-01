@@ -46,6 +46,9 @@ Page({
     tone: 'neutral',
     gateItems: [],
     items: [],
+    scoreNotes: [],
+    showProfileAction: false,
+    tailoredResume: false,
     gaps: [],
     applicationId: '',
     aiAnalysis: null,
@@ -120,6 +123,23 @@ Page({
       evidenceText: item.evidence_title ? `证据：${item.evidence_title}` : '',
     }))
 
+    const unknownCount = items.filter(item => item.judgement === 'UNKNOWN').length
+    const unfinishedGates = gateItems.filter(item => item.judgement !== 'MET')
+    const tailoredResume = /定制/.test(report.resume_version_name || '')
+    const scoreNotes = []
+    if (capScore && unfinishedGates.length) {
+      const types = unfinishedGates
+        .map(item => `${item.type}（${item.judgementText}）`)
+        .join('、')
+      scoreNotes.push(`硬门槛「${types}」尚未完全满足，当前总分最高 ${capScore} 分。`)
+    }
+    if (unknownCount) {
+      scoreNotes.push(`还有 ${unknownCount} 条软性要求无法从简历文本自动验证，按「待确认」计，暂未算进要求覆盖。`)
+    }
+    if (tailoredResume) {
+      scoreNotes.push('AI 定制只调整已有证据的措辞，不会新增经历或技能；覆盖度没变时，分数不会因为措辞变化而提高。')
+    }
+
     this.setData({
       loading: false,
       error: '',
@@ -134,6 +154,9 @@ Page({
       gateItems,
       items,
       gaps: report.gaps || [],
+      scoreNotes,
+      showProfileAction: unfinishedGates.length > 0,
+      tailoredResume,
       applicationId: job.application_id || '',
     })
   },
@@ -310,6 +333,10 @@ Page({
       return
     }
     wx.showToast({ title: err.message || '操作失败', icon: 'none' })
+  },
+
+  goProfile() {
+    wx.navigateTo({ url: '/pages/profile/index' })
   },
 
   goBack() {

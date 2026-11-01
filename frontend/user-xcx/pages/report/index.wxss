@@ -166,6 +166,38 @@ page {
   font-size: 19rpx;
 }
 
+.score-explain {
+  margin-top: 18rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 16rpx;
+  background: rgba(21, 21, 21, 0.045);
+}
+
+.score-explain-title {
+  display: block;
+  margin-bottom: 8rpx;
+  color: var(--ink);
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.score-explain-line {
+  display: block;
+  color: var(--muted);
+  font-size: 19rpx;
+  line-height: 1.65;
+}
+
+.score-explain-link {
+  display: inline-block;
+  margin-top: 10rpx;
+  color: var(--ink);
+  font-size: 20rpx;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 5rpx;
+}
+
 .gate-card {
   padding: 4rpx 26rpx;
 }

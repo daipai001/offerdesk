@@ -48,6 +48,12 @@
 
         <text class="formula">匹配分 = 70% 要求覆盖 + 30% 门槛分（硬门槛 75% + 偏好 25%） · {{capText}}</text>
         <text wx:if="{{rawScore !== score}}" class="raw-score">原始分 {{rawScore}}，已按硬门槛封顶</text>
+
+        <view wx:if="{{scoreNotes.length}}" class="score-explain">
+          <text class="score-explain-title">分数说明</text>
+          <text wx:for="{{scoreNotes}}" wx:key="*this" class="score-explain-line">· {{item}}</text>
+          <text wx:if="{{showProfileAction}}" class="score-explain-link" bindtap="goProfile">去完善求职资料 ›</text>
+        </view>
       </view>
 
       <view class="section-title">

@@ -370,6 +370,11 @@ page {
 }
 
 /* 版本已满时，直接在当前页选择要归档的历史版本 */
+.score-hit-note {
+  display: block;
+  color: var(--orange);
+}
+
 .version-sheet-hint {
   display: block;
   margin: 10rpx 0 20rpx;
@@ -454,6 +459,15 @@ page {
   padding: 8rpx 0 8rpx 16rpx;
   color: var(--red);
   font-size: 22rpx;
+}
+
+.version-overwrite {
+  padding: 8rpx 0 8rpx 14rpx;
+  color: var(--ink);
+  font-size: 22rpx;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 5rpx;
 }
 
 .version-empty {

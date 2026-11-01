@@ -15,10 +15,10 @@
     <block wx:elif="{{accepted}}">
       <view class="card success-card">
         <text class="success-badge">✓</text>
-        <text class="display success-title">定制版已生成</text>
+        <text class="display success-title">{{accepted.overwritten ? '当前版本已更新' : '定制版已生成'}}</text>
         <text class="sub">{{accepted.name}} · {{accepted.item_count}} 条能力</text>
-        <text class="success-note">原版本和能力条目都没有被修改，新版本可以直接用于生成报告。</text>
-        <button class="btn cta-main" bindtap="goReport">用新版本重新生成报告</button>
+        <text class="success-note">{{accepted.overwritten ? '当前版本的内容已替换为本次改写，历史报告仍保留。' : '原版本和能力条目都没有被修改，新版本可以直接用于生成报告。'}}</text>
+        <button class="btn cta-main" bindtap="goReport">{{accepted.overwritten ? '用更新后的版本重新生成报告' : '用新版本重新生成报告'}}</button>
         <button class="btn secondary" bindtap="goResume">去能力库查看版本</button>
       </view>
     </block>
@@ -142,7 +142,8 @@
           disabled="{{saving || !selectedIds.length}}"
           bindtap="accept"
         >生成定制版 · {{selectedIds.length}}</button>
-        <text class="small-note">只会创建新版本，原版本和当前能力库保持不变。</text>
+        <text class="small-note">默认创建新版本；版本已满时，也可以选择覆盖当前版本。</text>
+        <text wx:if="{{gapLoaded && !gaps.length && suggestions.length}}" class="small-note score-hit-note">这些建议只改措辞，不会改变匹配分；提分需要补充待确认要求的经历证据。</text>
       </block>
     </block>
   </view>
@@ -150,11 +151,11 @@
 
 <bottom-sheet
   visible="{{versionSheetVisible}}"
-  title="选择要删除的版本"
+  title="版本已满，选择处理方式"
   close-text="取消"
   bind:close="closeVersionLimitSheet"
 >
-  <text class="version-sheet-hint">点版本行可查看完整内容；当前版本和本次优化来源不能删除；删除一个历史版本后会自动继续生成定制版。删除只是归档，历史报告仍保留。</text>
+  <text class="version-sheet-hint">点版本行可查看完整内容；可以覆盖当前版本，或删除一个历史版本。处理后会继续生成定制版；删除只是归档，历史报告仍保留。</text>
 
   <view wx:if="{{versionLoading}}" class="version-state">
     <state-card loading title="正在读取版本…" />
@@ -176,7 +177,14 @@
         <text class="version-meta">{{item.itemCount}} 条能力 · {{item.createdText}}</text>
       </view>
       <view class="version-actions">
-        <text wx:if="{{item.isDefault}}" class="version-tag">当前</text>
+        <block wx:if="{{item.isDefault}}">
+          <text class="version-tag">当前</text>
+          <text
+            class="version-overwrite"
+            data-id="{{item.id}}"
+            catchtap="overwriteCurrentVersion"
+          >{{saving ? '覆盖中…' : '覆盖'}}</text>
+        </block>
         <text wx:elif="{{item.isSource}}" class="version-tag source">本次来源</text>
         <text
           wx:else

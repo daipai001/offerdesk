@@ -187,26 +187,44 @@ Page({
     this.setData({ setDefault: event.detail.value })
   },
 
-  /** 接受选中建议：后端只生成新版本快照，不修改原能力条目。 */
+  /** 接受选中建议：默认创建新版本；传入 overwriteVersionId 时覆盖当前版本。 */
   accept() {
+    this.submitAccept('')
+  },
+
+  submitAccept(overwriteVersionId) {
     if (this.data.saving || !this.data.selectedIds.length || !this.data.optimization) return
+    const overwriteId = String(overwriteVersionId || '')
+    const overwriteVersion = overwriteId
+      ? this.data.versions.find(item => item.id === overwriteId) : null
     const name = (this.data.versionName || '').trim()
-    if (!name) {
+    if (!overwriteId && !name) {
       wx.showToast({ title: '请填写版本名', icon: 'none' })
       return
     }
+    const payload = {
+      target_version_name: overwriteVersion ? overwriteVersion.name : name,
+      selected_suggestion_ids: this.data.selectedIds,
+      set_default: overwriteVersion ? false : this.data.setDefault,
+    }
+    if (overwriteVersion) payload.overwrite_version_id = overwriteId
+
     this.setData({ saving: true })
     request(`/resume/optimizations/${this.data.optimization.id}/accept`, {
       method: 'POST',
-      data: {
-        target_version_name: name,
-        selected_suggestion_ids: this.data.selectedIds,
-        set_default: this.data.setDefault,
-      },
+      data: payload,
     })
       .then(version => {
-        this.setData({ saving: false, accepted: version })
-        wx.showToast({ title: '定制版已生成', icon: 'success' })
+        const accepted = Object.assign({}, version, { overwritten: !!overwriteVersion })
+        this.setData({
+          saving: false,
+          accepted,
+          versionSheetVisible: false,
+        })
+        wx.showToast({
+          title: overwriteVersion ? '当前版本已覆盖' : '定制版已生成',
+          icon: 'success',
+        })
       })
       .catch(err => {
         this.setData({ saving: false })
@@ -254,6 +272,24 @@ Page({
     const id = String(event.currentTarget.dataset.id || '')
     if (!id) return
     wx.navigateTo({ url: `/pages/version-detail/index?id=${id}&mode=preview` })
+  },
+
+  /** 版本已满但不想删历史版本时，用本次改写覆盖当前版本。 */
+  overwriteCurrentVersion(event) {
+    if (this.data.saving || this.data.versionDeletingId) return
+    const id = String(event.currentTarget.dataset.id || '')
+    const version = this.data.versions.find(item => item.id === id)
+    if (!id || !version || !version.isDefault) return
+    wx.showModal({
+      title: `覆盖 ${version.name}？`,
+      content: '当前版本的内容会替换为本次改写结果，版本名和版本数量不变；历史报告仍保留。此操作不能撤销。',
+      confirmText: '覆盖',
+      confirmColor: '#a83b35',
+      success: res => {
+        if (!res.confirm) return
+        this.submitAccept(id)
+      },
+    })
   },
 
   deleteVersionForOptimization(event) {

@@ -241,9 +241,18 @@ public class ResumeOptimizationService {
             throw new BizException(ErrorCode.INVALID_PARAM, "至少选择一条建议");
         }
 
-        String name = request.targetVersionName().trim();
-        if (name.length() > MAX_VERSION_NAME_LENGTH) {
-            throw new BizException(ErrorCode.INVALID_PARAM, "版本名最多 32 字");
+        Long overwriteVersionId = request.overwriteVersionId() == null
+                || request.overwriteVersionId().isBlank()
+                        ? null : parseId(request.overwriteVersionId(), "overwrite_version_id");
+        String name = null;
+        if (overwriteVersionId == null) {
+            if (request.targetVersionName() == null || request.targetVersionName().isBlank()) {
+                throw new BizException(ErrorCode.INVALID_PARAM, "新版本名不能为空");
+            }
+            name = request.targetVersionName().trim();
+            if (name.length() > MAX_VERSION_NAME_LENGTH) {
+                throw new BizException(ErrorCode.INVALID_PARAM, "版本名最多 32 字");
+            }
         }
 
         ResumeVersionEntity source = resumeMapper.findActiveVersion(userId, entity.sourceResumeVersionId);
@@ -253,19 +262,34 @@ public class ResumeOptimizationService {
         if (resumeMapper.lockResume(userId, source.resumeId) == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "来源简历不存在或已删除");
         }
-        if (resumeMapper.countVersions(userId, source.resumeId) >= ResumeService.MAX_VERSIONS) {
-            throw new BizException(ErrorCode.INVALID_PARAM,
-                    "每份简历最多 " + ResumeService.MAX_VERSIONS + " 个版本，请先删除一个历史版本再应用优化");
-        }
-        // 优化生成的新版本必须落到来源版本所属的那份简历下，避免跨简历混用版本名。
-        if (resumeMapper.countVersionsByName(userId, source.resumeId, name) > 0) {
-            throw new BizException(ErrorCode.DUPLICATE_RESOURCE, "版本名已存在，换一个名字");
+        ResumeVersionEntity overwriteTarget = null;
+        if (overwriteVersionId != null) {
+            overwriteTarget = resumeMapper.findActiveVersion(userId, overwriteVersionId);
+            if (overwriteTarget == null) {
+                throw new BizException(ErrorCode.NOT_FOUND, "要覆盖的简历版本不存在或所属简历已删除");
+            }
+            if (!overwriteTarget.resumeId.equals(source.resumeId)) {
+                throw new BizException(ErrorCode.INVALID_PARAM, "只能覆盖同一份简历下的版本");
+            }
+            if (!Boolean.TRUE.equals(overwriteTarget.isDefault)) {
+                throw new BizException(ErrorCode.INVALID_PARAM, "只能覆盖当前正在展示的版本");
+            }
+        } else {
+            if (resumeMapper.countVersions(userId, source.resumeId) >= ResumeService.MAX_VERSIONS) {
+                throw new BizException(ErrorCode.INVALID_PARAM,
+                        "每份简历最多 " + ResumeService.MAX_VERSIONS + " 个版本，请先删除一个历史版本再应用优化");
+            }
+            // 优化生成的新版本必须落到来源版本所属的那份简历下，避免跨简历混用版本名。
+            if (resumeMapper.countVersionsByName(userId, source.resumeId, name) > 0) {
+                throw new BizException(ErrorCode.DUPLICATE_RESOURCE, "版本名已存在，换一个名字");
+            }
         }
         JsonNode snapshot = readTree(source.itemSnapshot);
         if (snapshot == null || !snapshot.isArray()) {
             throw new BizException(ErrorCode.INTERNAL_ERROR, "来源版本快照不可解析");
         }
         ArrayNode items = (ArrayNode) snapshot;
+        int applied = 0;
         for (ResumeOptimizationVO.Suggestion suggestion : selected) {
             ObjectNode target = findItem(items, suggestion.resumeItemId());
             if (target == null) {
@@ -275,33 +299,49 @@ public class ResumeOptimizationService {
             target.put("content", proposed);
             target.put("updated_at", LocalDateTime.now(USER_ZONE)
                     .atZone(USER_ZONE).withZoneSameInstant(ZoneOffset.UTC).toString());
+            applied++;
+        }
+        if (overwriteTarget != null && applied != selected.size()) {
+            throw new BizException(ErrorCode.INVALID_PARAM,
+                    "当前版本与本次优化来源不一致，无法覆盖；请先切换到来源版本再操作");
         }
 
         boolean setDefault = Boolean.TRUE.equals(request.setDefault());
-        ResumeVersionEntity version = new ResumeVersionEntity();
-        version.userId = userId;
-        version.resumeId = source.resumeId;
-        version.name = name;
-        version.itemSnapshot = writeJson(items);
-        // 优化版本先作为历史版本落库；需要立即使用时，再走统一的「切换版本」加载内容。
-        version.isDefault = false;
-        resumeMapper.insertVersion(version);
-        resumeMapper.touchResume(userId, source.resumeId);
+        String snapshotJson = writeJson(items);
+        ResumeVersionVO savedVersion;
+        long savedVersionId;
+        if (overwriteTarget != null) {
+            // 覆盖当前版本：版本 id/名称保持不变，快照和能力库同步替换，不新增版本。
+            savedVersion = resumeService.overwriteVersionSnapshot(overwriteTarget.id, snapshotJson);
+            savedVersionId = overwriteTarget.id;
+        } else {
+            ResumeVersionEntity version = new ResumeVersionEntity();
+            version.userId = userId;
+            version.resumeId = source.resumeId;
+            version.name = name;
+            version.itemSnapshot = snapshotJson;
+            // 优化版本先作为历史版本落库；需要立即使用时，再走统一的「切换版本」加载内容。
+            version.isDefault = false;
+            resumeMapper.insertVersion(version);
+            resumeMapper.touchResume(userId, source.resumeId);
+            if (setDefault) {
+                resumeService.switchVersion(version.id);
+            }
+            ResumeVersionEntity saved = resumeMapper.findVersion(userId, version.id);
+            savedVersion = new ResumeVersionVO(
+                    Long.toString(saved.id),
+                    saved.name,
+                    Boolean.TRUE.equals(saved.isDefault),
+                    items.size(),
+                    toOffset(saved.createdAt));
+            savedVersionId = saved.id;
+        }
 
         String selectedJson = writeJson(new ArrayList<>(selectedIds));
-        if (optimizationMapper.markAccepted(userId, id, version.id, selectedJson) == 0) {
+        if (optimizationMapper.markAccepted(userId, id, savedVersionId, selectedJson) == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "优化任务已被处理");
         }
-        if (setDefault) {
-            resumeService.switchVersion(version.id);
-        }
-        ResumeVersionEntity saved = resumeMapper.findVersion(userId, version.id);
-        return new ResumeVersionVO(
-                Long.toString(saved.id),
-                saved.name,
-                Boolean.TRUE.equals(saved.isDefault),
-                items.size(),
-                toOffset(saved.createdAt));
+        return savedVersion;
     }
 
     private MatchReportEntity resolveReport(long userId, long jobId, long sourceVersionId, String reportId) {

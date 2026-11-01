@@ -497,6 +497,34 @@ public class ResumeService {
         return toVersionVO(resumeMapper.findVersion(userId, versionId));
     }
 
+    /**
+     * 原地覆盖指定版本的快照，不新增版本。
+     *
+     * <p>用于岗位定制时「覆盖当前版本」：版本 id、名称和创建时间保持不变；如果覆盖的是
+     * 当前正在展示的版本，同时把能力库条目替换成新快照，保证页面看到的内容与版本一致。
+     * 历史报告保存的是自己的快照，不受影响。</p>
+     */
+    @Transactional
+    public ResumeVersionVO overwriteVersionSnapshot(long versionId, String snapshotJson) {
+        long userId = RequestContext.requireUserId();
+        ResumeVersionEntity target = resumeMapper.findActiveVersion(userId, versionId);
+        if (target == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "简历版本不存在或所属简历已删除");
+        }
+        if (resumeMapper.lockResume(userId, target.resumeId) == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "简历不存在或已删除");
+        }
+        if (resumeMapper.updateVersionSnapshot(userId, versionId, snapshotJson) == 0) {
+            throw new BizException(ErrorCode.NOT_FOUND, "简历版本不存在或已删除");
+        }
+        if (Boolean.TRUE.equals(target.isDefault)) {
+            resumeMapper.softDeleteItemsByResume(userId, target.resumeId);
+            insertSnapshotItems(userId, target.resumeId, parseSnapshotItems(snapshotJson));
+        }
+        resumeMapper.touchResume(userId, target.resumeId);
+        return toVersionVO(resumeMapper.findVersion(userId, versionId));
+    }
+
     /** 新建版本：复制当前能力库到一个新版本，并设为当前/匹配版本；最多 3 个。 */
     @Transactional
     public ResumeVersionVO createVersion() {

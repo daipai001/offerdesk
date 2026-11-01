@@ -173,6 +173,48 @@ class ResumeServiceTest {
     }
 
     @Test
+    void overwriteCurrentVersionReplacesSnapshotAndItems() throws Exception {
+        String updatedSnapshot = snapshot(
+                Map.of("id", "1", "category", "PROJECT", "title", "改写项目", "content", "改写内容"));
+        ResumeVersionEntity current = version(79L, 1L, "定制版", updatedSnapshot, true);
+        when(resumeMapper.findActiveVersion(9L, 79L)).thenReturn(current);
+        when(resumeMapper.lockResume(9L, 1L)).thenReturn(1L);
+        when(resumeMapper.updateVersionSnapshot(eq(9L), eq(79L), anyString())).thenReturn(1);
+        when(resumeMapper.insertItem(any())).thenAnswer(invocation -> {
+            ResumeItemEntity item = invocation.getArgument(0);
+            item.id = 300L;
+            return 1;
+        });
+        when(resumeMapper.findVersion(9L, 79L)).thenReturn(current);
+
+        ResumeVersionVO result = resumeService.overwriteVersionSnapshot(79L, updatedSnapshot);
+
+        assertEquals("79", result.id());
+        assertEquals("定制版", result.name());
+        verify(resumeMapper).updateVersionSnapshot(eq(9L), eq(79L), eq(updatedSnapshot));
+        verify(resumeMapper).softDeleteItemsByResume(9L, 1L);
+        verify(resumeMapper, times(1)).insertItem(any());
+        verify(resumeMapper, never()).insertVersion(any());
+        verify(resumeMapper).touchResume(9L, 1L);
+    }
+
+    @Test
+    void overwriteVersionKeepsItemsWhenTargetIsNotCurrent() throws Exception {
+        String updatedSnapshot = "[]";
+        ResumeVersionEntity historical = version(80L, 1L, "v2", updatedSnapshot, false);
+        when(resumeMapper.findActiveVersion(9L, 80L)).thenReturn(historical);
+        when(resumeMapper.lockResume(9L, 1L)).thenReturn(1L);
+        when(resumeMapper.updateVersionSnapshot(eq(9L), eq(80L), anyString())).thenReturn(1);
+        when(resumeMapper.findVersion(9L, 80L)).thenReturn(historical);
+
+        resumeService.overwriteVersionSnapshot(80L, updatedSnapshot);
+
+        verify(resumeMapper).updateVersionSnapshot(eq(9L), eq(80L), eq(updatedSnapshot));
+        verify(resumeMapper, never()).softDeleteItemsByResume(anyLong(), anyLong());
+        verify(resumeMapper, never()).insertItem(any());
+    }
+
+    @Test
     void createVersionRejectsWhenThreeVersionsExist() {
         when(resumeMapper.findCurrentResume(9L)).thenReturn(resume(1L));
         when(resumeMapper.lockResume(9L, 1L)).thenReturn(1L);
