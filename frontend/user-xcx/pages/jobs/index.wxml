@@ -179,6 +179,7 @@
             placeholder=""
             bindinput="onJdInput"
             fixed="{{true}}"
+            adjust-position="{{false}}"
             cursor-spacing="24"
             show-confirm-bar="{{false}}"
             disable-default-padding="{{true}}"

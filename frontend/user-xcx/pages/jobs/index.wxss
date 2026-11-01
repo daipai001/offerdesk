@@ -334,8 +334,8 @@ page {
   padding: 0;
   border: 0;
   background: transparent;
-  /* 字号不小于 32rpx（16px），避免 iOS 聚焦时自动放大页面导致整页发虚 */
-  font-size: 32rpx;
+  /* 字号大于 16px，并用 adjust-position=false，避免 iOS 聚焦时缩放页面导致整页发虚 */
+  font-size: 36rpx;
   line-height: 1.7;
   box-sizing: border-box;
 }
@@ -347,7 +347,7 @@ page {
   top: 0;
   right: 0;
   color: #a9aaa4;
-  font-size: 32rpx;
+  font-size: 36rpx;
   line-height: 1.7;
   pointer-events: none;
   user-select: none;
