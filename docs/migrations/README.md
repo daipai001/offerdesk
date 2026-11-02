@@ -50,3 +50,18 @@ backend/scripts/migrate.ps1 -Mysql 'C:\Program Files\MySQL\MySQL Server 8.4\bin\
 ```
 
 脚本使用 `schema_migrations` 表记录执行历史。生产环境建议由 CI/CD 在发布前执行，并保留数据库备份。
+
+## 演示数据（手动，不参与自动迁移）
+
+`docs/migrations/manual/seed-demo-data.sql` 用于本地演示库：
+
+- 给测试账号补求职画像（默认 user 58，目标城市广州）；
+- 补一版已发布的岗位族规则和技能别名规则；
+- 只补缺失数据，不覆盖已有画像，可重复执行。
+
+PowerShell 直接用管道会按控制台编码转换中文，导致规则关键词变成 `??`。请用 `cmd` 重定向执行：
+
+```powershell
+$mysql = 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe'
+cmd /c "`"$mysql`" --user=root --password=<密码> --database=offerdesk --default-character-set=utf8mb4 < `"docs/migrations/manual/seed-demo-data.sql`""
+```
