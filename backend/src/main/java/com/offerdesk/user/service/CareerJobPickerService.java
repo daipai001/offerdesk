@@ -13,6 +13,7 @@ import com.offerdesk.user.vo.CareerFamilyOptionVO;
 import com.offerdesk.user.vo.CareerJobOptionVO;
 import com.offerdesk.user.vo.CareerJobOptionsVO;
 import com.offerdesk.user.vo.CareerRecommendationVO;
+import com.offerdesk.user.vo.CareerRecommendedJobsVO;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -48,8 +49,7 @@ public class CareerJobPickerService {
         this.careerJobRecommendationService = careerJobRecommendationService;
     }
 
-    public CareerJobOptionsVO options(String familyCode, String directionCode, String q) {
-        long userId = RequestContext.requireUserId();
+    public CareerJobOptionsVO options(String familyCode, String directionCode, String q) {        long userId = RequestContext.requireUserId();
         String familyFilter = blankToNull(familyCode);
         String directionFilter = blankToNull(directionCode);
         String query = blankToNull(q);
@@ -148,6 +148,20 @@ public class CareerJobPickerService {
 
         return new CareerJobOptionsVO(List.copyOf(families), List.copyOf(jobOptions),
                 familyFilter, directionFilter, jobOptions.size());
+    }
+
+    /** 单方向推荐岗位：复用三级选择器的分类和推荐动作。 */
+    public CareerRecommendedJobsVO recommended(String directionCode) {
+        String code = blankToNull(directionCode);
+        if (code == null) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "缺少方向编码");
+        }
+        CareerDirectionRow direction = careerMarketMapper.findDirection(code);
+        if (direction == null || direction.parentCode == null) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "方向不存在");
+        }
+        CareerJobOptionsVO options = options(null, code, null);
+        return new CareerRecommendedJobsVO(direction.code, direction.name, options.jobs());
     }
 
     private static CareerJobOptionVO toVO(JobWithClassification item,

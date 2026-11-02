@@ -400,23 +400,22 @@ public class CareerDirectionMatchService {
         if (userLevel == 0 || jobs.isEmpty()) {
             return 0.5;
         }
-        boolean unknown = false;
+        boolean known = false;
         int best = 3;
         for (ClassifiedJob item : jobs) {
             int jobLevel = seniorityLevel(item.classification().seniority());
-            if (jobLevel == 0) {
-                unknown = true;
-            } else {
+            if (jobLevel > 0) {
+                known = true;
                 best = Math.min(best, Math.abs(jobLevel - userLevel));
             }
+        }
+        if (!known) {
+            return 0.5;
         }
         if (best == 0) {
             return 1.0;
         }
-        if (best <= 1) {
-            return unknown ? 0.7 : 0.5;
-        }
-        return 0.3;
+        return best <= 1 ? 0.6 : 0.3;
     }
 
     private static int seniorityLevel(String value) {

@@ -3096,6 +3096,36 @@
         }
       }
     },
+    "/api/v1/career/jobs": {
+      "get": {
+        "tags": [
+          "career-controller"
+        ],
+        "operationId": "recommendedJobs",
+        "parameters": [
+          {
+            "name": "direction",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerRecommendedJobsVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/career/job-options": {
       "get": {
         "tags": [
@@ -6984,7 +7014,7 @@
           }
         }
       },
-      "ApiResponseCareerJobOptionsVO": {
+      "ApiResponseCareerRecommendedJobsVO": {
         "type": "object",
         "properties": {
           "code": {
@@ -6995,50 +7025,10 @@
             "type": "string"
           },
           "data": {
-            "$ref": "#/components/schemas/CareerJobOptionsVO"
+            "$ref": "#/components/schemas/CareerRecommendedJobsVO"
           },
           "request_id": {
             "type": "string"
-          }
-        }
-      },
-      "CareerDirectionOptionVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "job_count": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
-      "CareerFamilyOptionVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "job_count": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pending_count": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "directions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CareerDirectionOptionVO"
-            }
           }
         }
       },
@@ -7095,6 +7085,81 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "CareerRecommendedJobsVO": {
+        "type": "object",
+        "properties": {
+          "direction_code": {
+            "type": "string"
+          },
+          "direction_name": {
+            "type": "string"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerJobOptionVO"
+            }
+          }
+        }
+      },
+      "ApiResponseCareerJobOptionsVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CareerJobOptionsVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerDirectionOptionVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "job_count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CareerFamilyOptionVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "job_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pending_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "directions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerDirectionOptionVO"
             }
           }
         }

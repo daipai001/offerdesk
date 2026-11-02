@@ -93,7 +93,7 @@
 - [x] `GET /api/v1/career/directions`
 - [x] `GET /api/v1/career/directions/{code}/capabilities`
 - [x] `GET /api/v1/career/job-options?family=...&direction=...&q=...`
-- [ ] `GET /api/v1/career/jobs?direction=...`
+- [x] `GET /api/v1/career/jobs?direction=...`
 - [x] `POST /api/v1/career/feedback`
 - [x] 更新 OpenAPI 契约（`docs/contracts/openapi-*.json`）；Word 接口文档待页面完成后统一生成
 - 验证：用户只能访问自己的画像；无样本/无简历时返回明确空态；契约与实现一致

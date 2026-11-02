@@ -12,6 +12,7 @@ import com.offerdesk.user.vo.CareerDirectionTreeVO;
 import com.offerdesk.user.vo.CareerFeedbackVO;
 import com.offerdesk.user.vo.CareerJobOptionsVO;
 import com.offerdesk.user.vo.CareerRecommendationVO;
+import com.offerdesk.user.vo.CareerRecommendedJobsVO;
 import com.offerdesk.user.vo.UserCapabilityProfileVO;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -78,5 +79,11 @@ public class CareerController {
             @RequestParam(value = "direction", required = false) String direction,
             @RequestParam(value = "q", required = false) String q) {
         return ApiResponse.ok(careerJobPickerService.options(family, direction, q));
+    }
+
+    @GetMapping("/jobs")
+    public ApiResponse<CareerRecommendedJobsVO> recommendedJobs(
+            @RequestParam("direction") String direction) {
+        return ApiResponse.ok(careerJobPickerService.recommended(direction));
     }
 }
