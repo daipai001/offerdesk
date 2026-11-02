@@ -62,4 +62,3 @@ class TaskServiceTest {
         taskService.update(1L, new TaskUpdateRequest("SKIP", null, null, null));
     }
 }
-
