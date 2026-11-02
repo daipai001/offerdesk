@@ -21,6 +21,15 @@ INSERT IGNORE INTO user_profiles
 VALUES
     (@user_id, 3.0, 'BACHELOR', JSON_ARRAY('广州'), NULL, JSON_ARRAY('技术'), 'MID');
 
+-- 已有画像但字段为空时只补空值，不覆盖用户已经填写的资料。
+UPDATE user_profiles
+SET years_experience = COALESCE(years_experience, 3.0),
+    highest_degree = COALESCE(highest_degree, 'BACHELOR'),
+    target_cities = COALESCE(target_cities, JSON_ARRAY('广州')),
+    target_families = COALESCE(target_families, JSON_ARRAY('技术')),
+    seniority = COALESCE(seniority, 'MID')
+WHERE user_id = @user_id;
+
 -- 2. 岗位族基础规则（v1，已发布）
 INSERT INTO rule_versions
     (rule_type, version, version_no, status, rule_count, note, snapshot, diff,
