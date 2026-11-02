@@ -41,6 +41,8 @@ public class AiAnalysisService {
     private static final int MAX_REPORT_ITEMS = 30;
     private static final int MAX_RESUME_ITEMS = 20;
     private static final int MAX_ITEM_CHARS = 300;
+    /** 摘要 + 优势/风险/行动建议的完整 JSON，1600 tokens 容易被截断。 */
+    private static final int ANALYSIS_MAX_TOKENS = 4096;
     private static final String SYSTEM_PROMPT = """
             你是求职投递分析助手，只输出一个 JSON 对象，不要 markdown、不要解释。
             JSON 结构：{"summary":string,"strengths":[string],"risks":[string],"actions":[string]}
@@ -102,7 +104,8 @@ public class AiAnalysisService {
                 : resumeMapper.findVersion(userId, report.resumeVersionId);
 
         String userPrompt = buildPrompt(userId, report, job, version);
-        String output = aiClient.complete(SYSTEM_PROMPT, userPrompt, aiClient.maxTokens());
+        String output = aiClient.complete(SYSTEM_PROMPT, userPrompt,
+                Math.max(aiClient.maxTokens(), ANALYSIS_MAX_TOKENS));
         Analysis analysis = parseAnalysis(output);
         if (analysis.isEmpty()) {
             throw new BizException(ErrorCode.MODEL_UNAVAILABLE, "AI 未返回有效分析，请稍后重试");

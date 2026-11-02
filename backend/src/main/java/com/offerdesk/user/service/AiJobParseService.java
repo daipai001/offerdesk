@@ -30,6 +30,8 @@ public class AiJobParseService {
     private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final int MAX_REQUIREMENTS = 30;
     private static final int MAX_JD_CHARS = 8000;
+    /** 最多 30 条要求的完整 JSON 很容易超过全局 1600 tokens，单独留足输出预算。 */
+    private static final int JD_PARSE_MAX_TOKENS = 4096;
     private static final Set<String> REQ_TYPES = Set.of("EDUCATION", "EXPERIENCE", "SKILL", "OTHER");
     private static final String SYSTEM_PROMPT = """
             你是招聘 JD 结构化解析器，只输出一个 JSON 对象，不要 markdown、不要解释。
@@ -78,7 +80,8 @@ public class AiJobParseService {
         String userPrompt = "岗位标题提示：" + (titleHint == null || titleHint.isBlank() ? "无" : titleHint)
                 + "\nJD 原文：\n" + text;
         JsonNode node = aiClient.readJson(
-                aiClient.complete(SYSTEM_PROMPT, userPrompt, properties.getMaxTokens()));
+                aiClient.complete(SYSTEM_PROMPT, userPrompt,
+                        Math.max(properties.getMaxTokens(), JD_PARSE_MAX_TOKENS)));
 
         String company = textOf(node, "company", 128);
         String title = textOf(node, "title", 200);
