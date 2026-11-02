@@ -1,0 +1,517 @@
+package com.offerdesk.user.service;
+
+import com.offerdesk.user.entity.CapabilityAliasEntity;
+import com.offerdesk.user.entity.CareerTitleClusterEntity;
+import com.offerdesk.user.entity.JobEntity;
+import com.offerdesk.user.entity.JobMarketSampleRow;
+import com.offerdesk.user.entity.RequirementEntity;
+import com.offerdesk.user.mapper.CareerMarketMapper;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * 公共岗位能力库的写入与回填。
+ *
+ * <p>输入是已完成解析的用户岗位，输出只保留去标识化样本：岗位标题、公司、城市、
+ * 薪资、职业大类/方向与归一化能力。公共表不保存 user_id、岗位 ID 或原始 JD。
+ *
+ * <p>去重键优先使用 jobs.dedupe_hash；同一份 JD 无论被多少用户导入，只会形成
+ * 一条 job_market_samples。没有 dedupe_hash 的旧数据用公司 + 标题 + 城市兜底。
+ */
+@Service
+public class CareerMarketService {
+
+    private static final Logger log = LoggerFactory.getLogger(CareerMarketService.class);
+    private static final int MAX_TITLE_LENGTH = 200;
+    private static final int MAX_CLUSTER_KEY_LENGTH = 320;
+    private static final Set<String> FAMILY_CODES = Set.of(
+            "TECH", "PRODUCT_DESIGN", "OPERATIONS", "MARKETING_SALES", "CORPORATE",
+            "SUPPLY_CHAIN", "EDUCATION_HEALTH", "FINANCE", "OTHER");
+    private static final Map<String, String> DIRECTION_FAMILY = Map.of(
+            "BACKEND", "TECH",
+            "FULLSTACK", "TECH",
+            "FRONTEND", "TECH",
+            "AI_APP", "TECH",
+            "DATA_ENGINEER", "TECH",
+            "DATA_ANALYST", "TECH",
+            "TEST_DEV", "TECH",
+            "PRODUCT", "PRODUCT_DESIGN",
+            "OPERATION", "OPERATIONS");
+
+    private static final List<String> SENIORITY_TOKENS = List.of(
+            "高级", "资深", "初级", "中级", "校招", "社招", "急聘", "急招",
+            "兼职", "全职", "远程", "长期", "短期");
+
+    private final CareerMarketMapper careerMarketMapper;
+    private final TransactionTemplate transactionTemplate;
+
+    public CareerMarketService(CareerMarketMapper careerMarketMapper,
+            PlatformTransactionManager transactionManager) {
+        this.careerMarketMapper = careerMarketMapper;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+    }
+
+    /**
+     * 岗位解析完成后写入公共库。调用方负责吞掉异常，公共库失败不能影响私人岗位解析。
+     */
+    public IngestResult ingestParsedJob(long jobId) {
+        IngestResult result = transactionTemplate.execute(status -> ingest(jobId));
+        return result == null ? IngestResult.skipped(jobId) : result;
+    }
+
+    /**
+     * 回填所有已解析岗位。单个岗位失败不影响其他岗位，返回实际写入与失败数量。
+     */
+    public RebuildResult rebuildAll() {
+        List<JobEntity> jobs = careerMarketMapper.listParsedJobs();
+        int ingested = 0;
+        int skipped = 0;
+        int failed = 0;
+        for (JobEntity job : jobs) {
+            try {
+                IngestResult result = ingestParsedJob(job.id);
+                if (result.ingested()) {
+                    ingested++;
+                } else {
+                    skipped++;
+                }
+            } catch (RuntimeException ex) {
+                failed++;
+                log.warn("career market ingest failed, job_id={}: {}", job.id, ex.getMessage());
+            }
+        }
+        // 全量回填时同步清理没有样本的旧标题簇，并重算所有簇的统计。
+        for (Long clusterId : careerMarketMapper.listClusterIds()) {
+            refreshCluster(clusterId);
+        }
+        return new RebuildResult(jobs.size(), ingested, skipped, failed,
+                careerMarketMapper.countClusters(), careerMarketMapper.countAllActiveSamples());
+    }
+
+    private IngestResult ingest(long jobId) {
+        JobEntity job = careerMarketMapper.findParsedJob(jobId);
+        if (job == null || blank(job.title)) {
+            return IngestResult.skipped(jobId);
+        }
+
+        String title = truncate(job.title.trim(), MAX_TITLE_LENGTH);
+        String normalizedTitle = normalizeTitle(title);
+        if (normalizedTitle.isBlank()) {
+            return IngestResult.skipped(jobId);
+        }
+
+        Classification classification = classify(title, job.jobFamily);
+        String sourceHash = sourceHash(job, title);
+        String clusterKey = truncate(classification.familyCode() + "|"
+                + (classification.directionCode() == null ? "" : classification.directionCode())
+                + "|" + normalizedTitle, MAX_CLUSTER_KEY_LENGTH);
+
+        CareerTitleClusterEntity cluster = careerMarketMapper.findCluster(clusterKey);
+        if (cluster == null) {
+            CareerTitleClusterEntity created = new CareerTitleClusterEntity();
+            created.familyCode = classification.familyCode();
+            created.directionCode = classification.directionCode();
+            created.clusterKey = clusterKey;
+            created.canonicalTitle = title;
+            created.sampleCount = 0;
+            created.confidence = BigDecimal.ZERO;
+            created.status = "ACTIVE";
+            try {
+                careerMarketMapper.insertCluster(created);
+                cluster = created;
+            } catch (DuplicateKeyException ex) {
+                cluster = careerMarketMapper.findCluster(clusterKey);
+                if (cluster == null) {
+                    throw ex;
+                }
+            }
+        }
+
+        Long previousClusterId = careerMarketMapper.findSampleClusterId(sourceHash);
+        JobMarketSampleRow sample = new JobMarketSampleRow();
+        sample.clusterId = cluster.id;
+        sample.sourceHash = sourceHash;
+        sample.normalizedTitle = normalizedTitle;
+        sample.company = truncateOrNull(job.company, 128);
+        sample.city = truncateOrNull(job.city, 64);
+        sample.salaryRange = truncateOrNull(job.salaryRange, 64);
+        sample.familyCode = classification.familyCode();
+        sample.directionCode = classification.directionCode();
+        sample.seniority = classification.seniority();
+
+        Long sampleId;
+        if (previousClusterId == null) {
+            try {
+                careerMarketMapper.insertSample(sample);
+                sampleId = sample.id;
+            } catch (DuplicateKeyException ex) {
+                // 并发导入同一份 JD：唯一键兜底，转成更新已有样本。
+                careerMarketMapper.updateSample(sample);
+                sampleId = careerMarketMapper.findSampleId(sourceHash);
+            }
+        } else {
+            careerMarketMapper.updateSample(sample);
+            sampleId = careerMarketMapper.findSampleId(sourceHash);
+        }
+        if (sampleId == null) {
+            return IngestResult.skipped(jobId);
+        }
+
+        Map<Long, Integer> capabilities = extractCapabilities(
+                careerMarketMapper.listRequirementsByJob(jobId));
+        careerMarketMapper.deleteSampleCapabilities(sampleId);
+        for (Map.Entry<Long, Integer> entry : capabilities.entrySet()) {
+            careerMarketMapper.insertSampleCapability(sampleId, entry.getKey(), entry.getValue());
+        }
+
+        refreshCluster(cluster.id);
+        if (previousClusterId != null && previousClusterId.longValue() != cluster.id.longValue()) {
+            refreshCluster(previousClusterId);
+        }
+        return new IngestResult(jobId, cluster.id, sampleId, capabilities.size(), true);
+    }
+
+    /** 重新计算标题簇的能力频率、分层、样本量和置信度。 */
+    private void refreshCluster(long clusterId) {
+        int sampleCount = careerMarketMapper.countActiveSamples(clusterId);
+        careerMarketMapper.deleteClusterCapabilities(clusterId);
+        if (sampleCount == 0) {
+            careerMarketMapper.deleteEmptyCluster(clusterId);
+            return;
+        }
+        careerMarketMapper.recomputeClusterCapabilities(clusterId);
+        BigDecimal confidence = BigDecimal.valueOf(sampleCount / (sampleCount + 10.0))
+                .setScale(4, RoundingMode.HALF_UP);
+        LocalDateTime lastSeenAt = careerMarketMapper.latestSeenAt(clusterId);
+        careerMarketMapper.updateClusterSummary(clusterId, sampleCount, confidence, lastSeenAt);
+    }
+
+    // ------------------------------------------------------------------
+    // 能力抽取
+    // ------------------------------------------------------------------
+
+    private Map<Long, Integer> extractCapabilities(List<RequirementEntity> requirements) {
+        if (requirements == null || requirements.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Integer> result = new LinkedHashMap<>();
+        List<AliasMatcher> matchers = buildMatchers();
+        for (RequirementEntity requirement : requirements) {
+            if (requirement == null || blank(requirement.content)) {
+                continue;
+            }
+            String spaced = spacedText(requirement.content);
+            String compact = compactText(requirement.content);
+            int importance = requirement.weight != null && requirement.weight >= 3 ? 3 : 1;
+            for (AliasMatcher matcher : matchers) {
+                if (matcher.matches(spaced, compact)) {
+                    result.merge(matcher.capabilityId(), importance, Math::max);
+                }
+            }
+        }
+        return result;
+    }
+
+    private List<AliasMatcher> buildMatchers() {
+        Map<String, Long> index = new HashMap<>();
+        for (CapabilityAliasEntity alias : careerMarketMapper.listAliases()) {
+            addAlias(index, alias.normalizedAlias, alias.capabilityId);
+            addAlias(index, alias.name, alias.capabilityId);
+        }
+        for (CapabilityAliasEntity capability : careerMarketMapper.listCapabilities()) {
+            addAlias(index, capability.normalizedAlias, capability.capabilityId);
+            addAlias(index, capability.name, capability.capabilityId);
+        }
+        List<AliasMatcher> matchers = new ArrayList<>();
+        for (Map.Entry<String, Long> entry : index.entrySet()) {
+            AliasMatcher matcher = AliasMatcher.of(entry.getKey(), entry.getValue());
+            if (matcher != null) {
+                matchers.add(matcher);
+            }
+        }
+        matchers.sort(Comparator.comparingInt(AliasMatcher::length).reversed());
+        return matchers;
+    }
+
+    private void addAlias(Map<String, Long> index, String alias, Long capabilityId) {
+        if (blank(alias) || capabilityId == null) {
+            return;
+        }
+        String key = alias.trim().toLowerCase(Locale.ROOT);
+        if (key.length() >= 2) {
+            index.putIfAbsent(key, capabilityId);
+        }
+    }
+
+    private record AliasMatcher(Long capabilityId, String compact, String spaced,
+            Pattern asciiPattern, int length) {
+
+        static AliasMatcher of(String alias, Long capabilityId) {
+            String compact = compactText(alias);
+            if (compact.isBlank()) {
+                return null;
+            }
+            String spaced = spacedText(alias);
+            boolean ascii = compact.matches("[a-z0-9+#.]+");
+            if (ascii && compact.length() < 2) {
+                return null;
+            }
+            Pattern pattern = null;
+            if (ascii && !spaced.isBlank()) {
+                pattern = Pattern.compile("(?<![a-z0-9+#.])"
+                        + Pattern.quote(spaced) + "(?![a-z0-9+#.])");
+            }
+            return new AliasMatcher(capabilityId, compact, spaced, pattern, compact.length());
+        }
+
+        boolean matches(String spacedText, String compactText) {
+            if (asciiPattern != null && asciiPattern.matcher(spacedText).find()) {
+                return true;
+            }
+            if (compact.matches("[a-z0-9+#.]+")) {
+                // 压缩文本兜底只对足够长的连写别名生效，避免 "bi" 命中 "ambition"。
+                return compact.length() >= 4 && compactText.contains(compact);
+            }
+            return compactText.contains(compact);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 岗位标题归一与职业方向归类
+    // ------------------------------------------------------------------
+
+    static String normalizeTitle(String title) {
+        if (title == null) {
+            return "";
+        }
+        String value = title.toLowerCase(Locale.ROOT);
+        value = value.replaceAll("[（(\\[【][^）)\\]】]*[）)\\]】]", " ");
+        value = value.replace("实习生", "实习");
+        for (String token : SENIORITY_TOKENS) {
+            value = value.replace(token, "");
+        }
+        value = value.replace("web前端", "前端");
+        value = value.replaceAll("web\\s*前端", "前端");
+        value = value.replace("服务端", "后端");
+        value = value.replaceAll("[^\\p{IsHan}a-z0-9+#.]", "");
+        return value;
+    }
+
+    private static String compactText(String value) {
+        return value == null ? "" : value.toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{IsHan}a-z0-9+#.]", "");
+    }
+
+    private static String spacedText(String value) {
+        return value == null ? "" : value.toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{IsHan}a-z0-9+#.]+", " ").trim();
+    }
+
+    private Classification classify(String title, String jobFamily) {
+        String text = title.toLowerCase(Locale.ROOT);
+        String family = normalizeFamily(jobFamily);
+        String direction = null;
+
+        // 标题关键词优先于旧 job_family，避免 "AI 产品经理" 被当成技术岗。
+        if (text.contains("产品运营")) {
+            family = "OPERATIONS";
+            direction = "OPERATION";
+        } else if (containsAny(text, "产品经理", "产品专员", "产品助理", "产品总监",
+                "产品负责人", "product manager")) {
+            family = "PRODUCT_DESIGN";
+            direction = "PRODUCT";
+        } else if (containsAny(text, "运营", "内容编辑", "新媒体", "用户增长", "社群")) {
+            family = "OPERATIONS";
+            direction = "OPERATION";
+        } else if (containsAny(text, "设计师", "ui", "ux", "交互设计", "视觉设计",
+                "平面设计", "工业设计", "用户研究")) {
+            family = "PRODUCT_DESIGN";
+        } else if (containsAny(text, "数据分析", "商业分析", "bi分析", "数据运营",
+                "数据科学", "data analyst")) {
+            family = "TECH";
+            direction = "DATA_ANALYST";
+        } else if (containsAny(text, "数据开发", "数据仓库", "数仓", "etl", "大数据开发",
+                "数据平台", "data engineer")) {
+            family = "TECH";
+            direction = "DATA_ENGINEER";
+        } else if (containsAny(text, "全栈", "full stack", "fullstack")) {
+            family = "TECH";
+            direction = "FULLSTACK";
+        } else if (containsAny(text, "前端", "h5", "小程序", "react", "vue", "web开发")) {
+            family = "TECH";
+            direction = "FRONTEND";
+        } else if (containsAny(text, "测试", "qa", "quality assurance")) {
+            family = "TECH";
+            direction = "TEST_DEV";
+        } else if (containsAny(text, "算法", "人工智能", "大模型", "llm", "机器学习",
+                "深度学习", "nlp", "计算机视觉", "ai开发", "ai工程师")) {
+            family = "TECH";
+            direction = "AI_APP";
+        } else if (containsAny(text, "后端", "java", "服务端", "golang", "go开发", "python开发",
+                "php", "c++", "c#", ".net", "node.js", "nodejs", "开发工程师")) {
+            family = "TECH";
+            direction = "BACKEND";
+        } else if (containsAny(text, "销售", "客户经理", "商务拓展", "bd", "大客户",
+                "渠道经理")) {
+            family = "MARKETING_SALES";
+        } else if (containsAny(text, "市场", "品牌", "营销", "推广", "投放", "公关")) {
+            family = "MARKETING_SALES";
+        } else if (containsAny(text, "人力资源", "hr", "招聘", "员工关系", "薪酬", "绩效")) {
+            family = "CORPORATE";
+        } else if (containsAny(text, "行政", "法务", "合规", "秘书", "前台")) {
+            family = "CORPORATE";
+        } else if (containsAny(text, "财务", "会计", "审计", "税务", "出纳")) {
+            family = "FINANCE";
+        } else if (containsAny(text, "金融", "投资", "风控", "投研", "证券", "基金", "银行")) {
+            family = "FINANCE";
+        } else if (containsAny(text, "采购", "供应链", "物流", "仓储", "生产", "制造",
+                "质量", "工艺", "设备", "厂务")) {
+            family = "SUPPLY_CHAIN";
+        } else if (containsAny(text, "教师", "讲师", "教学", "课程", "教研", "医生", "护士",
+                "临床", "护理", "健康管理")) {
+            family = "EDUCATION_HEALTH";
+        }
+
+        if (family == null) {
+            family = "OTHER";
+        }
+        if (direction == null && "PRODUCT_DESIGN".equals(family) && text.contains("产品")) {
+            direction = "PRODUCT";
+        }
+        if (direction != null) {
+            String directionFamily = DIRECTION_FAMILY.get(direction);
+            if (directionFamily != null) {
+                family = directionFamily;
+            }
+        }
+        return new Classification(family, direction, seniority(title));
+    }
+
+    private static String normalizeFamily(String value) {
+        if (blank(value)) {
+            return null;
+        }
+        String family = value.trim().toUpperCase(Locale.ROOT);
+        if (FAMILY_CODES.contains(family)) {
+            return family;
+        }
+        return switch (family) {
+            case "DATA", "IT", "ENGINEERING", "R&D" -> "TECH";
+            case "PRODUCT", "DESIGN", "PRODUCT_DESIGN" -> "PRODUCT_DESIGN";
+            case "OPERATION", "OPERATIONS" -> "OPERATIONS";
+            case "SALES", "MARKETING", "MARKETING_SALES" -> "MARKETING_SALES";
+            case "HR", "ADMIN", "LEGAL", "CORPORATE" -> "CORPORATE";
+            case "SUPPLY", "LOGISTICS", "MANUFACTURING", "SUPPLY_CHAIN" -> "SUPPLY_CHAIN";
+            case "EDUCATION", "HEALTH", "EDUCATION_HEALTH" -> "EDUCATION_HEALTH";
+            case "FINANCE", "INVESTMENT" -> "FINANCE";
+            default -> null;
+        };
+    }
+
+    private static String seniority(String title) {
+        String text = title.toLowerCase(Locale.ROOT);
+        if (containsAny(text, "实习", "校招", "应届")) {
+            return "JUNIOR";
+        }
+        if (containsAny(text, "高级", "资深", "专家", "主管", "总监", "负责人", "senior", "lead")) {
+            return "SENIOR";
+        }
+        if (containsAny(text, "初级", "助理", "专员", "junior")) {
+            return "JUNIOR";
+        }
+        if (containsAny(text, "中级", "mid")) {
+            return "MID";
+        }
+        return "UNKNOWN";
+    }
+
+    private static boolean containsAny(String text, String... keywords) {
+        for (String keyword : keywords) {
+            if (text.contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------
+    // 工具
+    // ------------------------------------------------------------------
+
+    private static String sourceHash(JobEntity job, String title) {
+        if (!blank(job.dedupeHash)) {
+            return job.dedupeHash.trim();
+        }
+        String fingerprint = (job.company == null ? "" : job.company.trim()) + "|"
+                + title.trim() + "|" + (job.city == null ? "" : job.city.trim());
+        return sha1Hex(fingerprint.toLowerCase(Locale.ROOT));
+    }
+
+    private static String sha1Hex(String value) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-1")
+                    .digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder builder = new StringBuilder(digest.length * 2);
+            for (byte item : digest) {
+                builder.append(String.format("%02x", item));
+            }
+            return builder.toString();
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-1 unavailable", ex);
+        }
+    }
+
+    private static String truncate(String value, int maxLength) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() <= maxLength ? value : value.substring(0, maxLength);
+    }
+
+    private static String truncateOrNull(String value, int maxLength) {
+        if (blank(value)) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.length() <= maxLength ? trimmed : trimmed.substring(0, maxLength);
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private record Classification(String familyCode, String directionCode, String seniority) {
+    }
+
+    public record IngestResult(long jobId, Long clusterId, Long sampleId, int capabilityCount,
+            boolean ingested) {
+
+        static IngestResult skipped(long jobId) {
+            return new IngestResult(jobId, null, null, 0, false);
+        }
+    }
+
+    public record RebuildResult(int scanned, int ingested, int skipped, int failed,
+            int clusters, int activeSamples) {
+    }
+}

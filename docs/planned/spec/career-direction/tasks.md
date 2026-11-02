@@ -47,16 +47,16 @@
 
 ## T2.5 公共岗位能力库
 
-- [ ] `job_market_samples`：去标识化的岗位样本，无 user_id、无原始 JD 全文
-- [ ] `job_title_clusters`：岗位标题簇、方向、职级、城市/薪资统计
-- [ ] `job_cluster_capabilities`：岗位簇 → 能力、频率、必须/加分比例、样本量
-- [ ] 去重：同一岗位多用户导入只计 1 个样本
-- [ ] 入库时机：岗位解析成功后写入公共库；用户删除私人数据不回删公共统计
-- [ ] 原始 JD 删除：用户删除时清除私人副本和原文，不保留可反推个人的文本
-- [ ] 最小样本量阈值：10 个去重岗位；低于阈值只显示“数据积累中”
-- [ ] 层级聚合：标题簇 → 方向 → 职业大类，逐级兜底
+- [x] `job_market_samples`：去标识化的岗位样本，无 user_id、无原始 JD 全文
+- [x] `job_title_clusters`：岗位标题簇、方向、职级、城市/薪资统计
+- [x] `job_cluster_capabilities`：岗位簇 → 能力、频率、必须/加分比例、样本量
+- [x] 去重：同一岗位多用户导入只计 1 个样本
+- [x] 入库时机：岗位解析成功后写入公共库；用户删除私人数据不回删公共统计
+- [x] 原始 JD 删除：用户删除时清除私人副本和原文，不保留可反推个人的文本
+- [x] 最小样本量阈值：10 个去重岗位；低于阈值只显示“数据积累中”
+- [x] 层级聚合：标题簇 → 方向 → 职业大类，逐级兜底
 - [ ] 用户端：只展示方向级核心/重要/个别能力，不展示样本量、精确百分比、置信度
-- [ ] 管理端：展示去重岗位数、频率、置信度、最近更新时间
+- [x] 管理端：展示去重岗位数、频率、置信度、最近更新时间
 - [ ] 数据质量：过期、异常来源、重复样本可被运营排除
 - 验证：私人和公共数据边界正确；同一岗位多次导入不增加样本量；删除用户后公共库无 user_id/原文
 
@@ -90,12 +90,12 @@
 ## T6 API
 
 - [ ] `GET /api/v1/career/profile`
-- [ ] `GET /api/v1/career/directions`
-- [ ] `GET /api/v1/career/directions/{id}`
+- [x] `GET /api/v1/career/directions`
+- [x] `GET /api/v1/career/directions/{code}/capabilities`
 - [ ] `GET /api/v1/career/job-options?family=...&direction=...&q=...`
 - [ ] `GET /api/v1/career/jobs?direction=...`
 - [ ] `POST /api/v1/career/feedback`
-- [ ] 更新 OpenAPI 契约和 Word 接口文档
+- [x] 更新 OpenAPI 契约（`docs/contracts/openapi-*.json`）；Word 接口文档待页面完成后统一生成
 - 验证：用户只能访问自己的画像；无样本/无简历时返回明确空态；契约与实现一致
 
 ## T7 页面

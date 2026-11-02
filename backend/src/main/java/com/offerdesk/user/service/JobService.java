@@ -78,6 +78,7 @@ public class JobService {
     private final ApplicationService applicationService;
     private final AnalyzerLogMapper analyzerLogMapper;
     private final SystemSettingsService systemSettingsService;
+    private final CareerMarketService careerMarketService;
     private final TransactionTemplate transactionTemplate;
     /** 新建岗位时的默认解析引擎：RULE / AUTO / LLM，由 ANALYZER_MODE 配置。 */
     private final String analyzerMode;
@@ -87,6 +88,7 @@ public class JobService {
             DesensitizeService desensitizeService, AiConsentService aiConsentService,
             ApplicationService applicationService, AnalyzerLogMapper analyzerLogMapper,
             SystemSettingsService systemSettingsService,
+            CareerMarketService careerMarketService,
             PlatformTransactionManager transactionManager,
             @Value("${offerdesk.analyzer.mode:RULE}") String analyzerMode) {
         this.jobMapper = jobMapper;
@@ -99,6 +101,7 @@ public class JobService {
         this.applicationService = applicationService;
         this.analyzerLogMapper = analyzerLogMapper;
         this.systemSettingsService = systemSettingsService;
+        this.careerMarketService = careerMarketService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.analyzerMode = analyzerMode;
     }
@@ -640,6 +643,12 @@ public class JobService {
             JobParseService.ParseResult resolved = result;
             transactionTemplate.executeWithoutResult(status -> applyParseResult(userId, jobId, resolved,
                     resolvedEngine));
+            // 公共库写入单独开事务；失败只记日志，不能把已经成功的私人岗位解析回滚掉。
+            try {
+                careerMarketService.ingestParsedJob(jobId);
+            } catch (Exception marketEx) {
+                log.warn("career market ingest failed, job_id={}: {}", jobId, marketEx.getMessage());
+            }
             recordAnalyzerLog(userId, jobId, resolvedEngine, true, startedAtNanos, null);
             return "PARSED";
         } catch (Exception ex) {

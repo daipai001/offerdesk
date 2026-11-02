@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:8080",
+      "url": "http://localhost:8080",
       "description": "Generated server url"
     }
   ],
@@ -3024,6 +3024,65 @@
             "bearerAuth": []
           }
         ]
+      }
+    },
+    "/api/v1/career/directions": {
+      "get": {
+        "tags": [
+          "career-controller"
+        ],
+        "operationId": "directions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerDirectionTreeVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/career/directions/{code}/capabilities": {
+      "get": {
+        "tags": [
+          "career-controller"
+        ],
+        "operationId": "capabilities",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cluster_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerDirectionCapabilitiesVO"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/applications/{id}": {
@@ -6498,6 +6557,139 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ExportTaskVO"
+            }
+          }
+        }
+      },
+      "ApiResponseCareerDirectionTreeVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CareerDirectionTreeVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerDirectionTreeVO": {
+        "type": "object",
+        "properties": {
+          "families": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerFamilyVO"
+            }
+          }
+        }
+      },
+      "CareerDirectionVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "family_code": {
+            "type": "string"
+          },
+          "family_name": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerFamilyVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "directions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerDirectionVO"
+            }
+          }
+        }
+      },
+      "ApiResponseCareerDirectionCapabilitiesVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CareerDirectionCapabilitiesVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerCapabilityLabelVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerDirectionCapabilitiesVO": {
+        "type": "object",
+        "properties": {
+          "direction_code": {
+            "type": "string"
+          },
+          "direction_name": {
+            "type": "string"
+          },
+          "family_code": {
+            "type": "string"
+          },
+          "family_name": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "accumulating": {
+            "type": "boolean"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerCapabilityLabelVO"
             }
           }
         }

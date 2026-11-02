@@ -1,0 +1,53 @@
+package com.offerdesk.admin.controller;
+
+import com.offerdesk.admin.security.AdminPermission;
+import com.offerdesk.admin.service.AdminCareerService;
+import com.offerdesk.admin.vo.CareerClusterDetailVO;
+import com.offerdesk.admin.vo.CareerClusterPageVO;
+import com.offerdesk.admin.vo.CareerRebuildVO;
+import com.offerdesk.common.api.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 管理端公共岗位能力库接口（契约 tag: admin-career）。
+ * 只维护去标识化后的公共统计，不返回用户 ID、原始 JD 或个人备注。
+ */
+@RestController
+@RequestMapping("/admin/career")
+public class AdminCareerController {
+
+    private final AdminCareerService adminCareerService;
+
+    public AdminCareerController(AdminCareerService adminCareerService) {
+        this.adminCareerService = adminCareerService;
+    }
+
+    @GetMapping("/job-clusters")
+    @AdminPermission("career.read")
+    public ApiResponse<CareerClusterPageVO> clusters(
+            @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "family", required = false) String family,
+            @RequestParam(value = "direction", required = false) String direction,
+            @RequestParam(value = "min_samples", required = false) Integer minSamples,
+            @RequestParam(value = "limit", required = false) Integer limit) {
+        return ApiResponse.ok(adminCareerService.list(q, family, direction, minSamples, limit));
+    }
+
+    @GetMapping("/job-clusters/{id}")
+    @AdminPermission("career.read")
+    public ApiResponse<CareerClusterDetailVO> cluster(@PathVariable("id") long id) {
+        return ApiResponse.ok(adminCareerService.detail(id));
+    }
+
+    @PostMapping("/rebuild")
+    @AdminPermission("career.manage")
+    public ApiResponse<CareerRebuildVO> rebuild(HttpServletRequest httpRequest) {
+        return ApiResponse.ok(adminCareerService.rebuild(httpRequest.getRemoteAddr()));
+    }
+}
