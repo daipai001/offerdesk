@@ -930,6 +930,117 @@
         }
       }
     },
+    "/admin/career/samples/{id}": {
+      "patch": {
+        "tags": [
+          "admin-career-controller"
+        ],
+        "operationId": "updateSample",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareerSampleUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerClusterDetailVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/career/job-clusters/{id}": {
+      "get": {
+        "tags": [
+          "admin-career-controller"
+        ],
+        "operationId": "cluster",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerClusterDetailVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin-career-controller"
+        ],
+        "operationId": "updateCluster",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareerClusterUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerClusterDetailVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/admins/{id}": {
       "delete": {
         "tags": [
@@ -1599,6 +1710,14 @@
             }
           },
           {
+            "name": "unclassified",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -1615,37 +1734,6 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseCareerClusterPageVO"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/admin/career/job-clusters/{id}": {
-      "get": {
-        "tags": [
-          "admin-career-controller"
-        ],
-        "operationId": "cluster",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseCareerClusterDetailVO"
                 }
               }
             }
@@ -2924,6 +3012,198 @@
           }
         }
       },
+      "CareerSampleUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "pattern": "ACTIVE|EXCLUDED",
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseCareerClusterDetailVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CareerClusterDetailVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerCapabilitySet": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "family_code": {
+            "type": "string"
+          },
+          "direction_code": {
+            "type": "string"
+          },
+          "cluster_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sample_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "source": {
+            "type": "string"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerCapabilityStat"
+            }
+          }
+        }
+      },
+      "CareerCapabilityStat": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "sample_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "frequency": {
+            "type": "number"
+          },
+          "must_ratio": {
+            "type": "number"
+          }
+        }
+      },
+      "CareerClusterDetailVO": {
+        "type": "object",
+        "properties": {
+          "cluster": {
+            "$ref": "#/components/schemas/CareerClusterVO"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/CareerCapabilitySet"
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerSampleVO"
+            }
+          }
+        }
+      },
+      "CareerClusterVO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "family_code": {
+            "type": "string"
+          },
+          "family_name": {
+            "type": "string"
+          },
+          "direction_code": {
+            "type": "string"
+          },
+          "direction_name": {
+            "type": "string"
+          },
+          "canonical_title": {
+            "type": "string"
+          },
+          "sample_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "core_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "important_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CareerSampleVO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "normalized_title": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "salary_range": {
+            "type": "string"
+          },
+          "seniority": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CareerClusterUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "family_code": {
+            "maxLength": 32,
+            "minLength": 0,
+            "type": "string"
+          },
+          "direction_code": {
+            "maxLength": 32,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
       "AdminUpdateRequest": {
         "type": "object",
         "properties": {
@@ -3767,138 +4047,6 @@
           "total": {
             "type": "integer",
             "format": "int64"
-          }
-        }
-      },
-      "CareerClusterVO": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "family_code": {
-            "type": "string"
-          },
-          "family_name": {
-            "type": "string"
-          },
-          "direction_code": {
-            "type": "string"
-          },
-          "direction_name": {
-            "type": "string"
-          },
-          "canonical_title": {
-            "type": "string"
-          },
-          "sample_count": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "confidence": {
-            "type": "number"
-          },
-          "status": {
-            "type": "string"
-          },
-          "last_seen_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "core_count": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "important_count": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ApiResponseCareerClusterDetailVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/CareerClusterDetailVO"
-          },
-          "request_id": {
-            "type": "string"
-          }
-        }
-      },
-      "CareerCapabilitySet": {
-        "type": "object",
-        "properties": {
-          "scope": {
-            "type": "string"
-          },
-          "family_code": {
-            "type": "string"
-          },
-          "direction_code": {
-            "type": "string"
-          },
-          "cluster_id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "sample_count": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "source": {
-            "type": "string"
-          },
-          "capabilities": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CareerCapabilityStat"
-            }
-          }
-        }
-      },
-      "CareerCapabilityStat": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "tier": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          },
-          "sample_count": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "frequency": {
-            "type": "number"
-          },
-          "must_ratio": {
-            "type": "number"
-          }
-        }
-      },
-      "CareerClusterDetailVO": {
-        "type": "object",
-        "properties": {
-          "cluster": {
-            "$ref": "#/components/schemas/CareerClusterVO"
-          },
-          "capabilities": {
-            "$ref": "#/components/schemas/CareerCapabilitySet"
           }
         }
       },

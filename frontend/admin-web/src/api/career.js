@@ -8,18 +8,33 @@ export function getCareerDirections() {
   return request('/admin/career/directions')
 }
 
-export function listJobClusters({ q, family, direction, minSamples, limit = 100 } = {}) {
+export function listJobClusters({ q, family, direction, minSamples, unclassified, limit = 100 } = {}) {
   const params = new URLSearchParams()
   if (q) params.set('q', q)
   if (family) params.set('family', family)
   if (direction) params.set('direction', direction)
   if (minSamples) params.set('min_samples', String(minSamples))
+  if (unclassified) params.set('unclassified', 'true')
   params.set('limit', String(limit))
   return request(`/admin/career/job-clusters?${params.toString()}`)
 }
 
 export function getJobCluster(id) {
   return request(`/admin/career/job-clusters/${encodeURIComponent(id)}`)
+}
+
+export function updateJobCluster(id, payload) {
+  return request(`/admin/career/job-clusters/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: payload
+  })
+}
+
+export function updateCareerSample(id, status) {
+  return request(`/admin/career/samples/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: { status }
+  })
 }
 
 export function rebuildCareerMarket() {

@@ -1,10 +1,12 @@
 package com.offerdesk.admin.mapper;
 
 import com.offerdesk.admin.entity.CareerClusterRow;
+import com.offerdesk.admin.entity.CareerSampleRow;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 /** 管理端岗位能力库查询。只读公共聚合表，不触碰用户私人数据。 */
 @Mapper
@@ -30,7 +32,9 @@ public interface AdminCareerMapper {
             + "<if test='directionCode != null and directionCode != \"\"'>"
             + "AND c.direction_code = #{directionCode} </if>"
             + "<if test='minSamples != null and minSamples > 0'>"
-            + "AND c.sample_count &gt;= #{minSamples} </if>";
+            + "AND c.sample_count &gt;= #{minSamples} </if>"
+            + "<if test='unclassified != null and unclassified'>"
+            + "AND c.direction_code IS NULL </if>";
 
     @Select("<script>" + COLUMNS + FILTERS
             + "ORDER BY c.sample_count DESC, c.updated_at DESC, c.id ASC LIMIT #{limit}</script>")
@@ -38,14 +42,43 @@ public interface AdminCareerMapper {
             @Param("familyCode") String familyCode,
             @Param("directionCode") String directionCode,
             @Param("minSamples") Integer minSamples,
+            @Param("unclassified") Boolean unclassified,
             @Param("limit") int limit);
 
     @Select("<script>SELECT COUNT(*) FROM job_title_clusters c " + FILTERS + "</script>")
     long count(@Param("q") String q,
             @Param("familyCode") String familyCode,
             @Param("directionCode") String directionCode,
-            @Param("minSamples") Integer minSamples);
+            @Param("minSamples") Integer minSamples,
+            @Param("unclassified") Boolean unclassified);
 
     @Select(COLUMNS + "WHERE c.id = #{id} LIMIT 1")
     CareerClusterRow findById(@Param("id") long id);
+
+    @Update("UPDATE job_title_clusters SET family_code = #{familyCode}, "
+            + "direction_code = #{directionCode,jdbcType=VARCHAR}, updated_at = NOW(3) "
+            + "WHERE id = #{id}")
+    int updateClusterClassification(@Param("id") long id,
+            @Param("familyCode") String familyCode,
+            @Param("directionCode") String directionCode);
+
+    @Update("UPDATE job_market_samples SET family_code = #{familyCode}, "
+            + "direction_code = #{directionCode,jdbcType=VARCHAR}, updated_at = NOW(3) "
+            + "WHERE cluster_id = #{clusterId}")
+    int updateSamplesClassification(@Param("clusterId") long clusterId,
+            @Param("familyCode") String familyCode,
+            @Param("directionCode") String directionCode);
+
+    @Select("SELECT id, cluster_id, normalized_title, company, city, salary_range, seniority, "
+            + "status, first_seen_at, last_seen_at FROM job_market_samples "
+            + "WHERE cluster_id = #{clusterId} ORDER BY last_seen_at DESC, id DESC")
+    List<CareerSampleRow> listSamples(@Param("clusterId") long clusterId);
+
+    @Select("SELECT id, cluster_id, normalized_title, company, city, salary_range, seniority, "
+            + "status, first_seen_at, last_seen_at FROM job_market_samples "
+            + "WHERE id = #{id} LIMIT 1")
+    CareerSampleRow findSampleById(@Param("id") long id);
+
+    @Update("UPDATE job_market_samples SET status = #{status}, updated_at = NOW(3) WHERE id = #{id}")
+    int updateSampleStatus(@Param("id") long id, @Param("status") String status);
 }

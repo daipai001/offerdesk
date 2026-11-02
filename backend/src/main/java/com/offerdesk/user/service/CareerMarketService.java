@@ -226,10 +226,23 @@ public class CareerMarketService {
 
     /** 重新计算标题簇的能力频率、分层、样本量和置信度。 */
     private void refreshCluster(long clusterId) {
+        refreshCluster(clusterId, true);
+    }
+
+    /** 管理端修正方向或排除样本后，只重算这个簇，不重新摄取岗位。 */
+    public void refreshClusterStats(long clusterId) {
+        refreshCluster(clusterId, false);
+    }
+
+    private void refreshCluster(long clusterId, boolean deleteIfEmpty) {
         int sampleCount = careerMarketMapper.countActiveSamples(clusterId);
         careerMarketMapper.deleteClusterCapabilities(clusterId);
         if (sampleCount == 0) {
-            careerMarketMapper.deleteEmptyCluster(clusterId);
+            if (deleteIfEmpty) {
+                careerMarketMapper.deleteEmptyCluster(clusterId);
+            } else {
+                careerMarketMapper.updateClusterSummary(clusterId, 0, BigDecimal.ZERO, null);
+            }
             return;
         }
         careerMarketMapper.recomputeClusterCapabilities(clusterId);

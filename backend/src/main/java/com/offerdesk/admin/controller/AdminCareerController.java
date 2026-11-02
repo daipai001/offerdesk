@@ -1,5 +1,7 @@
 package com.offerdesk.admin.controller;
 
+import com.offerdesk.admin.dto.CareerClusterUpdateRequest;
+import com.offerdesk.admin.dto.CareerSampleUpdateRequest;
 import com.offerdesk.admin.security.AdminPermission;
 import com.offerdesk.admin.service.AdminCareerService;
 import com.offerdesk.admin.vo.CareerClusterDetailVO;
@@ -8,9 +10,12 @@ import com.offerdesk.admin.vo.CareerRebuildVO;
 import com.offerdesk.common.api.ApiResponse;
 import com.offerdesk.user.vo.CareerDirectionTreeVO;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -42,14 +47,34 @@ public class AdminCareerController {
             @RequestParam(value = "family", required = false) String family,
             @RequestParam(value = "direction", required = false) String direction,
             @RequestParam(value = "min_samples", required = false) Integer minSamples,
+            @RequestParam(value = "unclassified", required = false) Boolean unclassified,
             @RequestParam(value = "limit", required = false) Integer limit) {
-        return ApiResponse.ok(adminCareerService.list(q, family, direction, minSamples, limit));
+        return ApiResponse.ok(adminCareerService.list(q, family, direction, minSamples,
+                unclassified, limit));
     }
 
     @GetMapping("/job-clusters/{id}")
     @AdminPermission("career.read")
     public ApiResponse<CareerClusterDetailVO> cluster(@PathVariable("id") long id) {
         return ApiResponse.ok(adminCareerService.detail(id));
+    }
+
+    @PatchMapping("/job-clusters/{id}")
+    @AdminPermission("career.manage")
+    public ApiResponse<CareerClusterDetailVO> updateCluster(@PathVariable("id") long id,
+            @Valid @RequestBody CareerClusterUpdateRequest request,
+            HttpServletRequest httpRequest) {
+        return ApiResponse.ok(adminCareerService.updateCluster(id, request,
+                httpRequest.getRemoteAddr()));
+    }
+
+    @PatchMapping("/samples/{id}")
+    @AdminPermission("career.manage")
+    public ApiResponse<CareerClusterDetailVO> updateSample(@PathVariable("id") long id,
+            @Valid @RequestBody CareerSampleUpdateRequest request,
+            HttpServletRequest httpRequest) {
+        return ApiResponse.ok(adminCareerService.updateSample(id, request,
+                httpRequest.getRemoteAddr()));
     }
 
     @PostMapping("/rebuild")

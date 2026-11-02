@@ -5,7 +5,9 @@ import {
   getCareerDirections,
   getJobCluster,
   listJobClusters,
-  rebuildCareerMarket
+  rebuildCareerMarket,
+  updateCareerSample,
+  updateJobCluster
 } from '../api/career'
 
 /**
@@ -27,7 +29,8 @@ const filters = reactive({
   q: '',
   family: '',
   direction: '',
-  minSamples: 0
+  minSamples: 0,
+  unclassified: false
 })
 const directions = ref([])
 const rows = ref([])
@@ -39,10 +42,17 @@ const rebuilding = ref(false)
 const detail = ref(null)
 const detailLoading = ref(false)
 const detailError = ref('')
+const classification = reactive({ family: '', direction: '' })
+const classificationSaving = ref(false)
+const sampleSaving = ref('')
 
 const familyOptions = computed(() => directions.value || [])
 const directionOptions = computed(() => {
   const family = familyOptions.value.find((item) => item.code === filters.family)
+  return family ? family.directions || [] : []
+})
+const editDirectionOptions = computed(() => {
+  const family = familyOptions.value.find((item) => item.code === classification.family)
   return family ? family.directions || [] : []
 })
 const sampleTotal = computed(() => rows.value.reduce((sum, row) => sum + (row.sample_count || 0), 0))
@@ -62,6 +72,20 @@ watch(
   () => load()
 )
 
+watch(
+  () => filters.unclassified,
+  () => load()
+)
+
+watch(
+  () => classification.family,
+  () => {
+    if (!editDirectionOptions.value.some((item) => item.code === classification.direction)) {
+      classification.direction = ''
+    }
+  }
+)
+
 onMounted(async () => {
   await loadDirections()
   await load()
@@ -76,17 +100,21 @@ async function loadDirections() {
   }
 }
 
-async function load() {
+async function load(options = {}) {
+  const keepDetail = Boolean(options.keepDetail)
   loading.value = true
   error.value = ''
-  detail.value = null
-  detailError.value = ''
+  if (!keepDetail) {
+    detail.value = null
+    detailError.value = ''
+  }
   try {
     const data = await listJobClusters({
       q: filters.q.trim(),
       family: filters.family,
       direction: filters.direction,
-      minSamples: Number(filters.minSamples) || 0
+      minSamples: Number(filters.minSamples) || 0,
+      unclassified: filters.unclassified
     })
     rows.value = data.items || []
     total.value = data.total || 0
@@ -103,6 +131,8 @@ async function openDetail(row) {
   detail.value = null
   try {
     detail.value = await getJobCluster(row.id)
+    classification.family = detail.value.cluster.family_code || ''
+    classification.direction = detail.value.cluster.direction_code || ''
   } catch (err) {
     detailError.value = err.message || '岗位标题簇详情加载失败'
   } finally {
@@ -137,7 +167,48 @@ function resetFilters() {
   filters.family = ''
   filters.direction = ''
   filters.minSamples = 0
+  filters.unclassified = false
   load()
+}
+
+async function saveClassification() {
+  if (!canManage.value || !detail.value || classificationSaving.value) return
+  if (!classification.family) {
+    error.value = '请选择职业大类'
+    return
+  }
+  classificationSaving.value = true
+  message.value = ''
+  try {
+    detail.value = await updateJobCluster(detail.value.cluster.id, {
+      family_code: classification.family,
+      direction_code: classification.direction || null
+    })
+    message.value = '分类已更新，该标题簇下的样本和统计已同步重算。'
+    await load({ keepDetail: true })
+  } catch (err) {
+    error.value = err.message || '分类更新失败'
+  } finally {
+    classificationSaving.value = false
+  }
+}
+
+async function toggleSample(sample) {
+  if (!canManage.value || sampleSaving.value) return
+  const status = sample.status === 'ACTIVE' ? 'EXCLUDED' : 'ACTIVE'
+  sampleSaving.value = sample.id
+  message.value = ''
+  try {
+    detail.value = await updateCareerSample(sample.id, status)
+    message.value = status === 'EXCLUDED'
+      ? '样本已排除，不再计入该标题簇统计。'
+      : '样本已恢复，重新计入该标题簇统计。'
+    await load({ keepDetail: true })
+  } catch (err) {
+    error.value = err.message || '样本状态更新失败'
+  } finally {
+    sampleSaving.value = ''
+  }
 }
 
 function fmtPercent(value) {
@@ -228,6 +299,10 @@ function capabilitySource(capability) {
         <label>最小样本量</label>
         <input v-model.number="filters.minSamples" type="number" min="0" step="1" />
       </div>
+      <label class="check-field">
+        <input v-model="filters.unclassified" type="checkbox" />
+        <span>只看方向待确认</span>
+      </label>
       <div class="filter-actions">
         <button class="btn btn--primary" type="button" @click="load">查询</button>
         <button class="btn" type="button" @click="resetFilters">重置</button>
@@ -309,6 +384,31 @@ function capabilitySource(capability) {
             <div><strong>{{ detail.cluster.important_count }}</strong><span>重要能力</span></div>
           </div>
 
+          <div class="classify-box">
+            <p class="block-title">分类修正</p>
+            <div class="classify-row">
+              <select v-model="classification.family">
+                <option value="">选择职业大类</option>
+                <option v-for="family in familyOptions" :key="family.code" :value="family.code">
+                  {{ family.name }}
+                </option>
+              </select>
+              <select v-model="classification.direction">
+                <option value="">方向待确认</option>
+                <option v-for="direction in editDirectionOptions" :key="direction.code" :value="direction.code">
+                  {{ direction.name }}
+                </option>
+              </select>
+              <button
+                class="btn btn--primary"
+                type="button"
+                :disabled="!canManage || classificationSaving"
+                @click="saveClassification"
+              >{{ classificationSaving ? '保存中…' : '保存分类' }}</button>
+            </div>
+            <p class="muted small">保存后会同步更新该标题簇下所有去标识化样本，并重算统计。</p>
+          </div>
+
           <p class="mode-line">
             <span class="tag" :class="{ 'tag--muted': detail.capabilities.source !== 'OBSERVED' }">
               {{ SCOPE_TEXT[detail.capabilities.scope] || detail.capabilities.scope }}
@@ -337,6 +437,33 @@ function capabilitySource(capability) {
                   出现 {{ capability.sample_count }} 个岗位 · 频率 {{ fmtPercent(capability.frequency) }}
                 </span>
                 <span v-else class="muted">基线补充，暂无真实频率</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sample-box">
+            <div class="between">
+              <p class="block-title">去标识化样本</p>
+              <span class="muted small">{{ detail.samples.length }} 个</span>
+            </div>
+            <div v-if="!detail.samples.length" class="empty">还没有样本。</div>
+            <div v-else class="sample-list">
+              <div v-for="sample in detail.samples" :key="sample.id" class="sample-row">
+                <div class="sample-main">
+                  <div class="sample-title">{{ sample.normalized_title }}</div>
+                  <div class="muted small">
+                    {{ [sample.company, sample.city, sample.salary_range].filter(Boolean).join(' · ') || '无公司/城市信息' }}
+                  </div>
+                </div>
+                <span class="sample-status" :class="{ excluded: sample.status !== 'ACTIVE' }">
+                  {{ sample.status === 'ACTIVE' ? '有效' : '已排除' }}
+                </span>
+                <button
+                  class="btn btn--small"
+                  type="button"
+                  :disabled="!canManage || sampleSaving === sample.id"
+                  @click="toggleSample(sample)"
+                >{{ sample.status === 'ACTIVE' ? '排除' : '恢复' }}</button>
               </div>
             </div>
           </div>
@@ -435,6 +562,29 @@ h3 {
 
 .filters .field--small {
   flex: 0 0 116px;
+}
+
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.check-field input {
+  accent-color: var(--brand);
+}
+
+.btn--small {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
 }
 
 .filters select {
@@ -669,6 +819,79 @@ td.num {
   margin-top: 4px;
   color: var(--text-muted);
   font-size: 12px;
+}
+
+.block-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.small {
+  font-size: 11px;
+}
+
+.classify-box,
+.sample-box {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.classify-row {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+
+.classify-row select {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.sample-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sample-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.sample-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.sample-title {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sample-status {
+  flex-shrink: 0;
+  color: var(--brand);
+  font-size: 11px;
+}
+
+.sample-status.excluded {
+  color: var(--danger);
 }
 
 @media (max-width: 1180px) {

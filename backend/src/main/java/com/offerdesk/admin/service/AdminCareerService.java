@@ -1,21 +1,29 @@
 package com.offerdesk.admin.service;
 
+import com.offerdesk.admin.dto.CareerClusterUpdateRequest;
+import com.offerdesk.admin.dto.CareerSampleUpdateRequest;
 import com.offerdesk.admin.entity.CareerClusterRow;
+import com.offerdesk.admin.entity.CareerSampleRow;
 import com.offerdesk.admin.mapper.AdminCareerMapper;
 import com.offerdesk.admin.security.AdminContext;
 import com.offerdesk.admin.vo.CareerClusterDetailVO;
 import com.offerdesk.admin.vo.CareerClusterPageVO;
 import com.offerdesk.admin.vo.CareerClusterVO;
 import com.offerdesk.admin.vo.CareerRebuildVO;
+import com.offerdesk.admin.vo.CareerSampleVO;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
+import com.offerdesk.user.entity.CareerDirectionRow;
+import com.offerdesk.user.mapper.CareerMarketMapper;
 import com.offerdesk.user.service.CareerCatalogService;
 import com.offerdesk.user.service.CareerMarketQueryService;
 import com.offerdesk.user.service.CareerMarketService;
 import com.offerdesk.user.vo.CareerDirectionTreeVO;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** 管理端公共岗位能力库维护。 */
 @Service
@@ -26,17 +34,20 @@ public class AdminCareerService {
     private final CareerMarketService careerMarketService;
     private final CareerMarketQueryService careerMarketQueryService;
     private final CareerCatalogService careerCatalogService;
+    private final CareerMarketMapper careerMarketMapper;
     private final AdminCareerMapper adminCareerMapper;
     private final AdminAuditService adminAuditService;
 
     public AdminCareerService(CareerMarketService careerMarketService,
             CareerMarketQueryService careerMarketQueryService,
             CareerCatalogService careerCatalogService,
+            CareerMarketMapper careerMarketMapper,
             AdminCareerMapper adminCareerMapper,
             AdminAuditService adminAuditService) {
         this.careerMarketService = careerMarketService;
         this.careerMarketQueryService = careerMarketQueryService;
         this.careerCatalogService = careerCatalogService;
+        this.careerMarketMapper = careerMarketMapper;
         this.adminCareerMapper = adminCareerMapper;
         this.adminAuditService = adminAuditService;
     }
@@ -49,26 +60,96 @@ public class AdminCareerService {
 
     /** 岗位标题簇列表：标题、职业大类、方向、最小样本量筛选。 */
     public CareerClusterPageVO list(String q, String familyCode, String directionCode,
-            Integer minSamples, Integer limit) {
+            Integer minSamples, Boolean unclassified, Integer limit) {
         AdminContext.requirePermission("career.read");
         int pageSize = limit == null || limit <= 0 ? 50 : Math.min(limit, MAX_LIST_SIZE);
         List<CareerClusterVO> items = adminCareerMapper.list(blankToNull(q), blankToNull(familyCode),
-                        blankToNull(directionCode), minSamples, pageSize)
+                        blankToNull(directionCode), minSamples, unclassified, pageSize)
                 .stream().map(AdminCareerService::toVO).toList();
         long total = adminCareerMapper.count(blankToNull(q), blankToNull(familyCode),
-                blankToNull(directionCode), minSamples);
+                blankToNull(directionCode), minSamples, unclassified);
         return new CareerClusterPageVO(items, total);
     }
 
     /** 岗位标题簇详情：即使样本不足 10 个，也通过基线返回可用标签。 */
     public CareerClusterDetailVO detail(long id) {
         AdminContext.requirePermission("career.read");
+        return detailInternal(id);
+    }
+
+    private CareerClusterDetailVO detailInternal(long id) {
         CareerClusterRow row = adminCareerMapper.findById(id);
         if (row == null) {
             throw new BizException(ErrorCode.NOT_FOUND);
         }
+        List<CareerSampleVO> samples = adminCareerMapper.listSamples(id).stream()
+                .map(AdminCareerService::toSampleVO).toList();
         return new CareerClusterDetailVO(toVO(row),
-                careerMarketQueryService.resolve(row.id, row.familyCode, row.directionCode));
+                careerMarketQueryService.resolve(row.id, row.familyCode, row.directionCode),
+                samples);
+    }
+
+    /** 修正标题簇所属职业大类/方向，并同步该簇下所有去标识化样本。 */
+    @Transactional
+    public CareerClusterDetailVO updateCluster(long id, CareerClusterUpdateRequest request, String ip) {
+        AdminContext.requirePermission("career.manage");
+        CareerClusterRow row = adminCareerMapper.findById(id);
+        if (row == null) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
+        String familyCode = request == null || request.familyCode() == null
+                ? row.familyCode : request.familyCode().trim().toUpperCase(Locale.ROOT);
+        String directionCode = request == null || request.directionCode() == null
+                ? row.directionCode
+                : (request.directionCode().isBlank() ? null
+                        : request.directionCode().trim().toUpperCase(Locale.ROOT));
+        if (familyCode == null || familyCode.isBlank()) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "缺少职业大类");
+        }
+        CareerDirectionRow family = careerMarketMapper.findDirection(familyCode);
+        if (family == null || family.parentCode != null) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "职业大类不存在");
+        }
+        if (directionCode != null) {
+            CareerDirectionRow direction = careerMarketMapper.findDirection(directionCode);
+            if (direction == null || !familyCode.equals(direction.parentCode)) {
+                throw new BizException(ErrorCode.INVALID_PARAM, "方向不属于该职业大类");
+            }
+        }
+        adminCareerMapper.updateClusterClassification(id, familyCode, directionCode);
+        adminCareerMapper.updateSamplesClassification(id, familyCode, directionCode);
+        careerMarketService.refreshClusterStats(id);
+        adminAuditService.log(null, "CAREER_CLUSTER_UPDATE", "JOB_CLUSTER", id, "SUCCESS",
+                Map.of("from_family", row.familyCode,
+                        "from_direction", row.directionCode == null ? "" : row.directionCode,
+                        "to_family", familyCode,
+                        "to_direction", directionCode == null ? "" : directionCode),
+                ip);
+        return detailInternal(id);
+    }
+
+    /** 排除 / 恢复异常公共样本，并重算该标题簇统计。 */
+    @Transactional
+    public CareerClusterDetailVO updateSample(long id, CareerSampleUpdateRequest request, String ip) {
+        AdminContext.requirePermission("career.manage");
+        CareerSampleRow sample = adminCareerMapper.findSampleById(id);
+        if (sample == null) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
+        String status = request == null || request.status() == null
+                ? "" : request.status().trim().toUpperCase(Locale.ROOT);
+        if (!"ACTIVE".equals(status) && !"EXCLUDED".equals(status)) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "样本状态不合法");
+        }
+        adminCareerMapper.updateSampleStatus(id, status);
+        if (sample.clusterId != null) {
+            careerMarketService.refreshClusterStats(sample.clusterId);
+        }
+        adminAuditService.log(null, "CAREER_SAMPLE_STATUS", "JOB_SAMPLE", id, "SUCCESS",
+                Map.of("cluster_id", sample.clusterId == null ? 0 : sample.clusterId,
+                        "status", status),
+                ip);
+        return detailInternal(sample.clusterId);
     }
 
     /**
@@ -104,6 +185,18 @@ public class AdminCareerService {
                 row.lastSeenAt,
                 row.coreCount == null ? 0 : row.coreCount,
                 row.importantCount == null ? 0 : row.importantCount);
+    }
+
+    private static CareerSampleVO toSampleVO(CareerSampleRow row) {
+        return new CareerSampleVO(
+                row.id == null ? null : Long.toString(row.id),
+                row.normalizedTitle,
+                row.company,
+                row.city,
+                row.salaryRange,
+                row.seniority,
+                row.status,
+                row.lastSeenAt);
     }
 
     private static String blankToNull(String value) {
