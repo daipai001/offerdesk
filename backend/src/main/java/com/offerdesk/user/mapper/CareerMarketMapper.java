@@ -78,7 +78,8 @@ public interface CareerMarketMapper {
     @Update("UPDATE job_market_samples SET cluster_id = #{clusterId}, normalized_title = #{normalizedTitle}, "
             + "company = #{company,jdbcType=VARCHAR}, city = #{city,jdbcType=VARCHAR}, "
             + "salary_range = #{salaryRange,jdbcType=VARCHAR}, family_code = #{familyCode}, "
-            + "direction_code = #{directionCode,jdbcType=VARCHAR}, seniority = #{seniority}, status = 'ACTIVE', "
+            + "direction_code = #{directionCode,jdbcType=VARCHAR}, seniority = #{seniority}, "
+            + "status = CASE WHEN status = 'EXCLUDED' THEN 'EXCLUDED' ELSE 'ACTIVE' END, "
             + "last_seen_at = NOW(3), updated_at = NOW(3) WHERE source_hash = #{sourceHash}")
     int updateSample(JobMarketSampleRow sample);
 
