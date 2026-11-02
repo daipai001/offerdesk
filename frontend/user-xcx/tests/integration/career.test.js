@@ -26,6 +26,7 @@ test('首屏展示方向结论和排序，默认不展开全部方向', async ()
   assert.equal(data.items.length, recommendation.items.length)
   assert.equal(data.visibleItems.length, Math.min(5, recommendation.items.length))
   assert.ok(data.headline)
+  assert.ok(data.weeklyActions.length > 0, '没有生成本周行动')
   assert.ok((await page.$$('.direction-card')).length >= 1)
 })
 

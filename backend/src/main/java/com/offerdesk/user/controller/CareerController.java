@@ -1,17 +1,23 @@
 package com.offerdesk.user.controller;
 
 import com.offerdesk.common.api.ApiResponse;
+import com.offerdesk.user.dto.CareerFeedbackRequest;
 import com.offerdesk.user.service.CareerCatalogService;
 import com.offerdesk.user.service.CareerDirectionMatchService;
+import com.offerdesk.user.service.CareerFeedbackService;
 import com.offerdesk.user.service.CareerJobPickerService;
 import com.offerdesk.user.service.UserCapabilityProfileService;
 import com.offerdesk.user.vo.CareerDirectionCapabilitiesVO;
 import com.offerdesk.user.vo.CareerDirectionTreeVO;
+import com.offerdesk.user.vo.CareerFeedbackVO;
 import com.offerdesk.user.vo.CareerJobOptionsVO;
 import com.offerdesk.user.vo.CareerRecommendationVO;
 import com.offerdesk.user.vo.UserCapabilityProfileVO;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,15 +31,18 @@ public class CareerController {
     private final CareerJobPickerService careerJobPickerService;
     private final UserCapabilityProfileService userCapabilityProfileService;
     private final CareerDirectionMatchService careerDirectionMatchService;
+    private final CareerFeedbackService careerFeedbackService;
 
     public CareerController(CareerCatalogService careerCatalogService,
             CareerJobPickerService careerJobPickerService,
             UserCapabilityProfileService userCapabilityProfileService,
-            CareerDirectionMatchService careerDirectionMatchService) {
+            CareerDirectionMatchService careerDirectionMatchService,
+            CareerFeedbackService careerFeedbackService) {
         this.careerCatalogService = careerCatalogService;
         this.careerJobPickerService = careerJobPickerService;
         this.userCapabilityProfileService = userCapabilityProfileService;
         this.careerDirectionMatchService = careerDirectionMatchService;
+        this.careerFeedbackService = careerFeedbackService;
     }
 
     @GetMapping("/profile")
@@ -44,6 +53,11 @@ public class CareerController {
     @GetMapping("/recommendations")
     public ApiResponse<CareerRecommendationVO> recommendations() {
         return ApiResponse.ok(careerDirectionMatchService.recommend());
+    }
+
+    @PostMapping("/feedback")
+    public ApiResponse<CareerFeedbackVO> feedback(@Valid @RequestBody CareerFeedbackRequest request) {
+        return ApiResponse.ok(careerFeedbackService.save(request));
     }
 
     @GetMapping("/directions")

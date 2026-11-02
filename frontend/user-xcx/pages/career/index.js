@@ -15,6 +15,12 @@ const MODE_TEXT = {
   JOB_REFERENCE: '本次岗位参考',
 }
 
+const FEEDBACK_META = {
+  INTERESTED: { text: '已标记感兴趣', tone: 'interested' },
+  NOT_INTERESTED: { text: '已标记不感兴趣', tone: 'not-interested' },
+  APPLIED: { text: '已标记已投递', tone: 'applied' },
+}
+
 Page({
   data: {
     contentTop: 64,
@@ -24,6 +30,7 @@ Page({
     profileChips: [],
     items: [],
     visibleItems: [],
+    weeklyActions: [],
     showAll: false,
     evidenceReady: false,
     headline: '',
@@ -64,6 +71,12 @@ Page({
     ])
       .then(([profile, recommendation]) => {
         const items = (recommendation.items || []).map(mapDirection)
+        const weeklyActions = (recommendation.weekly_actions || []).map((action, index) => ({
+          index: index + 1,
+          text: action.text,
+          kind: action.kind,
+          directionCode: action.direction_code,
+        }))
         const profileChips = (profile.capabilities || [])
           .slice(0, 12)
           .map(item => ({
@@ -88,6 +101,7 @@ Page({
           profileChips,
           items,
           visibleItems: items.slice(0, 5),
+          weeklyActions,
           showAll: false,
           evidenceReady,
           headline,
@@ -124,6 +138,31 @@ Page({
       url: `/pages/job-picker/index?family=${encodeURIComponent(item.familyCode)}`
         + `&direction=${encodeURIComponent(item.directionCode)}`,
     })
+  },
+
+  setFeedback(event) {
+    const index = Number(event.currentTarget.dataset.index)
+    const feedback = event.currentTarget.dataset.value
+    const item = this.data.items[index]
+    if (!item || !feedback || item.feedback === feedback) return
+    if (this.feedbackSaving) return
+    this.feedbackSaving = true
+    request('/career/feedback', {
+      method: 'POST',
+      data: {
+        direction_code: item.directionCode,
+        feedback,
+      },
+    })
+      .then(() => {
+        this.feedbackSaving = false
+        wx.showToast({ title: '方向反馈已记录', icon: 'none' })
+        this.load()
+      })
+      .catch(err => {
+        this.feedbackSaving = false
+        wx.showToast({ title: err.message || '反馈保存失败', icon: 'none' })
+      })
   },
 
   openCapabilities(event) {
@@ -168,7 +207,8 @@ Page({
 
 function mapDirection(item) {
   const meta = CATEGORY_META[item.category] || CATEGORY_META.NOT_RECOMMENDED
-  const reasons = (item.reasons || []).slice(0, 3)
+  const reasons = (item.reasons || []).slice(0, 4)
+  const feedbackMeta = FEEDBACK_META[item.feedback] || null
   return {
     directionCode: item.direction_code,
     name: item.direction_name,
@@ -182,9 +222,20 @@ function mapDirection(item) {
     accumulating: Boolean(item.accumulating),
     coverageText: `核心 ${item.core_covered}/${item.core_total} · 重要 ${item.important_covered}/${item.important_total}`,
     userJobCount: item.user_job_count || 0,
+    feedback: item.feedback || '',
+    feedbackText: feedbackMeta ? feedbackMeta.text : '',
+    feedbackTone: feedbackMeta ? feedbackMeta.tone : '',
+    feedbackSelected: Boolean(item.feedback),
     reasons,
     strengths: (item.strengths || []).slice(0, 4),
     gaps: (item.gaps || []).slice(0, 2),
+    neighbors: (item.neighbors || []).slice(0, 3).map(neighbor => ({
+      directionCode: neighbor.direction_code,
+      directionName: neighbor.direction_name,
+      overlapPercent: neighbor.overlap_percent,
+      sharedCount: neighbor.shared_count,
+      gapCount: neighbor.gap_count,
+    })),
     modeText: item.accumulating ? MODE_TEXT.BASELINE : MODE_TEXT.OBSERVED,
   }
 }

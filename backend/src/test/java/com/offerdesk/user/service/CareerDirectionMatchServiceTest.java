@@ -52,6 +52,8 @@ class CareerDirectionMatchServiceTest {
     private JobMapper jobMapper;
     @Mock
     private JobFamilySupport jobFamilySupport;
+    @Mock
+    private CareerFeedbackService careerFeedbackService;
 
     private CareerDirectionMatchService service;
 
@@ -59,7 +61,8 @@ class CareerDirectionMatchServiceTest {
     void setUp() {
         service = new CareerDirectionMatchService(careerMarketMapper, careerMarketQueryService,
                 careerMarketService, userCapabilityProfileService, userProfileMapper,
-                applicationMapper, jobMapper, jobFamilySupport, new ObjectMapper());
+                applicationMapper, jobMapper, jobFamilySupport, careerFeedbackService,
+                new ObjectMapper());
     }
 
     @Test
@@ -72,7 +75,10 @@ class CareerDirectionMatchServiceTest {
                 capability("linux", "Linux", 0.8))));
         UserProfileEntity profile = new UserProfileEntity();
         profile.targetFamilies = "[\"技术\"]";
+        profile.targetCities = "[\"广州\"]";
+        profile.seniority = "MID";
         when(userProfileMapper.findByUser(58L)).thenReturn(profile);
+        when(careerFeedbackService.feedbackByDirection(58L)).thenReturn(java.util.Map.of());
 
         when(careerMarketMapper.listDirections()).thenReturn(List.of(
                 direction("TECH", "技术研发", null),

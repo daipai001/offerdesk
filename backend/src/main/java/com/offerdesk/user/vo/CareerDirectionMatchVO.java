@@ -12,5 +12,6 @@ public record CareerDirectionMatchVO(String directionCode, String directionName,
         int score, BigDecimal confidence, String confidenceLabel,
         String capabilityMode, boolean accumulating,
         int coreCovered, int coreTotal, int importantCovered, int importantTotal,
-        int userJobCount, List<String> reasons, List<String> strengths, List<CareerGapVO> gaps) {
+        int userJobCount, String feedback, List<String> reasons, List<String> strengths,
+        List<CareerGapVO> gaps, List<CareerNeighborVO> neighbors) {
 }

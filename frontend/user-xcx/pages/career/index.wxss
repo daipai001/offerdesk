@@ -92,6 +92,57 @@ page {
   margin-bottom: 24rpx;
 }
 
+.weekly-card {
+  margin-bottom: 24rpx;
+  border-color: var(--ink);
+  background: var(--lime-soft);
+}
+
+.weekly-title {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 32rpx;
+  font-weight: 780;
+}
+
+.weekly-count {
+  color: var(--muted);
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.weekly-list {
+  display: grid;
+  gap: 14rpx;
+  margin-top: 20rpx;
+}
+
+.weekly-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+}
+
+.weekly-no {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 34rpx;
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-size: 18rpx;
+  font-weight: 700;
+}
+
+.weekly-text {
+  flex: 1;
+  font-size: 22rpx;
+  line-height: 1.55;
+}
+
 .profile-main {
   flex: 1;
   min-width: 0;
@@ -316,6 +367,46 @@ page {
 
 .strengths-row {
   align-items: center;
+}
+
+.neighbor-row {
+  align-items: center;
+  margin-top: 10rpx;
+}
+
+.neighbor-chip {
+  border-color: #c8d4f3;
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.feedback-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10rpx;
+  margin-top: 16rpx;
+}
+
+.feedback-label {
+  color: var(--muted);
+  font-size: 19rpx;
+}
+
+.feedback-btn {
+  padding: 7rpx 14rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 999rpx;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 19rpx;
+  font-weight: 650;
+}
+
+.feedback-btn.active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
 }
 
 .chip-label {

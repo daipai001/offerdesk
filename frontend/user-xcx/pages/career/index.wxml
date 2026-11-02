@@ -51,6 +51,22 @@
         </view>
       </view>
 
+      <view wx:if="{{weeklyActions.length}}" class="card weekly-card">
+        <view class="between">
+          <view>
+            <text class="section-kicker">This week</text>
+            <text class="weekly-title">本周先做这几件事</text>
+          </view>
+          <text class="weekly-count">{{weeklyActions.length}} 件</text>
+        </view>
+        <view class="weekly-list">
+          <view wx:for="{{weeklyActions}}" wx:key="index" class="weekly-item">
+            <text class="weekly-no">{{item.index}}</text>
+            <text class="weekly-text">{{item.text}}</text>
+          </view>
+        </view>
+      </view>
+
       <view class="section-head">
         <view class="between">
           <view>
@@ -92,8 +108,37 @@
             <text wx:for="{{item.strengths}}" wx:key="*this" class="cap-chip strong">{{item}}</text>
           </view>
 
+          <view wx:if="{{item.neighbors.length}}" class="chip-row neighbor-row">
+            <text class="chip-label">接近方向</text>
+            <text wx:for="{{item.neighbors}}" wx:key="directionCode" class="cap-chip neighbor-chip">
+              {{item.directionName}} {{item.overlapPercent}}%
+            </text>
+          </view>
+
           <view class="reason-list">
             <text wx:for="{{item.reasons}}" wx:key="*this" class="reason-line">· {{item}}</text>
+          </view>
+
+          <view class="feedback-row">
+            <text class="feedback-label">{{item.feedbackText || '这个方向：'}}</text>
+            <text
+              class="feedback-btn {{item.feedback === 'INTERESTED' ? 'active' : ''}}"
+              data-index="{{index}}"
+              data-value="INTERESTED"
+              bindtap="setFeedback"
+            >感兴趣</text>
+            <text
+              class="feedback-btn {{item.feedback === 'NOT_INTERESTED' ? 'active' : ''}}"
+              data-index="{{index}}"
+              data-value="NOT_INTERESTED"
+              bindtap="setFeedback"
+            >不感兴趣</text>
+            <text
+              class="feedback-btn {{item.feedback === 'APPLIED' ? 'active' : ''}}"
+              data-index="{{index}}"
+              data-value="APPLIED"
+              bindtap="setFeedback"
+            >已投递</text>
           </view>
 
           <view wx:if="{{item.gaps.length}}" class="gap-list">

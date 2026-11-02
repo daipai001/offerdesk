@@ -37,6 +37,8 @@
 - 公共岗位能力库：
   - `2026-11-03-career-market-corpus.sql`：`job_title_clusters`、`job_market_samples`、`job_market_sample_capabilities`、`job_cluster_capabilities`，以及 `career.read` / `career.manage` 权限
   - 公共表只保存去标识化样本（标题、公司、城市、薪资、方向、归一化能力），不保存 `user_id`、岗位 ID 或原始 JD
+- 职业方向反馈：
+  - `2026-11-04-career-feedback.sql`：`career_direction_feedback`，按用户 + 方向唯一，保存感兴趣/不感兴趣/已投递；只进入私人数据，不进入公共能力库
 - 不要把包含 `DROP TABLE` 的 mysqldump 文件放进本目录。
 
 ## 示例
