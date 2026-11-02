@@ -15,6 +15,7 @@ const MODULES = [
   { name: 'users', label: '用户管理', ready: true },
   { name: 'parses', label: '解析任务', ready: true },
   { name: 'matches', label: '匹配质量', ready: true },
+  { name: 'career', label: '岗位能力库', ready: true },
   { name: 'rules', label: '规则与词典', ready: true },
   { name: 'audit', label: '审计日志', ready: true },
   { name: 'requests', label: '数据工单', ready: true },

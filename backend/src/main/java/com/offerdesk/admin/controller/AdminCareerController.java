@@ -6,6 +6,7 @@ import com.offerdesk.admin.vo.CareerClusterDetailVO;
 import com.offerdesk.admin.vo.CareerClusterPageVO;
 import com.offerdesk.admin.vo.CareerRebuildVO;
 import com.offerdesk.common.api.ApiResponse;
+import com.offerdesk.user.vo.CareerDirectionTreeVO;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +27,12 @@ public class AdminCareerController {
 
     public AdminCareerController(AdminCareerService adminCareerService) {
         this.adminCareerService = adminCareerService;
+    }
+
+    @GetMapping("/directions")
+    @AdminPermission("career.read")
+    public ApiResponse<CareerDirectionTreeVO> directions() {
+        return ApiResponse.ok(adminCareerService.directions());
     }
 
     @GetMapping("/job-clusters")

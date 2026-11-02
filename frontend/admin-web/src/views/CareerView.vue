@@ -1,0 +1,691 @@
+<script setup>
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { can } from '../stores/auth'
+import {
+  getCareerDirections,
+  getJobCluster,
+  listJobClusters,
+  rebuildCareerMarket
+} from '../api/career'
+
+/**
+ * 岗位能力库：去标识化公共样本的运营视图。
+ * 列表按岗位标题簇聚合；详情优先展示标题簇观察统计，
+ * 样本不足时后端自动按方向/职业大类/人工基线逐级兜底。
+ */
+const TIER_TEXT = { CORE: '核心', IMPORTANT: '重要', UNIQUE: '个别' }
+const SOURCE_TEXT = { OBSERVED: '真实统计', BASELINE: '人工基线', NONE: '无' }
+const SCOPE_TEXT = {
+  CLUSTER: '岗位标题簇',
+  DIRECTION: '细分方向',
+  FAMILY: '职业大类',
+  BASELINE: '人工基线',
+  JOB_REFERENCE: '本次岗位参考'
+}
+
+const filters = reactive({
+  q: '',
+  family: '',
+  direction: '',
+  minSamples: 0
+})
+const directions = ref([])
+const rows = ref([])
+const total = ref(0)
+const loading = ref(false)
+const error = ref('')
+const message = ref('')
+const rebuilding = ref(false)
+const detail = ref(null)
+const detailLoading = ref(false)
+const detailError = ref('')
+
+const familyOptions = computed(() => directions.value || [])
+const directionOptions = computed(() => {
+  const family = familyOptions.value.find((item) => item.code === filters.family)
+  return family ? family.directions || [] : []
+})
+const sampleTotal = computed(() => rows.value.reduce((sum, row) => sum + (row.sample_count || 0), 0))
+const observedTotal = computed(() => rows.value.filter((row) => row.sample_count >= 10).length)
+const canManage = computed(() => can('career.manage'))
+
+watch(
+  () => filters.family,
+  () => {
+    filters.direction = ''
+    load()
+  }
+)
+
+watch(
+  () => filters.direction,
+  () => load()
+)
+
+onMounted(async () => {
+  await loadDirections()
+  await load()
+})
+
+async function loadDirections() {
+  try {
+    const data = await getCareerDirections()
+    directions.value = data.families || []
+  } catch (err) {
+    error.value = err.message || '职业方向加载失败'
+  }
+}
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  detail.value = null
+  detailError.value = ''
+  try {
+    const data = await listJobClusters({
+      q: filters.q.trim(),
+      family: filters.family,
+      direction: filters.direction,
+      minSamples: Number(filters.minSamples) || 0
+    })
+    rows.value = data.items || []
+    total.value = data.total || 0
+  } catch (err) {
+    error.value = err.message || '岗位能力库加载失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function openDetail(row) {
+  detailLoading.value = true
+  detailError.value = ''
+  detail.value = null
+  try {
+    detail.value = await getJobCluster(row.id)
+  } catch (err) {
+    detailError.value = err.message || '岗位标题簇详情加载失败'
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+async function rebuild() {
+  if (!canManage.value || rebuilding.value) return
+  const confirmed = window.confirm(
+    '重建会回填所有已解析岗位，并重新计算标题簇统计。\n' +
+    '该操作可重复执行，同一岗位不会重复计数。确定继续？'
+  )
+  if (!confirmed) return
+  rebuilding.value = true
+  message.value = ''
+  try {
+    const result = await rebuildCareerMarket()
+    message.value =
+      `回填完成：扫描 ${result.scanned} 个岗位，写入 ${result.ingested} 个，` +
+      `失败 ${result.failed} 个；当前 ${result.clusters} 个标题簇、${result.samples} 个去重样本。`
+    await load()
+  } catch (err) {
+    error.value = err.message || '重建失败'
+  } finally {
+    rebuilding.value = false
+  }
+}
+
+function resetFilters() {
+  filters.q = ''
+  filters.family = ''
+  filters.direction = ''
+  filters.minSamples = 0
+  load()
+}
+
+function fmtPercent(value) {
+  if (value === null || value === undefined) return '—'
+  return `${(Number(value) * 100).toFixed(1)}%`
+}
+
+function fmtTime(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+function clusterTone(row) {
+  if (row.sample_count >= 10) return 'ready'
+  if (row.sample_count > 0) return 'accumulating'
+  return 'empty'
+}
+
+function capabilitySource(capability) {
+  return SOURCE_TEXT[capability.source] || capability.source
+}
+</script>
+
+<template>
+  <div class="career">
+    <section class="card hero">
+      <div>
+        <p class="kicker">Career market corpus</p>
+        <h2>岗位能力库</h2>
+        <p class="muted">
+          只统计去标识化后的公共岗位样本，不包含用户 ID、原始 JD 或个人备注。
+          同一岗位多用户导入只计 1 个样本。
+        </p>
+      </div>
+      <div class="hero-stats">
+        <div class="stat">
+          <strong>{{ total }}</strong>
+          <span>岗位标题簇</span>
+        </div>
+        <div class="stat">
+          <strong>{{ sampleTotal }}</strong>
+          <span>当前页去重样本</span>
+        </div>
+        <div class="stat">
+          <strong>{{ observedTotal }}</strong>
+          <span>达到 10 样本</span>
+        </div>
+        <button
+          class="btn btn--primary"
+          type="button"
+          :disabled="!canManage || rebuilding"
+          :title="canManage ? '回填所有已解析岗位并重算统计' : '需要 career.manage 权限'"
+          @click="rebuild"
+        >{{ rebuilding ? '重建中…' : '重建统计' }}</button>
+      </div>
+    </section>
+
+    <p v-if="message" class="notice notice--ok">{{ message }}</p>
+    <p v-if="error" class="alert">{{ error }}</p>
+
+    <section class="card filters">
+      <div class="field">
+        <label>岗位标题搜索</label>
+        <input v-model="filters.q" type="search" placeholder="标题或标题簇 key" @keyup.enter="load" />
+      </div>
+      <div class="field">
+        <label>职业大类</label>
+        <select v-model="filters.family">
+          <option value="">全部大类</option>
+          <option v-for="family in familyOptions" :key="family.code" :value="family.code">
+            {{ family.name }}
+          </option>
+        </select>
+      </div>
+      <div class="field">
+        <label>细分方向</label>
+        <select v-model="filters.direction" :disabled="!filters.family && !directionOptions.length">
+          <option value="">全部方向</option>
+          <option v-for="direction in directionOptions" :key="direction.code" :value="direction.code">
+            {{ direction.name }}
+          </option>
+        </select>
+      </div>
+      <div class="field field--small">
+        <label>最小样本量</label>
+        <input v-model.number="filters.minSamples" type="number" min="0" step="1" />
+      </div>
+      <div class="filter-actions">
+        <button class="btn btn--primary" type="button" @click="load">查询</button>
+        <button class="btn" type="button" @click="resetFilters">重置</button>
+      </div>
+    </section>
+
+    <div class="layout">
+      <section class="card list-card">
+        <div class="list-head">
+          <h3>岗位标题簇</h3>
+          <p class="muted">小于 10 个去重样本时，详情会标记为「数据积累中」并使用层级兜底。</p>
+        </div>
+
+        <div v-if="loading" class="empty">正在读取岗位能力库…</div>
+        <div v-else-if="!rows.length" class="empty">没有符合条件的岗位标题簇。</div>
+        <div v-else class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>岗位标题</th>
+                <th>职业大类 / 方向</th>
+                <th class="num">去重岗位</th>
+                <th class="num">核心</th>
+                <th class="num">重要</th>
+                <th>置信度</th>
+                <th>最近更新</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="row in rows"
+                :key="row.id"
+                class="row"
+                :class="{ active: detail?.cluster?.id === row.id }"
+                @click="openDetail(row)"
+              >
+                <td>
+                  <div class="cluster-title">{{ row.canonical_title }}</div>
+                  <div class="cluster-id">#{{ row.id }}</div>
+                </td>
+                <td>
+                  <div>{{ row.family_name || row.family_code }}</div>
+                  <div class="muted">{{ row.direction_name || '方向待确认' }}</div>
+                </td>
+                <td class="num">
+                  <span class="sample-pill" :class="clusterTone(row)">{{ row.sample_count }}</span>
+                </td>
+                <td class="num">{{ row.core_count }}</td>
+                <td class="num">{{ row.important_count }}</td>
+                <td>{{ fmtPercent(row.confidence) }}</td>
+                <td class="muted">{{ fmtTime(row.last_seen_at) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside class="card detail-card">
+        <div v-if="detailLoading" class="empty">正在读取详情…</div>
+        <p v-else-if="detailError" class="alert">{{ detailError }}</p>
+        <div v-else-if="!detail" class="empty detail-empty">
+          <strong>选择一个岗位标题簇</strong>
+          <span>查看去重样本、核心/重要能力和真实频率。</span>
+        </div>
+
+        <template v-else>
+          <div class="detail-head">
+            <p class="kicker">Job title cluster</p>
+            <h3>{{ detail.cluster.canonical_title }}</h3>
+            <p class="muted">
+              {{ detail.cluster.family_name }} · {{ detail.cluster.direction_name || '方向待确认' }}
+            </p>
+          </div>
+
+          <div class="detail-stats">
+            <div><strong>{{ detail.cluster.sample_count }}</strong><span>去重样本</span></div>
+            <div><strong>{{ fmtPercent(detail.cluster.confidence) }}</strong><span>置信度</span></div>
+            <div><strong>{{ detail.cluster.core_count }}</strong><span>核心能力</span></div>
+            <div><strong>{{ detail.cluster.important_count }}</strong><span>重要能力</span></div>
+          </div>
+
+          <p class="mode-line">
+            <span class="tag" :class="{ 'tag--muted': detail.capabilities.source !== 'OBSERVED' }">
+              {{ SCOPE_TEXT[detail.capabilities.scope] || detail.capabilities.scope }}
+            </span>
+            <span class="muted">
+              {{ detail.capabilities.source === 'OBSERVED'
+                ? '使用真实岗位统计'
+                : '样本不足或未命中，使用人工基线兜底' }}
+            </span>
+          </p>
+
+          <div v-if="!detail.capabilities.capabilities.length" class="empty">
+            这个标题簇还没有可用能力标签。
+          </div>
+          <div v-else class="cap-list">
+            <div v-for="capability in detail.capabilities.capabilities" :key="capability.code" class="cap-row">
+              <div class="cap-main">
+                <strong>{{ capability.name }}</strong>
+                <span class="tier" :class="'tier--' + capability.tier">{{ TIER_TEXT[capability.tier] || capability.tier }}</span>
+                <span class="source" :class="{ baseline: capability.source === 'BASELINE' }">
+                  {{ capabilitySource(capability) }}
+                </span>
+              </div>
+              <div class="cap-metrics">
+                <span v-if="capability.source === 'OBSERVED'">
+                  出现 {{ capability.sample_count }} 个岗位 · 频率 {{ fmtPercent(capability.frequency) }}
+                </span>
+                <span v-else class="muted">基线补充，暂无真实频率</span>
+              </div>
+            </div>
+          </div>
+        </template>
+      </aside>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.career {
+  display: grid;
+  gap: 16px;
+}
+
+.hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.kicker {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+h2,
+h3 {
+  margin: 0;
+}
+
+.hero h2 {
+  font-size: 26px;
+  line-height: 32px;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.hero p.muted {
+  max-width: 620px;
+  margin: 8px 0 0;
+}
+
+.hero-stats {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  flex-shrink: 0;
+}
+
+.stat {
+  display: grid;
+  gap: 2px;
+  min-width: 68px;
+}
+
+.stat strong {
+  font-size: 24px;
+  line-height: 28px;
+}
+
+.stat span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+
+.notice--ok {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 16px 20px;
+}
+
+.filters .field {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.filters .field--small {
+  flex: 0 0 116px;
+}
+
+.filters select {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.filter-actions {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 0;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 390px;
+  gap: 16px;
+  align-items: start;
+}
+
+.list-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.list-head {
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.list-head p {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+th,
+td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+th {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+th.num,
+td.num {
+  text-align: right;
+}
+
+.row {
+  cursor: pointer;
+}
+
+.row:hover {
+  background: #fafbfc;
+}
+
+.row.active {
+  background: var(--brand-soft);
+}
+
+.cluster-title {
+  font-weight: 600;
+}
+
+.cluster-id {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.sample-pill {
+  display: inline-flex;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 7px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.sample-pill.ready {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.sample-pill.accumulating {
+  background: #fff4e5;
+  color: #a15c00;
+}
+
+.sample-pill.empty {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.empty {
+  padding: 28px 20px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.detail-card {
+  position: sticky;
+  top: 16px;
+  min-height: 220px;
+}
+
+.detail-empty {
+  display: grid;
+  gap: 6px;
+}
+
+.detail-head h3 {
+  font-size: 19px;
+  line-height: 26px;
+}
+
+.detail-head p {
+  margin: 6px 0 0;
+}
+
+.detail-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0;
+}
+
+.detail-stats div {
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+}
+
+.detail-stats strong {
+  font-size: 17px;
+}
+
+.detail-stats span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.mode-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 12px;
+}
+
+.tag--muted {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.cap-list {
+  display: grid;
+  gap: 2px;
+}
+
+.cap-row {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.cap-row:last-child {
+  border-bottom: 0;
+}
+
+.cap-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tier {
+  display: inline-flex;
+  height: 20px;
+  padding: 0 7px;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.tier--CORE {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.tier--IMPORTANT {
+  background: #eef2ff;
+  color: #3b4fb8;
+}
+
+.source {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.source.baseline {
+  color: #a15c00;
+}
+
+.cap-metrics {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 1180px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-card {
+    position: static;
+  }
+
+  .filters {
+    flex-wrap: wrap;
+  }
+
+  .hero {
+    flex-direction: column;
+  }
+}
+</style>

@@ -9,8 +9,10 @@ import com.offerdesk.admin.vo.CareerClusterVO;
 import com.offerdesk.admin.vo.CareerRebuildVO;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
+import com.offerdesk.user.service.CareerCatalogService;
 import com.offerdesk.user.service.CareerMarketQueryService;
 import com.offerdesk.user.service.CareerMarketService;
+import com.offerdesk.user.vo.CareerDirectionTreeVO;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -23,17 +25,26 @@ public class AdminCareerService {
 
     private final CareerMarketService careerMarketService;
     private final CareerMarketQueryService careerMarketQueryService;
+    private final CareerCatalogService careerCatalogService;
     private final AdminCareerMapper adminCareerMapper;
     private final AdminAuditService adminAuditService;
 
     public AdminCareerService(CareerMarketService careerMarketService,
             CareerMarketQueryService careerMarketQueryService,
+            CareerCatalogService careerCatalogService,
             AdminCareerMapper adminCareerMapper,
             AdminAuditService adminAuditService) {
         this.careerMarketService = careerMarketService;
         this.careerMarketQueryService = careerMarketQueryService;
+        this.careerCatalogService = careerCatalogService;
         this.adminCareerMapper = adminCareerMapper;
         this.adminAuditService = adminAuditService;
+    }
+
+    /** 筛选器使用的职业大类 → 方向目录。 */
+    public CareerDirectionTreeVO directions() {
+        AdminContext.requirePermission("career.read");
+        return careerCatalogService.tree();
     }
 
     /** 岗位标题簇列表：标题、职业大类、方向、最小样本量筛选。 */

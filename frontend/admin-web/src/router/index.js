@@ -9,6 +9,7 @@ import AuditView from '../views/AuditView.vue'
 import RequestsView from '../views/RequestsView.vue'
 import ParsesView from '../views/ParsesView.vue'
 import MatchesView from '../views/MatchesView.vue'
+import CareerView from '../views/CareerView.vue'
 import SettingsView from '../views/SettingsView.vue'
 import RulesView from '../views/RulesView.vue'
 
@@ -65,6 +66,12 @@ const routes = [
         name: 'matches',
         component: MatchesView,
         meta: { title: '匹配质量' }
+      },
+      {
+        path: 'career',
+        name: 'career',
+        component: CareerView,
+        meta: { title: '岗位能力库' }
       },
       {
         path: 'settings',

@@ -1653,6 +1653,26 @@
         }
       }
     },
+    "/admin/career/directions": {
+      "get": {
+        "tags": [
+          "admin-career-controller"
+        ],
+        "operationId": "directions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerDirectionTreeVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/auth/me": {
       "get": {
         "tags": [
@@ -3879,6 +3899,75 @@
           },
           "capabilities": {
             "$ref": "#/components/schemas/CareerCapabilitySet"
+          }
+        }
+      },
+      "ApiResponseCareerDirectionTreeVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CareerDirectionTreeVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerDirectionTreeVO": {
+        "type": "object",
+        "properties": {
+          "families": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerFamilyVO"
+            }
+          }
+        }
+      },
+      "CareerDirectionVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "family_code": {
+            "type": "string"
+          },
+          "family_name": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerFamilyVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "directions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerDirectionVO"
+            }
           }
         }
       },
