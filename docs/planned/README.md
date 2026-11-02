@@ -13,4 +13,4 @@ MFA 已实现但前端绑定入口本期隐藏，后续版本开放。
 
 - 规格：[spec/career-direction/spec.md](spec/career-direction/spec.md)
 - 任务：[spec/career-direction/tasks.md](spec/career-direction/tasks.md)
-- 定位：从简历、岗位语料和投递结果中提取用户能力，给出主线方向、探索方向、能力缺口和下一步投递建议；与单岗位定制优化分离。
+- 定位：从简历、所有用户共同贡献的去重岗位语料和投递结果中提取用户能力，给出主线方向、探索方向、能力缺口和下一步投递建议；管理端提供「岗位能力库」查看岗位标题簇和大众能力；与单岗位定制优化分离。
