@@ -1,7 +1,7 @@
 // 小程序自动化集成测试的公共工具。
 //
 // 前置条件：
-//   1. 后端已在 http://<本机局域网 IP>:8080 运行，测试账号为 user 9；
+//   1. 后端已在 http://127.0.0.1:8080 运行，测试账号默认为 user 58；
 //   2. 微信开发者工具已打开本项目，并执行：
 //        cli.bat auto --project <repo>/frontend/user-xcx --auto-port 9420 --trust-project
 //
@@ -14,11 +14,11 @@ const path = require('path')
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const WS_ENDPOINT = process.env.OFFERDESK_AUTOMATION_WS || 'ws://127.0.0.1:9420'
-const API_BASE_URL = (process.env.OFFERDESK_API_BASE_URL || 'http://172.16.10.90:8080/api/v1')
+const API_BASE_URL = (process.env.OFFERDESK_API_BASE_URL || 'http://127.0.0.1:8080/api/v1')
   .replace(/\/+$/, '')
 const TOKEN_KEY = 'offerdesk.tokens'
 const BASE_URL_KEY = 'offerdesk.apiBaseUrl'
-const DEFAULT_USER_ID = Number(process.env.OFFERDESK_TEST_USER_ID || 9)
+const DEFAULT_USER_ID = Number(process.env.OFFERDESK_TEST_USER_ID || 58)
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms))

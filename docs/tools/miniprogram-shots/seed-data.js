@@ -8,7 +8,7 @@
  *
  * 用法：
  *   node seed-data.js            # 造数据并打印任务中心结果
- *   node seed-data.js --user 9   # 指定用户，默认 9
+ *   node seed-data.js --user 58  # 指定用户，默认 58
  */
 const fs = require('fs')
 const path = require('path')
@@ -86,7 +86,7 @@ async function correctJobFields(api, job) {
 }
 
 async function main() {
-  const userId = Number(arg('user', '9'))
+  const userId = Number(arg('user', '58'))
   const token = mintAccessToken(userId)
 
   const api = async (method, endpoint, body) => {

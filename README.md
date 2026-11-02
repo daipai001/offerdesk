@@ -229,7 +229,7 @@ mvn test
 
 ### 小程序前端集成测试
 
-前置：后端已在 8080 运行，测试账号 user 9 有简历和岗位数据；微信开发者工具已打开 `frontend/user-xcx`。
+前置：后端已在 8080 运行，测试账号 user 58 有简历和岗位数据；微信开发者工具已打开 `frontend/user-xcx`。默认接口地址和账号可通过 `OFFERDESK_API_BASE_URL`、`OFFERDESK_TEST_USER_ID`、`OFFERDESK_TEST_JOB_ID` 覆盖。
 
 ```powershell
 cd frontend/user-xcx

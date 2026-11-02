@@ -2128,6 +2128,60 @@
         }
       }
     },
+    "/api/v1/reports/{id}/items/{requirementId}": {
+      "patch": {
+        "tags": [
+          "match-controller"
+        ],
+        "operationId": "updateJudgement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "requirementId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchItemJudgementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseMatchReportVO"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/me/user-profile": {
       "get": {
         "tags": [
@@ -3291,8 +3345,7 @@
       },
       "ResumeOptimizationAcceptRequest": {
         "required": [
-          "selected_suggestion_ids",
-          "target_version_name"
+          "selected_suggestion_ids"
         ],
         "type": "object",
         "properties": {
@@ -3309,6 +3362,9 @@
           },
           "set_default": {
             "type": "boolean"
+          },
+          "overwrite_version_id": {
+            "type": "string"
           }
         }
       },
@@ -4302,6 +4358,9 @@
           "req_type": {
             "type": "string"
           },
+          "soft": {
+            "type": "boolean"
+          },
           "weight": {
             "type": "integer",
             "format": "int32"
@@ -5214,6 +5273,17 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "MatchItemJudgementRequest": {
+        "required": [
+          "judgement"
+        ],
+        "type": "object",
+        "properties": {
+          "judgement": {
+            "type": "string"
           }
         }
       },
@@ -6221,6 +6291,9 @@
           },
           "req_type": {
             "type": "string"
+          },
+          "soft": {
+            "type": "boolean"
           },
           "weight": {
             "type": "integer",

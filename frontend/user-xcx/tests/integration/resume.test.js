@@ -56,7 +56,7 @@ test.before(async () => {
   page = await reLaunch(miniProgram, '/pages/resume/index')
   serverResume = await api('/resume')
   await waitForData(page, data => !data.loading && data.rawItems.length > 0, {
-    message: '我的能力页没有加载出能力条目（请确认后端 8080 可访问、user 9 有简历）',
+    message: '我的能力页没有加载出能力条目（请确认后端 8080 可访问、测试账号有简历）',
   })
 })
 
@@ -94,12 +94,25 @@ test('我的能力页显示当前简历、版本数和能力条目', async () =>
   assert.match(await versionCount.text(), new RegExp(`${serverResume.versions.length} 个`))
 })
 
-test('版本列表展示 v1/v2/v3，并能 v1 -> v2 -> v1 切换内容', async () => {
-  const v1 = serverResume.versions.find(item => item.name === 'v1')
-  const v2 = serverResume.versions.find(item => item.name === 'v2')
-  assert.ok(v1, '测试数据缺少 v1')
-  assert.ok(v2, '测试数据缺少 v2')
-  assert.notEqual(v1.item_count, v2.item_count, 'v1 和 v2 条目数相同，无法验证内容加载')
+test('版本列表展示全部版本，切换后加载目标版本', async () => {
+  const current = serverResume.versions.find(item => item.is_default)
+  assert.ok(current, '测试数据没有当前默认版本')
+
+  const details = new Map()
+  for (const version of serverResume.versions) {
+    details.set(version.id, await api(`/resume/versions/${version.id}`))
+  }
+  const currentDetail = details.get(current.id)
+  const currentTitles = currentDetail.items.map(item => item.title).sort()
+
+  // 任意非当前版本都可以作为切换目标；如果它的内容与当前版本不同，再额外校验内容。
+  const target = serverResume.versions.find(version =>
+    version.id !== current.id && version.item_count > 0)
+  assert.ok(target, '测试数据没有第二个可切换版本')
+
+  const targetDetail = details.get(target.id)
+  const targetTitles = targetDetail.items.map(item => item.title).sort()
+  const contentChanged = JSON.stringify(targetTitles) !== JSON.stringify(currentTitles)
 
   const sheet = await openVersionSheet()
   assert.equal(sheet.versions.length, serverResume.versions.length)
@@ -108,17 +121,25 @@ test('版本列表展示 v1/v2/v3，并能 v1 -> v2 -> v1 切换内容', async (
     serverResume.versions.map(item => item.name).sort()
   )
 
-  const v2Row = await findVersionRow('v2')
-  assert.match(v2Row.text, new RegExp(`${v2.item_count} 条能力`))
+  const targetRow = await findVersionRow(target.name)
+  assert.match(targetRow.text, new RegExp(`${target.item_count} 条能力`))
 
-  const afterSwitch = await switchToVersion('v2', v2.item_count)
-  assert.ok(afterSwitch.ability.stats.includes(`当前能力库 ${v2.item_count} 条`),
+  const afterSwitch = await switchToVersion(target.name, target.item_count)
+  assert.ok(afterSwitch.ability.stats.includes(`当前能力库 ${target.item_count} 条`),
     `切换后统计栏没有更新：${afterSwitch.ability.stats}`)
-  assert.equal(afterSwitch.versions.find(item => item.name === 'v2').isDefault, true)
+  assert.equal(afterSwitch.versions.find(item => item.name === target.name).isDefault, true)
+  assert.equal(afterSwitch.rawItems.length, target.item_count)
+  if (contentChanged) {
+    assert.deepEqual(
+      afterSwitch.rawItems.map(item => item.title).sort(),
+      targetTitles
+    )
+  }
 
-  const back = await switchToVersion('v1', v1.item_count)
-  assert.equal(back.versions.find(item => item.name === 'v1').isDefault, true)
-  assert.equal(back.rawItems.length, v1.item_count)
+  const back = await switchToVersion(current.name, current.item_count)
+  assert.equal(back.versions.find(item => item.name === current.name).isDefault, true)
+  assert.equal(back.rawItems.length, current.item_count)
+  assert.deepEqual(back.rawItems.map(item => item.title).sort(), currentTitles)
 })
 
 test('快捷删除先弹确认框，取消后条目不减少', async () => {

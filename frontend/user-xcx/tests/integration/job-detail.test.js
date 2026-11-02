@@ -9,7 +9,7 @@ const {
   waitForData,
 } = require('./helpers')
 
-const JOB_ID = process.env.OFFERDESK_TEST_JOB_ID || '71'
+const JOB_ID = process.env.OFFERDESK_TEST_JOB_ID || '79'
 const PARSE_TEXT = { PENDING: '待解析', PARSING: '解析中', PARSED: '已解析', FAILED: '解析失败' }
 
 let miniProgram
