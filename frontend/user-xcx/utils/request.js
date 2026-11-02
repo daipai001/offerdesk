@@ -3,11 +3,19 @@
 // - 401 时用 refresh_token 单飞刷新并重放一次
 // - 业务页面只拿 ApiResponse.data，不关心外层 code/message
 // 接口地址集中在 config/index.js，按 develop/trial/release 切换。
-const { BASE_URL } = require('../config/index')
+const { BASE_URL, CONFIG_ERROR } = require('../config/index')
 const TOKEN_KEY = 'offerdesk.tokens'
 
 let refreshPromise = null
 let authRedirecting = false
+
+/** 接口域名仍是占位时直接拒绝请求，提示由 app.js 启动弹窗负责。 */
+function configGuard() {
+  if (!CONFIG_ERROR) {
+    return null
+  }
+  return Promise.reject(Object.assign(new Error(CONFIG_ERROR), { code: -2, status: 0 }))
+}
 
 function redirectToLogin() {
   if (authRedirecting) return
@@ -52,6 +60,8 @@ function buildHeader(auth, header) {
 }
 
 function send(path, options) {
+  const blocked = configGuard()
+  if (blocked) return blocked
   const { method = 'GET', data, auth = true, header = {}, timeout = 60000 } = options
   return new Promise((resolve, reject) => {
     wx.request({
@@ -85,6 +95,8 @@ function send(path, options) {
  * 文件上传封装：与 request 一致返回业务 data，并在 401 时刷新令牌后重放一次。
  */
 function sendUpload(path, filePath, options = {}) {
+  const blocked = configGuard()
+  if (blocked) return blocked
   const { name = 'file', formData, header = {} } = options
   return new Promise((resolve, reject) => {
     wx.uploadFile({

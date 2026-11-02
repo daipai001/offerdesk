@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- 文档修订工具：用 Apache POI 对 Word 交付物做定点修改，输出新版本文件。
-     与 update_resume_contracts.py 同类，属于 docs/tools 下的文档工具链。 -->
+     属于 docs/tools 下的文档工具链。 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">

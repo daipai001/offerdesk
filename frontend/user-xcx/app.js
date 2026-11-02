@@ -10,5 +10,14 @@ App({
 
   onLaunch() {
     console.info('OfferDesk 启动')
+    // 体验版/正式版接口域名仍是占位时，启动即弹窗拦截，避免请求打到 example.com
+    const { CONFIG_ERROR } = require('./config/index')
+    if (CONFIG_ERROR) {
+      wx.showModal({
+        title: '接口域名未配置',
+        content: CONFIG_ERROR,
+        showCancel: false,
+      })
+    }
   },
 })

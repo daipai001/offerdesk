@@ -18,6 +18,7 @@ frontend/admin-web/dist/
 # 文档工具链依赖与构建产物（截图脚本、Word 修订工具）
 docs/tools/*/node_modules/
 docs/tools/*/package-lock.json
+docs/tools/regression/screenshots/
 docs/tools/*/target/
 docs/tools/*/dependency-reduced-pom.xml
 

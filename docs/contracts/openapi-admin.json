@@ -276,6 +276,37 @@
         }
       }
     },
+    "/admin/requests/deletions/{id}/cancel": {
+      "post": {
+        "tags": [
+          "admin-requests-controller"
+        ],
+        "operationId": "cancelDeletion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDeletionRequestVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/requests/deletions/{id}/approve": {
       "post": {
         "tags": [

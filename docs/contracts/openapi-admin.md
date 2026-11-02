@@ -3,7 +3,7 @@
 本文件由 `docs/tools/export-api-contract.ps1` 从运行中的 SpringDoc 导出，是当前实现的机器可校验视图。
 接口或字段变更后重新运行脚本即可刷新；面向人的逐接口说明见 `docs/OfferDesk-接口文档-*.docx`。
 
-## 接口清单（45 个路径）
+## 接口清单（46 个路径）
 
 | 方法 | 路径 | 模块 | operationId |
 | --- | --- | --- | --- |
@@ -36,6 +36,7 @@
 | GET | /admin/requests/deletions | admin-requests-controller | listDeletions |
 | GET | /admin/requests/deletions/{id} | admin-requests-controller | deletionDetail |
 | POST | /admin/requests/deletions/{id}/approve | admin-requests-controller | approveDeletion |
+| POST | /admin/requests/deletions/{id}/cancel | admin-requests-controller | cancelDeletion |
 | GET | /admin/requests/exports | admin-requests-controller | listExports |
 | GET | /admin/requests/exports/{id} | admin-requests-controller | exportDetail |
 | POST | /admin/requests/exports/{id}/deliver | admin-requests-controller | deliverExport |

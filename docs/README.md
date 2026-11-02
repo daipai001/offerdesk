@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | 需求文档 | `OfferDesk-需求文档-v0.3.14.docx` | 版本槽位、AI 默认开启 |
 | 数据库设计文档 | `OfferDesk-数据库设计文档-v1.12.docx` | `archived_at`、AI 默认开启、导入解析引擎 |
-| 用户端接口文档 | `OfferDesk-接口文档-v1.9.6.docx` | 含登录前资料回显 `/auth/wechat/profile-preview`、`/resume/versions/{id}/switch` |
-| 管理端接口文档 | `OfferDesk-管理端接口文档-v1.4.docx` | 由 `docs/contracts/openapi-admin.json` 生成 |
+| 用户端接口文档 | `OfferDesk-接口文档-v1.9.7.docx` | 含人工改判、版本覆盖、软性要求降权字段，由 `docs/contracts/openapi-user.json` 生成 |
+| 管理端接口文档 | `OfferDesk-管理端接口文档-v1.5.docx` | 由 `docs/contracts/openapi-admin.json` 生成（含注销工单撤销接口） |
 | 小程序操作手册 | `OfferDesk-操作手册-v1.11.docx` | 版本切换、AI 使用说明、关闭 AI 的提示 |
 | 后台操作手册 | `OfferDesk-后台操作手册-v1.0.docx` | 未受本轮变更影响 |
 | 原型操作手册 | `OfferDesk-原型操作手册-v1.0.docx` | 历史原型说明 |

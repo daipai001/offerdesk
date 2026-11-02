@@ -1,0 +1,12 @@
+{
+  "name": "offerdesk-regression",
+  "private": true,
+  "version": "1.0.0",
+  "description": "OfferDesk 管理端回归脚本（接口 e2e + UI 走查）",
+  "scripts": {
+    "walk": "node admin-ui-walk.js"
+  },
+  "dependencies": {
+    "puppeteer-core": "^24.43.1"
+  }
+}
