@@ -194,6 +194,11 @@ Page({
           : status === 'SKIPPED' ? '已跳过'
             : status === 'CANCELED' ? '已取消' : '待处理'
         const resultText = RESULT_LABELS[task.result] || task.result || '未填写'
+        const canMessage = ['THANKS', 'SILENT_7D', 'NO_RESPONSE'].includes(task.type)
+        const savedMessage = String(task.suggested_message || '').trim()
+        const variants = canMessage
+          ? (savedMessage ? [savedMessage] : messageVariants(task.type, task.company || this.data.company))
+          : []
         const next = {
           loading: false,
           status,
@@ -202,13 +207,16 @@ Page({
           doneText,
           resultText,
           savedNote: task.note || '',
+          showMessage: canMessage && variants.length > 0,
+          messageVariants: variants,
+          message: variants[0] || '',
+          messageIndex: 0,
         }
         if (readOnly) {
           Object.assign(next, {
             kicker: status === 'SKIPPED' ? 'TASK SKIPPED · 已跳过' : 'TASK DONE · 已完成',
             headline: status === 'SKIPPED' ? '这次任务已跳过' : '这次任务已完成',
             sub: `${task.company || this.data.company || '岗位待办'} · ${meta.label}${doneText ? ' · 完成于 ' + doneText : ''}`,
-            showMessage: false,
             showResult: false,
             showReviewLink: false,
             showDeadlineLink: false,
@@ -263,6 +271,7 @@ Page({
     if (this.data.selectedResult) payload.result = this.data.selectedResult
     const note = (this.data.note || '').trim()
     if (note) payload.note = note
+    if (this.data.showMessage && this.data.message) payload.message = this.data.message
 
     request(`/tasks/${this.data.id}`, { method: 'PATCH', data: payload })
       .then(() => {

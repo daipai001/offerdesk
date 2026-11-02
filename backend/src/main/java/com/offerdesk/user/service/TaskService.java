@@ -115,6 +115,7 @@ public class TaskService {
                 toOffsetDateTime(task.doneAt),
                 task.result,
                 task.note,
+                task.suggestedMessage,
                 task.snoozeCount == null ? 0 : task.snoozeCount);
     }
 
@@ -146,7 +147,8 @@ public class TaskService {
         String status = done ? "DONE" : "SKIPPED";
         LocalDateTime doneAt = done ? LocalDateTime.now(ZoneOffset.UTC) : null;
         int updated = taskMapper.completePending(userId, taskId, status, doneAt,
-                done ? result : null, request.note());
+                done ? result : null, request.note(),
+                done ? request.message() : null);
         if (updated == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "任务已处理");
         }

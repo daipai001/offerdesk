@@ -5221,6 +5221,11 @@
             "maxLength": 512,
             "minLength": 0,
             "type": "string"
+          },
+          "message": {
+            "maxLength": 1024,
+            "minLength": 0,
+            "type": "string"
           }
         }
       },
@@ -5820,6 +5825,9 @@
             "type": "string"
           },
           "note": {
+            "type": "string"
+          },
+          "suggested_message": {
             "type": "string"
           },
           "snooze_count": {

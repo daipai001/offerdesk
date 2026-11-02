@@ -24,6 +24,8 @@
   - `2026-10-28-resume-version-archive.sql`：`resume_versions` 增加 `archived_at`，支持每份简历最多 3 个可见版本、旧版本归档保留历史报告
 - 解析来源增量：
   - `2026-10-28-resume-import-parse-engine.sql`：`resume_imports` 增加 `parse_engine`，前端显示本次导入使用「外部 AI / 本地规则」
+- 任务建议话术增量：
+  - `2026-11-02-task-suggested-message.sql`：`follow_up_tasks` 增加 `suggested_message`，任务完成时保存当时看到的建议话术，便于完成后回看
 - 解析自动重试增量：
   - `2026-10-28-jobs-parse-retry-index.sql`：`jobs` 增加 `(parse_status, updated_at)` 索引，供失败岗位自动重试调度扫描
 - 保留策略清理增量：

@@ -45,7 +45,7 @@ class TaskServiceTest {
         when(taskMapper.findById(9L, 1L)).thenReturn(task);
 
         assertThrows(BizException.class,
-                () -> taskService.update(1L, new TaskUpdateRequest("DONE", null, null)));
+                () -> taskService.update(1L, new TaskUpdateRequest("DONE", null, null, null)));
     }
 
     @Test
@@ -57,8 +57,9 @@ class TaskServiceTest {
         task.taskType = "DEADLINE";
         task.status = "PENDING";
         when(taskMapper.findById(9L, 1L)).thenReturn(task);
-        when(taskMapper.completePending(9L, 1L, "SKIPPED", null, null, null)).thenReturn(1);
+        when(taskMapper.completePending(9L, 1L, "SKIPPED", null, null, null, null)).thenReturn(1);
 
-        taskService.update(1L, new TaskUpdateRequest("SKIP", null, null));
+        taskService.update(1L, new TaskUpdateRequest("SKIP", null, null, null));
     }
 }
+

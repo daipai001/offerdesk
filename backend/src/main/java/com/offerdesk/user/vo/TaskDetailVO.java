@@ -24,5 +24,6 @@ public record TaskDetailVO(
                 timezone = "Asia/Shanghai") OffsetDateTime doneAt,
         String result,
         String note,
+        String suggestedMessage,
         int snoozeCount) {
 }

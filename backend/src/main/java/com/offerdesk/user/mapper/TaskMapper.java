@@ -19,7 +19,7 @@ public interface TaskMapper {
             + "LEFT JOIN jobs aj ON aj.id = a.job_id AND aj.user_id = t.user_id ";
 
     String COLUMNS = "t.id, t.user_id, t.application_id, t.job_id, t.task_type, t.plan_at, t.status, "
-            + "t.done_at, t.result, t.note, t.snooze_count, "
+            + "t.done_at, t.result, t.note, t.suggested_message, t.snooze_count, "
             + "COALESCE(j.company, aj.company) AS company, COALESCE(j.title, aj.title) AS title ";
 
     @Select("<script>"
@@ -63,11 +63,12 @@ public interface TaskMapper {
     TaskEntity findById(@Param("userId") long userId, @Param("id") long id);
 
     @Update("UPDATE follow_up_tasks SET status = #{status}, done_at = #{doneAt}, result = #{result}, "
-            + "note = #{note}, updated_at = CURRENT_TIMESTAMP(3) "
+            + "note = #{note}, suggested_message = #{suggestedMessage}, updated_at = CURRENT_TIMESTAMP(3) "
             + "WHERE id = #{id} AND user_id = #{userId} AND status = 'PENDING'")
     int completePending(@Param("userId") long userId, @Param("id") long id,
             @Param("status") String status, @Param("doneAt") LocalDateTime doneAt,
-            @Param("result") String result, @Param("note") String note);
+            @Param("result") String result, @Param("note") String note,
+            @Param("suggestedMessage") String suggestedMessage);
 
     @Select("<script>"
             + "SELECT " + COLUMNS + "FROM follow_up_tasks t " + JOINS

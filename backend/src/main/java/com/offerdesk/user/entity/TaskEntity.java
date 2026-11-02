@@ -17,6 +17,7 @@ public class TaskEntity {
     public LocalDateTime doneAt;
     public String result;
     public String note;
+    public String suggestedMessage;
     public Integer snoozeCount;
     public String company;
     public String title;

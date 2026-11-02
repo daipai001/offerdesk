@@ -29,16 +29,16 @@
     </view>
     <button wx:if="{{readOnly}}" class="btn secondary completed-back" bindtap="goBack">返回任务中心</button>
 
-    <block wx:if="{{showMessage && !readOnly}}">
+    <block wx:if="{{showMessage}}">
       <view class="section-title">
-        <b>建议话术</b>
-        <text class="link-btn" bindtap="nextMessage">换一种说法</text>
+        <b>{{readOnly ? '当时建议话术' : '建议话术'}}</b>
+        <text wx:if="{{messageVariants.length > 1}}" class="link-btn" bindtap="nextMessage">换一种说法</text>
       </view>
       <view class="card roomy">
         <view class="quote">{{message}}</view>
         <view class="split message-actions">
           <button class="btn secondary" bindtap="copyMessage">复制</button>
-          <button class="btn secondary" bindtap="nextMessage">换短一点</button>
+          <button wx:if="{{messageVariants.length > 1}}" class="btn secondary" bindtap="nextMessage">换短一点</button>
         </view>
       </view>
     </block>
