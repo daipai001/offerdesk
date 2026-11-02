@@ -30,6 +30,9 @@
   - `2026-10-28-jobs-parse-retry-index.sql`：`jobs` 增加 `(parse_status, updated_at)` 索引，供失败岗位自动重试调度扫描
 - 保留策略清理增量：
   - `2026-10-28-retention-indexes.sql`：`audit_logs` 与 `analyzer_logs` 增加 `created_at` 索引，供按天清理过期日志
+- 职业方向基础字典：
+  - `2026-11-03-career-direction-foundation.sql`：方向、能力、能力别名、方向-能力基线表
+  - `docs/migrations/manual/seed-career-baseline.sql`：9 个方向、60 个能力、140 个别名、94 条基线映射，手动维护
 - 不要把包含 `DROP TABLE` 的 mysqldump 文件放进本目录。
 
 ## 示例
