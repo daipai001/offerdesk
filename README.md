@@ -238,7 +238,7 @@ npm run automation:start   # 启动 cli auto，端口 9420
 npm run test:integration   # miniprogram-automator + node:test
 ```
 
-覆盖：我的能力页与版本切换、快捷删除确认（只取消）、岗位详情的解析来源与要求项、AI 使用说明入口。测试数据、环境变量与排障说明见 `frontend/user-xcx/tests/integration/README.md`。
+覆盖：我的能力页与版本切换、快捷删除确认（只取消）、岗位详情的解析来源与要求项、已完成任务只读详情、AI 使用说明入口。测试数据、环境变量与排障说明见 `frontend/user-xcx/tests/integration/README.md`。
 
 ## 数据导出
 

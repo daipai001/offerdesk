@@ -49,6 +49,7 @@
             data-id="{{item.id}}"
             catchtap="completeTask"
           >{{item.type === 'DEADLINE' ? '去投递' : '标为完成'}}</text>
+          <text wx:else class="link-btn task-view">查看 ›</text>
         </view>
       </view>
     </view>

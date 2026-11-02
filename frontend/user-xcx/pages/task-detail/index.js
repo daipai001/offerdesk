@@ -1,4 +1,4 @@
-// 跟进任务详情：建议话术、结果记录、备注与完成/跳过。
+﻿// 跟进任务详情：建议话术、结果记录、备注与完成/跳过。
 // 任务完成通过 PATCH /tasks/{id} 回写，result/note 由后端保存。
 const { request, getTokens, clearTokens } = require('../../utils/request')
 const { getContentTop } = require('../../utils/layout')
@@ -12,6 +12,13 @@ const RESULT_OPTIONS = [
 ]
 
 const FOLLOW_UP_TYPES = ['SILENT_7D', 'NO_RESPONSE']
+const RESULT_LABELS = {
+  REPLIED: '已回复',
+  NO_REPLY: '未回复',
+  INTERVIEW: '已约面',
+  REJECTED: '被拒',
+  UNKNOWN: '未确认',
+}
 
 function decode(value) {
   try {
@@ -115,6 +122,13 @@ Page({
     selectedResult: '',
     note: '',
     saving: false,
+    loading: true,
+    readOnly: false,
+    status: '',
+    statusText: '',
+    resultText: '',
+    doneText: '',
+    savedNote: '',
   },
 
   onLoad(options) {
@@ -155,12 +169,62 @@ Page({
       messageVariants: variants,
       message: variants[0] || '',
     })
+    this.loadTask()
   },
 
   onShow() {
     if (!getTokens()) {
       wx.reLaunch({ url: '/pages/login/index' })
     }
+  },
+
+  /** 拉取任务详情，完成态切换为只读，展示结果、备注和完成时间。 */
+  loadTask() {
+    if (!this.data.id) {
+      this.setData({ loading: false })
+      return Promise.resolve()
+    }
+    return request(`/tasks/${this.data.id}`)
+      .then(task => {
+        const status = task.status || ''
+        const readOnly = status !== 'PENDING'
+        const doneText = task.done_at ? formatPlanAt(task.done_at) : ''
+        const meta = TASK_TYPES[task.type] || { label: '跟进任务' }
+        const statusText = status === 'DONE' ? '已完成'
+          : status === 'SKIPPED' ? '已跳过'
+            : status === 'CANCELED' ? '已取消' : '待处理'
+        const resultText = RESULT_LABELS[task.result] || task.result || '未填写'
+        const next = {
+          loading: false,
+          status,
+          statusText,
+          readOnly,
+          doneText,
+          resultText,
+          savedNote: task.note || '',
+        }
+        if (readOnly) {
+          Object.assign(next, {
+            kicker: status === 'SKIPPED' ? 'TASK SKIPPED · 已跳过' : 'TASK DONE · 已完成',
+            headline: status === 'SKIPPED' ? '这次任务已跳过' : '这次任务已完成',
+            sub: `${task.company || this.data.company || '岗位待办'} · ${meta.label}${doneText ? ' · 完成于 ' + doneText : ''}`,
+            showMessage: false,
+            showResult: false,
+            showReviewLink: false,
+            showDeadlineLink: false,
+          })
+        }
+        this.setData(next)
+      })
+      .catch(err => {
+        this.setData({ loading: false })
+        if (err.status === 401) {
+          clearTokens()
+          wx.reLaunch({ url: '/pages/login/index' })
+          return
+        }
+        wx.showToast({ title: err.message || '任务详情加载失败', icon: 'none' })
+      })
   },
 
   copyMessage() {
@@ -188,7 +252,7 @@ Page({
   },
 
   complete() {
-    if (this.data.saving || !this.data.id) return
+    if (this.data.readOnly || this.data.saving || !this.data.id) return
     // 截止提醒必须先记录投递；记录投递后后端会自动完成该提醒。
     if (this.data.type === 'DEADLINE') {
       this.goJob()
@@ -218,7 +282,7 @@ Page({
   },
 
   skip() {
-    if (this.data.saving || !this.data.id) return
+    if (this.data.readOnly || this.data.saving || !this.data.id) return
     this.setData({ saving: true })
     request(`/tasks/${this.data.id}`, { method: 'PATCH', data: { action: 'SKIP' } })
       .then(() => {
@@ -233,7 +297,7 @@ Page({
   },
 
   snooze() {
-    if (this.data.saving || !this.data.id) return
+    if (this.data.readOnly || this.data.saving || !this.data.id) return
     const until = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
     this.setData({ saving: true })
     request(`/tasks/${this.data.id}/snooze`, { method: 'POST', data: { until } })
@@ -275,3 +339,4 @@ Page({
 
   noop() {},
 })
+

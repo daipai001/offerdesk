@@ -5,6 +5,7 @@ import com.offerdesk.user.vo.DoneTasksResponse;
 import com.offerdesk.user.vo.PendingTasksResponse;
 import com.offerdesk.user.dto.TaskSnoozeRequest;
 import com.offerdesk.user.dto.TaskUpdateRequest;
+import com.offerdesk.user.vo.TaskDetailVO;
 import com.offerdesk.user.vo.TaskSnoozeResponse;
 import com.offerdesk.user.vo.TaskUpdateResponse;
 import com.offerdesk.user.vo.TodayTasksResponse;
@@ -48,6 +49,12 @@ public class TaskController {
     @GetMapping("/done")
     public ApiResponse<DoneTasksResponse> done() {
         return ApiResponse.ok(taskService.doneTasks());
+    }
+
+    /** 任务详情：待办与已完成任务共用，已完成任务返回结果和备注。 */
+    @GetMapping("/{id}")
+    public ApiResponse<TaskDetailVO> detail(@PathVariable("id") long id) {
+        return ApiResponse.ok(taskService.detail(id));
     }
 
     @PatchMapping("/{id}")

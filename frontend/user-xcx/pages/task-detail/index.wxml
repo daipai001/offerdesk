@@ -13,7 +13,23 @@
     <text class="display headline">{{headline}}</text>
     <text class="sub">{{sub}}</text>
 
-    <block wx:if="{{showMessage}}">
+    <view wx:if="{{readOnly}}" class="card completed-card">
+      <view class="completed-head">
+        <text class="completed-title">{{statusText}}</text>
+        <text class="completed-time">{{doneText || '完成时间未知'}}</text>
+      </view>
+      <view class="completed-row">
+        <text class="completed-label">结果</text>
+        <text class="completed-value">{{resultText}}</text>
+      </view>
+      <view class="completed-row">
+        <text class="completed-label">备注</text>
+        <text class="completed-value">{{savedNote || '没有填写备注'}}</text>
+      </view>
+    </view>
+    <button wx:if="{{readOnly}}" class="btn secondary completed-back" bindtap="goBack">返回任务中心</button>
+
+    <block wx:if="{{showMessage && !readOnly}}">
       <view class="section-title">
         <b>建议话术</b>
         <text class="link-btn" bindtap="nextMessage">换一种说法</text>
@@ -27,37 +43,39 @@
       </view>
     </block>
 
-    <view class="section-title">
-      <b>{{showResult ? '记一下结果' : '记一下备注'}}</b>
-      <text>选填</text>
-    </view>
-    <view class="card">
-      <view wx:if="{{showResult}}" class="chip-row result-chips">
-        <view
-          wx:for="{{resultOptions}}"
-          wx:key="key"
-          class="chip {{selectedResult === item.key ? 'active' : ''}}"
-          data-key="{{item.key}}"
-          bindtap="selectResult"
-        >{{item.label}}</view>
+    <block wx:if="{{!readOnly}}">
+      <view class="section-title">
+        <b>{{showResult ? '记一下结果' : '记一下备注'}}</b>
+        <text>选填</text>
       </view>
-      <textarea
-        class="textarea note-input"
-        value="{{note}}"
-        maxlength="512"
-        placeholder="{{notePlaceholder}}"
-        bindinput="onNoteInput"
-      />
-    </view>
+      <view class="card">
+        <view wx:if="{{showResult}}" class="chip-row result-chips">
+          <view
+            wx:for="{{resultOptions}}"
+            wx:key="key"
+            class="chip {{selectedResult === item.key ? 'active' : ''}}"
+            data-key="{{item.key}}"
+            bindtap="selectResult"
+          >{{item.label}}</view>
+        </view>
+        <textarea
+          class="textarea note-input"
+          value="{{note}}"
+          maxlength="512"
+          placeholder="{{notePlaceholder}}"
+          bindinput="onNoteInput"
+        />
+      </view>
 
-    <view wx:if="{{showReviewLink}}" class="link-card" bindtap="goReview">
-      <text>去投递详情写复盘</text>
-      <text class="link-arrow">→</text>
-    </view>
-    <view wx:if="{{showDeadlineLink}}" class="link-card" bindtap="goJob">
-      <text>去岗位详情完成投递</text>
-      <text class="link-arrow">→</text>
-    </view>
+      <view wx:if="{{showReviewLink}}" class="link-card" bindtap="goReview">
+        <text>去投递详情写复盘</text>
+        <text class="link-arrow">→</text>
+      </view>
+      <view wx:if="{{showDeadlineLink}}" class="link-card" bindtap="goJob">
+        <text>去岗位详情完成投递</text>
+        <text class="link-arrow">→</text>
+      </view>
+    </block>
 
     <view class="helper-box">
       <text class="checkmark">i</text>
@@ -65,7 +83,7 @@
     </view>
   </view>
 
-  <view class="action-bar">
+  <view wx:if="{{!readOnly}}" class="action-bar">
     <button class="btn" loading="{{saving}}" disabled="{{saving}}" bindtap="complete">{{completeText}}</button>
     <view class="between action-links">
       <text bindtap="skip">跳过这件</text>

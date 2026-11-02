@@ -121,3 +121,53 @@ page {
   text-decoration: underline;
   text-underline-offset: 6rpx;
 }
+
+.completed-card {
+  margin-top: 28rpx;
+  padding: 30rpx;
+  background: var(--paper-2);
+}
+
+.completed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding-bottom: 20rpx;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.completed-title {
+  color: var(--ink);
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.completed-time {
+  color: var(--muted);
+  font-size: 20rpx;
+}
+
+.completed-row {
+  display: flex;
+  gap: 20rpx;
+  padding-top: 20rpx;
+}
+
+.completed-label {
+  flex: 0 0 70rpx;
+  color: var(--muted);
+  font-size: 21rpx;
+}
+
+.completed-value {
+  flex: 1;
+  color: var(--ink);
+  font-size: 23rpx;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.completed-back {
+  margin-top: 24rpx;
+}

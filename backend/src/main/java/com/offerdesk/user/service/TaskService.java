@@ -7,6 +7,7 @@ import com.offerdesk.user.entity.TaskEntity;
 import com.offerdesk.user.mapper.TaskMapper;
 import com.offerdesk.user.vo.DoneTasksResponse;
 import com.offerdesk.user.vo.PendingTasksResponse;
+import com.offerdesk.user.vo.TaskDetailVO;
 import com.offerdesk.user.vo.TaskSummary;
 import com.offerdesk.user.dto.TaskSnoozeRequest;
 import com.offerdesk.user.dto.TaskUpdateRequest;
@@ -89,6 +90,32 @@ public class TaskService {
                 .map(row -> toSummary(row, day))
                 .toList();
         return new DoneTasksResponse(items);
+    }
+
+    /** 任务详情：已完成任务也返回结果、备注和完成时间，供只读查看。 */
+    public TaskDetailVO detail(long taskId) {
+        long userId = RequestContext.requireUserId();
+        TaskEntity task = taskMapper.findById(userId, taskId);
+        if (task == null) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
+        LocalDate planDate = localDate(task.planAt);
+        int overdueDays = planDate == null ? 0
+                : (int) Math.max(0, ChronoUnit.DAYS.between(planDate, today()));
+        return new TaskDetailVO(
+                Long.toString(task.id),
+                task.taskType,
+                toId(task.applicationId),
+                toId(task.jobId),
+                task.company,
+                task.title,
+                toOffsetDateTime(task.planAt),
+                overdueDays,
+                task.status,
+                toOffsetDateTime(task.doneAt),
+                task.result,
+                task.note,
+                task.snoozeCount == null ? 0 : task.snoozeCount);
     }
 
     /**

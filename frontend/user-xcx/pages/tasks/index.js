@@ -71,10 +71,6 @@ Page({
 
   handleTaskTap(event) {
     const id = event.currentTarget.dataset.id
-    if (this.data.filter === 'DONE') {
-      wx.showToast({ title: '这条任务已完成', icon: 'none' })
-      return
-    }
     const task = this.data.tasks.find(item => item.id === id)
     if (!task) return
     wx.navigateTo({ url: taskDetailUrl(task) })
