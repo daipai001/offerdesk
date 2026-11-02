@@ -65,3 +65,9 @@ PowerShell 直接用管道会按控制台编码转换中文，导致规则关键
 $mysql = 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe'
 cmd /c "`"$mysql`" --user=root --password=<密码> --database=offerdesk --default-character-set=utf8mb4 < `"docs/migrations/manual/seed-demo-data.sql`""
 ```
+
+岗位、匹配报告、投递、面试、任务和导出等演示活动数据用：
+
+```powershell
+node docs/tools/seed-demo-activity.js
+```
