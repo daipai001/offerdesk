@@ -199,4 +199,22 @@ public interface JobMapper {
             @Param("hasApplication") Boolean hasApplication, @Param("archived") Boolean archived,
             @Param("jobFamily") String jobFamily, @Param("cursorCreatedAt") LocalDateTime cursorCreatedAt,
             @Param("cursorId") Long cursorId, @Param("limit") int limit);
+
+    /**
+     * 三级岗位选择器：先取当前用户未删除的岗位，再在服务端按职业大类/方向过滤。
+     * 不返回 JD 原文，只返回选择岗位需要的摘要与最近一次匹配分数。
+     */
+    @Select("<script>"
+            + "SELECT j.id, j.company, j.title, j.city, j.salary_range, j.job_family, "
+            + "j.parse_status, j.decision, "
+            + "(SELECT r.score FROM match_reports r WHERE r.job_id = j.id AND r.user_id = j.user_id "
+            + "ORDER BY r.created_at DESC LIMIT 1) AS match_score, j.updated_at "
+            + "FROM jobs j WHERE j.user_id = #{userId} AND j.deleted_at IS NULL "
+            + "<if test='q != null and q != \"\"'>"
+            + "AND (j.title LIKE CONCAT('%', #{q}, '%') OR j.company LIKE CONCAT('%', #{q}, '%')) "
+            + "</if>"
+            + "ORDER BY j.updated_at DESC, j.id DESC LIMIT #{limit}"
+            + "</script>")
+    List<JobEntity> listForCareerPicker(@Param("userId") long userId,
+            @Param("q") String q, @Param("limit") int limit);
 }

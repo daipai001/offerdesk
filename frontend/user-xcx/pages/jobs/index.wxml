@@ -17,6 +17,14 @@
     </view>
     <text class="sub">粘贴 JD 生成岗位，原文完整保留；解析结果由你逐条确认。</text>
 
+    <view class="picker-entry" bindtap="goPicker">
+      <view class="picker-entry-body">
+        <text class="picker-entry-title">按方向选岗</text>
+        <text class="picker-entry-sub">职业大类 → 细分方向 → 具体岗位，不用在全部岗位里翻</text>
+      </view>
+      <text class="picker-entry-arrow">→</text>
+    </view>
+
     <view class="segmented jobs-tabs">
       <view
         wx:for="{{filters}}"

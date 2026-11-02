@@ -3,6 +3,7 @@
     "pages/login/index",
     "pages/today/index",
     "pages/jobs/index",
+    "pages/job-picker/index",
     "pages/job-detail/index",
     "pages/report/index",
     "pages/resume-optimize/index",

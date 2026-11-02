@@ -95,6 +95,9 @@ Page({
     if (filter && FILTERS.some(item => item.key === filter)) {
       this.setData({ activeFilter: filter })
     }
+    if (options && options.import === '1') {
+      this.openImport()
+    }
   },
 
   onShow() {
@@ -546,5 +549,9 @@ Page({
     const job = this.data.jobs[event.currentTarget.dataset.index]
     if (!job) return
     wx.navigateTo({ url: `/pages/job-detail/index?id=${job.id}` })
+  },
+
+  goPicker() {
+    wx.navigateTo({ url: '/pages/job-picker/index' })
   },
 })

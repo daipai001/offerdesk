@@ -1,0 +1,10 @@
+{
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "按方向选岗",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "backgroundColor": "#F1EFE8",
+  "usingComponents": {
+    "state-card": "/components/state-card/index"
+  }
+}

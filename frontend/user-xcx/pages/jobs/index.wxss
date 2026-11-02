@@ -68,6 +68,43 @@ page {
   margin-top: 28rpx;
 }
 
+.picker-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  margin-top: 26rpx;
+  padding: 24rpx 26rpx;
+  border: 1rpx solid var(--ink);
+  border-radius: 28rpx;
+  background: var(--lime-soft);
+}
+
+.picker-entry-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.picker-entry-title {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 750;
+}
+
+.picker-entry-sub {
+  display: block;
+  margin-top: 6rpx;
+  color: var(--muted);
+  font-size: 20rpx;
+  line-height: 1.5;
+}
+
+.picker-entry-arrow {
+  color: var(--ink);
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
 .job-list {
   margin-top: 24rpx;
 }

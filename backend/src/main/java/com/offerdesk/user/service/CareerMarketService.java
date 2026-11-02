@@ -108,6 +108,13 @@ public class CareerMarketService {
                 careerMarketMapper.countClusters(), careerMarketMapper.countAllActiveSamples());
     }
 
+    /** 供岗位选择器按标题归类，不写入公共库。 */
+    public JobClassification classifyJob(String title, String jobFamily) {
+        Classification classification = classify(title == null ? "" : title, jobFamily);
+        return new JobClassification(classification.familyCode(), classification.directionCode(),
+                classification.seniority());
+    }
+
     private IngestResult ingest(long jobId) {
         JobEntity job = careerMarketMapper.findParsedJob(jobId);
         if (job == null || blank(job.title)) {
@@ -501,6 +508,9 @@ public class CareerMarketService {
     }
 
     private record Classification(String familyCode, String directionCode, String seniority) {
+    }
+
+    public record JobClassification(String familyCode, String directionCode, String seniority) {
     }
 
     public record IngestResult(long jobId, Long clusterId, Long sampleId, int capabilityCount,
