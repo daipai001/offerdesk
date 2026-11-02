@@ -147,9 +147,17 @@
             </view>
 
             <view class="picker-job-tags">
+              <text wx:if="{{item.recommendationText}}" class="mini-tag rec-{{item.recommendationTone}}">{{item.recommendationText}}</text>
               <text wx:if="{{item.pending}}" class="mini-tag warn">方向待确认</text>
               <text class="mini-tag {{item.ready ? 'ok' : 'muted'}}">{{item.parseText}}</text>
               <text wx:if="{{item.decision === 'APPLIED'}}" class="mini-tag ok">已投递</text>
+            </view>
+
+            <text wx:if="{{item.recommendationReason}}" class="recommendation-reason">{{item.recommendationReason}}</text>
+
+            <view wx:if="{{item.recommendationGaps.length}}" class="picker-job-tags gap-tags">
+              <text class="gap-label">待补</text>
+              <text wx:for="{{item.recommendationGaps}}" wx:key="*this" class="mini-tag warn">{{item}}</text>
             </view>
 
             <view class="picker-job-actions">

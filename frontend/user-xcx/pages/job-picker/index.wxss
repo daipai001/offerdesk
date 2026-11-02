@@ -429,6 +429,40 @@ page {
   color: var(--muted);
 }
 
+.mini-tag.rec-ok {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.mini-tag.rec-info {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.mini-tag.rec-warn {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.recommendation-reason {
+  display: block;
+  margin-top: 10rpx;
+  color: var(--muted);
+  font-size: 19rpx;
+  line-height: 1.5;
+}
+
+.gap-tags {
+  align-items: center;
+  margin-top: 10rpx;
+}
+
+.gap-label {
+  color: var(--muted);
+  font-size: 18rpx;
+  font-weight: 700;
+}
+
 .picker-job-actions {
   display: flex;
   align-items: center;

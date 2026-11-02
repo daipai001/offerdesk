@@ -7,11 +7,14 @@ import com.offerdesk.user.entity.CareerDirectionRow;
 import com.offerdesk.user.entity.JobEntity;
 import com.offerdesk.user.mapper.CareerMarketMapper;
 import com.offerdesk.user.mapper.JobMapper;
+import com.offerdesk.user.vo.CareerDirectionMatchVO;
 import com.offerdesk.user.vo.CareerDirectionOptionVO;
 import com.offerdesk.user.vo.CareerFamilyOptionVO;
 import com.offerdesk.user.vo.CareerJobOptionVO;
 import com.offerdesk.user.vo.CareerJobOptionsVO;
+import com.offerdesk.user.vo.CareerRecommendationVO;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,12 +34,18 @@ public class CareerJobPickerService {
     private final JobMapper jobMapper;
     private final CareerMarketMapper careerMarketMapper;
     private final CareerMarketService careerMarketService;
+    private final CareerDirectionMatchService careerDirectionMatchService;
+    private final CareerJobRecommendationService careerJobRecommendationService;
 
     public CareerJobPickerService(JobMapper jobMapper, CareerMarketMapper careerMarketMapper,
-            CareerMarketService careerMarketService) {
+            CareerMarketService careerMarketService,
+            CareerDirectionMatchService careerDirectionMatchService,
+            CareerJobRecommendationService careerJobRecommendationService) {
         this.jobMapper = jobMapper;
         this.careerMarketMapper = careerMarketMapper;
         this.careerMarketService = careerMarketService;
+        this.careerDirectionMatchService = careerDirectionMatchService;
+        this.careerJobRecommendationService = careerJobRecommendationService;
     }
 
     public CareerJobOptionsVO options(String familyCode, String directionCode, String q) {
@@ -104,17 +113,35 @@ public class CareerJobPickerService {
         }
 
         List<CareerJobOptionVO> jobOptions = new ArrayList<>();
+        Map<String, CareerJobRecommendationService.JobRecommendation> recommendations = Map.of();
         if (directionFilter != null) {
+            CareerDirectionMatchVO directionMatch = careerDirectionMatchService.recommend(userId).items()
+                    .stream().filter(item -> directionFilter.equals(item.directionCode()))
+                    .findFirst().orElse(null);
+            List<JobEntity> selected = new ArrayList<>();
             for (JobWithClassification item : classified) {
                 if (directionFilter.equals(item.classification().directionCode())) {
-                    jobOptions.add(toVO(item));
+                    selected.add(item.job());
                 }
             }
+            recommendations = careerJobRecommendationService.recommend(selected, directionMatch);
+            for (JobWithClassification item : classified) {
+                if (directionFilter.equals(item.classification().directionCode())) {
+                    jobOptions.add(toVO(item, recommendations.get(Long.toString(item.job().id))));
+                }
+            }
+            Map<String, CareerJobRecommendationService.JobRecommendation> labels = recommendations;
+            jobOptions.sort(Comparator
+                    .comparingInt((CareerJobOptionVO item) -> priority(
+                            labels.get(item.id()) == null ? "" : labels.get(item.id()).label()))
+                    .thenComparing(item -> item.matchScore() == null ? -1 : item.matchScore(),
+                            Comparator.reverseOrder())
+                    .thenComparing(CareerJobOptionVO::title));
         } else if (familyFilter != null) {
             for (JobWithClassification item : classified) {
                 if (familyFilter.equals(item.classification().familyCode())
                         && item.classification().directionCode() == null) {
-                    jobOptions.add(toVO(item));
+                    jobOptions.add(toVO(item, null));
                 }
             }
         }
@@ -123,7 +150,8 @@ public class CareerJobPickerService {
                 familyFilter, directionFilter, jobOptions.size());
     }
 
-    private static CareerJobOptionVO toVO(JobWithClassification item) {
+    private static CareerJobOptionVO toVO(JobWithClassification item,
+            CareerJobRecommendationService.JobRecommendation recommendation) {
         JobEntity job = item.job();
         CareerMarketService.JobClassification classification = item.classification();
         return new CareerJobOptionVO(
@@ -138,7 +166,21 @@ public class CareerJobPickerService {
                 classification.familyCode(),
                 classification.directionCode(),
                 classification.directionCode() == null,
-                "PARSED".equals(job.parseStatus));
+                "PARSED".equals(job.parseStatus),
+                recommendation == null ? null : recommendation.label(),
+                recommendation == null ? null : recommendation.text(),
+                recommendation == null ? null : recommendation.reason(),
+                recommendation == null ? List.of() : recommendation.gaps());
+    }
+
+    private static int priority(String label) {
+        return switch (label) {
+            case "DIRECT" -> 0;
+            case "NEED_REPORT" -> 1;
+            case "NEED_EVIDENCE" -> 2;
+            case "VERIFY" -> 3;
+            default -> 4;
+        };
     }
 
     private static String blankToNull(String value) {

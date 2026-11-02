@@ -7081,6 +7081,21 @@
           },
           "ready": {
             "type": "boolean"
+          },
+          "recommendation_label": {
+            "type": "string"
+          },
+          "recommendation_text": {
+            "type": "string"
+          },
+          "recommendation_reason": {
+            "type": "string"
+          },
+          "recommendation_gaps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

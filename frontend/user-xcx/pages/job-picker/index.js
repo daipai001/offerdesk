@@ -263,6 +263,13 @@ Page({
 
 function mapJob(job) {
   const meta = [job.company, job.city, job.salary_range].filter(Boolean).join(' · ')
+  const recommendationTone = {
+    DIRECT: 'ok',
+    NEED_REPORT: 'info',
+    NEED_EVIDENCE: 'warn',
+    VERIFY: 'muted',
+    PARSE_FIRST: 'muted',
+  }[job.recommendation_label] || 'muted'
   return {
     id: job.id,
     title: job.title || '待解析岗位',
@@ -275,5 +282,10 @@ function mapJob(job) {
     pending: Boolean(job.direction_pending),
     ready: Boolean(job.ready),
     parseText: job.ready ? '可生成报告' : (job.parse_status === 'FAILED' ? '解析失败' : '解析中'),
+    recommendationLabel: job.recommendation_label || '',
+    recommendationText: job.recommendation_text || '',
+    recommendationTone,
+    recommendationReason: job.recommendation_reason || '',
+    recommendationGaps: job.recommendation_gaps || [],
   }
 }

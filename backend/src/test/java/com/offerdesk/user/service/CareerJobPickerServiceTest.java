@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 
 import com.offerdesk.common.api.BizException;
@@ -13,7 +15,9 @@ import com.offerdesk.user.entity.JobEntity;
 import com.offerdesk.user.mapper.CareerMarketMapper;
 import com.offerdesk.user.mapper.JobMapper;
 import com.offerdesk.user.vo.CareerJobOptionsVO;
+import com.offerdesk.user.vo.CareerRecommendationVO;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,11 +38,18 @@ class CareerJobPickerServiceTest {
     @Mock
     private CareerMarketService careerMarketService;
 
+    @Mock
+    private CareerDirectionMatchService careerDirectionMatchService;
+
+    @Mock
+    private CareerJobRecommendationService careerJobRecommendationService;
+
     private CareerJobPickerService service;
 
     @BeforeEach
     void setUp() {
-        service = new CareerJobPickerService(jobMapper, careerMarketMapper, careerMarketService);
+        service = new CareerJobPickerService(jobMapper, careerMarketMapper, careerMarketService,
+                careerDirectionMatchService, careerJobRecommendationService);
         RequestContext.setUserId(58L);
     }
 
@@ -65,6 +76,9 @@ class CareerJobPickerServiceTest {
     void returnsOnlyJobsInSelectedDirection() {
         stubDirections();
         stubJobs();
+        when(careerDirectionMatchService.recommend(58L)).thenReturn(
+                new CareerRecommendationVO("简历", 1, 1, true, List.of(), List.of()));
+        when(careerJobRecommendationService.recommend(anyList(), isNull())).thenReturn(Map.of());
 
         CareerJobOptionsVO result = service.options("TECH", "BACKEND", null);
 
