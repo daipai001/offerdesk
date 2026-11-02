@@ -261,6 +261,7 @@ public class MatchService {
             throw new BizException(ErrorCode.NOT_FOUND, "要求项不存在");
         }
         target.put("judgement", normalized);
+        target.put("manual", true);
         target.put("reason", manualReason(normalized));
 
         List<RequirementResult> results = resultsOf(items);
@@ -863,6 +864,7 @@ public class MatchService {
             row.put("content", result.content());
             row.put("req_type", result.reqType());
             row.put("soft", RequirementSupport.isSoft(result.content()));
+            row.put("manual", false);
             row.put("weight", result.weight());
             row.put("judgement", result.judgement());
             row.put("evidence_item_id", result.evidenceItemId());

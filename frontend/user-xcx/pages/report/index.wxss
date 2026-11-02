@@ -254,6 +254,14 @@ page {
   opacity: 0.6;
 }
 
+.req-manual-tag {
+  padding: 3rpx 9rpx;
+  border-radius: 999rpx;
+  background: var(--paper-2);
+  color: var(--muted);
+  font-size: 17rpx;
+}
+
 .req-status-edit {
   color: var(--muted);
   font-size: 18rpx;

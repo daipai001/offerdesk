@@ -122,6 +122,7 @@ Page({
       const soft = !!item.soft
       return Object.assign({}, item, {
         soft,
+        manual: !!item.manual,
         weightText: soft ? '软性' : (Number(item.weight) === 3 ? '必须' : '加分'),
         judgementText: JUDGEMENT_TEXT[item.judgement] || item.judgement,
         judgementTone: JUDGEMENT_TONE[item.judgement] || 'neutral',
@@ -130,6 +131,7 @@ Page({
     })
 
     const unknownCount = items.filter(item => item.judgement === 'UNKNOWN').length
+    const manualCount = items.filter(item => item.manual).length
     const unfinishedGates = gateItems.filter(item => item.judgement !== 'MET')
     const tailoredResume = /定制/.test(report.resume_version_name || '')
     const scoreNotes = []
@@ -141,6 +143,9 @@ Page({
     }
     if (unknownCount) {
       scoreNotes.push(`还有 ${unknownCount} 条软性要求无法从简历文本自动验证，按「待确认」计；这类要求已按较低权重计入，分数主要看可验证的技术证据。`)
+    }
+    if (manualCount) {
+      scoreNotes.push(`其中 ${manualCount} 条为人工自述，未经过简历证据校验。`)
     }
     if (tailoredResume) {
       scoreNotes.push('AI 定制只调整已有证据的措辞，不会新增经历或技能；覆盖度没变时，分数不会因为措辞变化而提高。')

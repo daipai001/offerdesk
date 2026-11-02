@@ -85,6 +85,7 @@
               bindtap="editJudgement"
               hover-class="req-status-hover"
             >
+              <text wx:if="{{item.manual}}" class="req-manual-tag">自述</text>
               <status-tag text="{{item.judgementText}}" tone="{{item.judgementTone}}" small />
               <text class="req-status-edit">{{updatingJudgementId === item.requirement_id ? '更新中' : '改'}}</text>
             </view>
