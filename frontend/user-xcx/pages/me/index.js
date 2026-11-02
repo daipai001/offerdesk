@@ -465,6 +465,10 @@ Page({
     wx.navigateTo({ url: '/pages/profile/index' })
   },
 
+  goCareer() {
+    wx.navigateTo({ url: '/pages/career/index' })
+  },
+
   /** 进入能力库，管理项目、技能证据与简历导入。 */
   goResume() {
     wx.navigateTo({ url: '/pages/resume/index' })

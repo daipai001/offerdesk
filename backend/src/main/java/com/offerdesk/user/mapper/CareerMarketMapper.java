@@ -1,6 +1,7 @@
 package com.offerdesk.user.mapper;
 
 import com.offerdesk.user.entity.CapabilityAliasEntity;
+import com.offerdesk.user.entity.CapabilityEntity;
 import com.offerdesk.user.entity.CareerCapabilityStatRow;
 import com.offerdesk.user.entity.CareerDirectionRow;
 import com.offerdesk.user.entity.CareerTitleClusterEntity;
@@ -42,6 +43,9 @@ public interface CareerMarketMapper {
     @Select("SELECT id AS capability_id, LOWER(TRIM(name)) AS normalized_alias, name "
             + "FROM capability_taxonomy WHERE enabled = 1")
     List<CapabilityAliasEntity> listCapabilities();
+
+    @Select("SELECT id, code, name FROM capability_taxonomy WHERE enabled = 1 ORDER BY id ASC")
+    List<CapabilityEntity> listCapabilityCatalog();
 
     @Select("SELECT id, family_code, direction_code, cluster_key, canonical_title, sample_count, "
             + "confidence, status, last_seen_at FROM job_title_clusters WHERE cluster_key = #{clusterKey} LIMIT 1")

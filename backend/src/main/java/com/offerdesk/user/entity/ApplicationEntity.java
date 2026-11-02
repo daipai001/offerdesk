@@ -13,6 +13,7 @@ public class ApplicationEntity {
     public String company;
     public String title;
     public String city;
+    public String jobFamily;
     public String currentStatus;
     public LocalDateTime appliedAt;
     public LocalDateTime statusChangedAt;

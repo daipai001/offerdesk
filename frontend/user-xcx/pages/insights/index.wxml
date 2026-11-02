@@ -80,6 +80,15 @@
       <b>快速进入</b>
     </view>
     <view class="list">
+      <view class="list-card" bindtap="goCareer">
+        <view class="between">
+          <view>
+            <view class="title">职业方向</view>
+            <view class="meta">主线、探索、冲刺方向，以及下一步先补什么</view>
+          </view>
+          <text class="list-go">›</text>
+        </view>
+      </view>
       <view class="list-card" bindtap="goApplications">
         <view class="between">
           <view>

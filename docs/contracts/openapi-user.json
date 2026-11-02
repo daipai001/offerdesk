@@ -3026,6 +3026,46 @@
         ]
       }
     },
+    "/api/v1/career/recommendations": {
+      "get": {
+        "tags": [
+          "career-controller"
+        ],
+        "operationId": "recommendations",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerRecommendationVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/career/profile": {
+      "get": {
+        "tags": [
+          "career-controller"
+        ],
+        "operationId": "profile",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseUserCapabilityProfileVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/career/job-options": {
       "get": {
         "tags": [
@@ -6603,6 +6643,210 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ExportTaskVO"
+            }
+          }
+        }
+      },
+      "ApiResponseCareerRecommendationVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CareerRecommendationVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerDirectionMatchVO": {
+        "type": "object",
+        "properties": {
+          "direction_code": {
+            "type": "string"
+          },
+          "direction_name": {
+            "type": "string"
+          },
+          "family_code": {
+            "type": "string"
+          },
+          "family_name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "category_label": {
+            "type": "string"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "confidence_label": {
+            "type": "string"
+          },
+          "capability_mode": {
+            "type": "string"
+          },
+          "accumulating": {
+            "type": "boolean"
+          },
+          "core_covered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "core_total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "important_covered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "important_total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "user_job_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "strengths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerGapVO"
+            }
+          }
+        }
+      },
+      "CareerGapVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerRecommendationVO": {
+        "type": "object",
+        "properties": {
+          "resume_name": {
+            "type": "string"
+          },
+          "item_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "evidence_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "evidence_ready": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerDirectionMatchVO"
+            }
+          }
+        }
+      },
+      "ApiResponseUserCapabilityProfileVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/UserCapabilityProfileVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "UserCapabilityProfileVO": {
+        "type": "object",
+        "properties": {
+          "resume_name": {
+            "type": "string"
+          },
+          "item_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "evidence_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserCapabilityVO"
+            }
+          }
+        }
+      },
+      "UserCapabilityVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "evidence_level": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "evidence_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         }

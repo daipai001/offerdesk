@@ -686,6 +686,7 @@ Dubbo 18% · 保险行业经验 9% · Elasticsearch 7%
 
 ```text
 GET  /api/v1/career/profile
+GET  /api/v1/career/recommendations
 GET  /api/v1/career/directions
 GET  /api/v1/career/directions/{code}/capabilities?cluster_id=...
 GET  /api/v1/career/job-options?family=...&direction=...&q=...

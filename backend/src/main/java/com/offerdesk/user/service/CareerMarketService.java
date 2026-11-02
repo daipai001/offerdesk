@@ -115,6 +115,32 @@ public class CareerMarketService {
                 classification.seniority());
     }
 
+    /**
+     * 逐条文本匹配能力别名，返回每条文本命中的能力 ID。
+     * 用于简历能力画像：同一条目内的多个能力只计一次，跨条目再累计证据。
+     */
+    public List<Map<Long, Integer>> matchCapabilitiesPerText(List<String> texts) {
+        if (texts == null || texts.isEmpty()) {
+            return List.of();
+        }
+        List<AliasMatcher> matchers = buildMatchers();
+        List<Map<Long, Integer>> result = new ArrayList<>(texts.size());
+        for (String text : texts) {
+            Map<Long, Integer> matched = new LinkedHashMap<>();
+            if (text != null && !text.isBlank()) {
+                String spaced = spacedText(text);
+                String compact = compactText(text);
+                for (AliasMatcher matcher : matchers) {
+                    if (matcher.matches(spaced, compact)) {
+                        matched.putIfAbsent(matcher.capabilityId(), 1);
+                    }
+                }
+            }
+            result.add(matched);
+        }
+        return result;
+    }
+
     private IngestResult ingest(long jobId) {
         JobEntity job = careerMarketMapper.findParsedJob(jobId);
         if (job == null || blank(job.title)) {

@@ -21,7 +21,7 @@ import org.apache.ibatis.annotations.Update;
 public interface ApplicationMapper {
 
     String COLUMNS = "a.id, a.user_id, a.job_id, a.application_channel, j.company, j.title, j.city, "
-            + "a.current_status, a.applied_at, a.status_changed_at, a.match_score, a.report_id, "
+            + "j.job_family, a.current_status, a.applied_at, a.status_changed_at, a.match_score, a.report_id, "
             + "a.resume_version_id, rv.resume_id AS resume_id, rv.name AS resume_version_name, "
             + "r.name AS resume_name, r.deleted_at AS resume_deleted_at, a.version ";
 

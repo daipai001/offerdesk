@@ -71,6 +71,13 @@
 
     <view class="section-title"><b>画像</b></view>
     <view class="card settings-card">
+      <view class="settings-row" bindtap="goCareer">
+        <view class="settings-text">
+          <b>职业方向</b>
+          <small>看主线/探索/冲刺方向，以及下一步补什么</small>
+        </view>
+        <text class="row-icon">›</text>
+      </view>
       <view class="settings-row" bindtap="goProfile">
         <view class="settings-text">
           <b>用户画像</b>

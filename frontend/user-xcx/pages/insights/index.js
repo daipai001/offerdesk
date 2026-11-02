@@ -162,6 +162,10 @@ Page({
     wx.navigateTo({ url: '/pages/resume/index' })
   },
 
+  goCareer() {
+    wx.navigateTo({ url: '/pages/career/index' })
+  },
+
   goApplications() {
     wx.switchTab({ url: '/pages/applications/index' })
   },

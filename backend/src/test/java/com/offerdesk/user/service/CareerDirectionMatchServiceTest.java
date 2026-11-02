@@ -1,0 +1,152 @@
+package com.offerdesk.user.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.when;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.offerdesk.user.entity.ApplicationEntity;
+import com.offerdesk.user.entity.CareerDirectionRow;
+import com.offerdesk.user.entity.JobEntity;
+import com.offerdesk.user.entity.UserProfileEntity;
+import com.offerdesk.user.mapper.ApplicationMapper;
+import com.offerdesk.user.mapper.CareerMarketMapper;
+import com.offerdesk.user.mapper.JobMapper;
+import com.offerdesk.user.mapper.UserProfileMapper;
+import com.offerdesk.user.vo.CareerCapabilitySet;
+import com.offerdesk.user.vo.CareerCapabilityStat;
+import com.offerdesk.user.vo.CareerDirectionMatchVO;
+import com.offerdesk.user.vo.CareerRecommendationVO;
+import com.offerdesk.user.vo.UserCapabilityProfileVO;
+import com.offerdesk.user.vo.UserCapabilityVO;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+/** 方向匹配：能力覆盖优先，目标岗位族和投递行为做修正；结论来自规则而非 AI。 */
+@ExtendWith(MockitoExtension.class)
+class CareerDirectionMatchServiceTest {
+
+    @Mock
+    private CareerMarketMapper careerMarketMapper;
+    @Mock
+    private CareerMarketQueryService careerMarketQueryService;
+    @Mock
+    private CareerMarketService careerMarketService;
+    @Mock
+    private UserCapabilityProfileService userCapabilityProfileService;
+    @Mock
+    private UserProfileMapper userProfileMapper;
+    @Mock
+    private ApplicationMapper applicationMapper;
+    @Mock
+    private JobMapper jobMapper;
+    @Mock
+    private JobFamilySupport jobFamilySupport;
+
+    private CareerDirectionMatchService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new CareerDirectionMatchService(careerMarketMapper, careerMarketQueryService,
+                careerMarketService, userCapabilityProfileService, userProfileMapper,
+                applicationMapper, jobMapper, jobFamilySupport, new ObjectMapper());
+    }
+
+    @Test
+    void recommendsBackendWhenCoreCapabilitiesAreCovered() {
+        when(userCapabilityProfileService.profile(58L)).thenReturn(new UserCapabilityProfileVO(
+                "我的简历", 2, 4, List.of(
+                capability("java", "Java", 0.9),
+                capability("mysql", "MySQL", 0.9),
+                capability("redis", "Redis", 0.9),
+                capability("linux", "Linux", 0.8))));
+        UserProfileEntity profile = new UserProfileEntity();
+        profile.targetFamilies = "[\"技术\"]";
+        when(userProfileMapper.findByUser(58L)).thenReturn(profile);
+
+        when(careerMarketMapper.listDirections()).thenReturn(List.of(
+                direction("TECH", "技术研发", null),
+                direction("OPERATIONS", "运营", null),
+                direction("BACKEND", "后端开发", "TECH"),
+                direction("OPERATION", "运营", "OPERATIONS")));
+        when(careerMarketQueryService.resolve(null, "TECH", "BACKEND"))
+                .thenReturn(set("TECH", "BACKEND",
+                        capabilityStat("java", "Java", "CORE"),
+                        capabilityStat("mysql", "MySQL", "CORE"),
+                        capabilityStat("redis", "Redis", "CORE"),
+                        capabilityStat("linux", "Linux", "IMPORTANT")));
+        when(careerMarketQueryService.resolve(null, "OPERATIONS", "OPERATION"))
+                .thenReturn(set("OPERATIONS", "OPERATION",
+                        capabilityStat("content_operation", "内容运营", "CORE")));
+
+        ApplicationEntity application = new ApplicationEntity();
+        application.title = "Java 后端开发工程师";
+        application.jobFamily = "TECH";
+        application.currentStatus = "OFFER";
+        when(applicationMapper.list(eq(58L), isNull(), isNull(), isNull(), isNull(), isNull(),
+                any(LocalDateTime.class), isNull(), isNull(), eq(500)))
+                .thenReturn(List.of(application));
+        when(jobMapper.listForCareerPicker(58L, null, 500)).thenReturn(List.of(job("Java 后端开发工程师")));
+        when(careerMarketService.classifyJob("Java 后端开发工程师", "TECH"))
+                .thenReturn(new CareerMarketService.JobClassification("TECH", "BACKEND", "UNKNOWN"));
+        when(jobFamilySupport.resolve("技术")).thenReturn("TECH");
+
+        CareerRecommendationVO result = service.recommend(58L);
+
+        assertEquals(2, result.items().size());
+        assertEquals(List.of("BACKEND", "OPERATION"),
+                result.items().stream().map(CareerDirectionMatchVO::directionCode).toList());
+        CareerDirectionMatchVO backend = result.items().get(0);
+        assertEquals("MAIN", backend.category());
+        assertEquals("主线", backend.categoryLabel());
+        assertEquals(3, backend.coreCovered());
+        assertEquals(3, backend.coreTotal());
+        assertEquals(1, backend.importantCovered());
+        assertTrue(backend.score() >= 85);
+        assertFalse(backend.accumulating());
+        assertEquals(1, backend.userJobCount());
+        assertTrue(backend.reasons().stream().anyMatch(text -> text.contains("目标岗位族")));
+    }
+
+    private static UserCapabilityVO capability(String code, String name, double confidence) {
+        return new UserCapabilityVO(code, name, "STRONG",
+                BigDecimal.valueOf(confidence), 2, List.of("项目"));
+    }
+
+    private static CareerCapabilityStat capabilityStat(String code, String name, String tier) {
+        return new CareerCapabilityStat(code, name, tier, "OBSERVED", 20, BigDecimal.ONE, BigDecimal.ONE);
+    }
+
+    private static CareerCapabilitySet set(String family, String direction,
+            CareerCapabilityStat... capabilities) {
+        return new CareerCapabilitySet("CLUSTER", family, direction, 1L, 20, "OBSERVED",
+                List.of(capabilities));
+    }
+
+    private static CareerDirectionRow direction(String code, String name, String parent) {
+        CareerDirectionRow row = new CareerDirectionRow();
+        row.code = code;
+        row.name = name;
+        row.parentCode = parent;
+        return row;
+    }
+
+    private static JobEntity job(String title) {
+        JobEntity job = new JobEntity();
+        job.id = 1L;
+        job.title = title;
+        job.jobFamily = "TECH";
+        job.parseStatus = "PARSED";
+        return job;
+    }
+}

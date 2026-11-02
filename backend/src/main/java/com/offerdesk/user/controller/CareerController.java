@@ -2,10 +2,14 @@ package com.offerdesk.user.controller;
 
 import com.offerdesk.common.api.ApiResponse;
 import com.offerdesk.user.service.CareerCatalogService;
+import com.offerdesk.user.service.CareerDirectionMatchService;
 import com.offerdesk.user.service.CareerJobPickerService;
+import com.offerdesk.user.service.UserCapabilityProfileService;
 import com.offerdesk.user.vo.CareerDirectionCapabilitiesVO;
 import com.offerdesk.user.vo.CareerDirectionTreeVO;
 import com.offerdesk.user.vo.CareerJobOptionsVO;
+import com.offerdesk.user.vo.CareerRecommendationVO;
+import com.offerdesk.user.vo.UserCapabilityProfileVO;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,11 +23,27 @@ public class CareerController {
 
     private final CareerCatalogService careerCatalogService;
     private final CareerJobPickerService careerJobPickerService;
+    private final UserCapabilityProfileService userCapabilityProfileService;
+    private final CareerDirectionMatchService careerDirectionMatchService;
 
     public CareerController(CareerCatalogService careerCatalogService,
-            CareerJobPickerService careerJobPickerService) {
+            CareerJobPickerService careerJobPickerService,
+            UserCapabilityProfileService userCapabilityProfileService,
+            CareerDirectionMatchService careerDirectionMatchService) {
         this.careerCatalogService = careerCatalogService;
         this.careerJobPickerService = careerJobPickerService;
+        this.userCapabilityProfileService = userCapabilityProfileService;
+        this.careerDirectionMatchService = careerDirectionMatchService;
+    }
+
+    @GetMapping("/profile")
+    public ApiResponse<UserCapabilityProfileVO> profile() {
+        return ApiResponse.ok(userCapabilityProfileService.profile());
+    }
+
+    @GetMapping("/recommendations")
+    public ApiResponse<CareerRecommendationVO> recommendations() {
+        return ApiResponse.ok(careerDirectionMatchService.recommend());
     }
 
     @GetMapping("/directions")

@@ -1,0 +1,71 @@
+// 职业方向页：方向结论、常见能力弹层、按方向进入三级岗位选择器。
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { api, close, open, reLaunch, waitForData } = require('./helpers')
+
+let miniProgram
+let page
+let recommendation
+
+test.before(async () => {
+  recommendation = await api('/career/recommendations')
+  miniProgram = await open()
+  page = await reLaunch(miniProgram, '/pages/career/index')
+  await waitForData(page, data => !data.loading && (data.items || []).length > 0, {
+    message: '职业方向页没有加载完成',
+  })
+})
+
+test.after(async () => {
+  await close(miniProgram)
+})
+
+test('首屏展示方向结论和排序，默认不展开全部方向', async () => {
+  const data = await page.data()
+  assert.equal(data.error, '')
+  assert.equal(data.items.length, recommendation.items.length)
+  assert.equal(data.visibleItems.length, Math.min(5, recommendation.items.length))
+  assert.ok(data.headline)
+  assert.ok((await page.$$('.direction-card')).length >= 1)
+})
+
+test('常见能力弹层只展示标签和基础参考说明', async () => {
+  const capButtons = await page.$$('.direction-actions .btn')
+  assert.ok(capButtons.length > 0)
+  await capButtons[0].tap()
+  await waitForData(page, data => data.sheetVisible && !data.sheetLoading, {
+    message: '常见能力弹层没有加载完成',
+  })
+  const data = await page.data()
+  const first = recommendation.items[0]
+  assert.ok(data.sheetTitle.includes(first.direction_name))
+  assert.ok(data.sheetItems.length > 0)
+  assert.ok(data.sheetMode)
+  // 用户端不展示样本量/精确频率字段
+  assert.equal(Object.prototype.hasOwnProperty.call(data.sheetItems[0], 'frequency'), false)
+  await (await page.$('.sheet-close')).tap()
+  await waitForData(page, current => !current.sheetVisible, { message: '弹层没有关闭' })
+  await sleep(500)
+})
+
+test('从方向页进入岗位选择器时自动带入大类与方向', async () => {
+  page = await reLaunch(miniProgram, '/pages/career/index')
+  await waitForData(page, data => !data.loading && (data.items || []).length > 0, {
+    message: '职业方向页没有重新加载完成',
+  })
+  const ctas = await page.$$('.direction-cta')
+  assert.ok(ctas.length > 0)
+  const target = recommendation.items[0]
+  await ctas[0].tap()
+  await sleep(1800)
+  const picker = await miniProgram.currentPage()
+  assert.equal(picker.path, 'pages/job-picker/index')
+  const data = await picker.data()
+  assert.equal(data.familyCode, target.family_code)
+  assert.equal(data.directionCode, target.direction_code)
+  assert.equal(data.step, 3)
+})
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}

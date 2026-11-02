@@ -2,6 +2,7 @@
   "pages": [
     "pages/login/index",
     "pages/today/index",
+    "pages/career/index",
     "pages/jobs/index",
     "pages/job-picker/index",
     "pages/job-detail/index",

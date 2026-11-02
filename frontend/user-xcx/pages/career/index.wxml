@@ -1,0 +1,148 @@
+<view class="screen" style="padding-top: {{contentTop}}px">
+  <view class="app-head">
+    <view class="icon-btn" bindtap="goBack">‹</view>
+    <view class="head-mid">
+      <text class="kicker">Career direction</text>
+      <text class="head-title">职业方向</text>
+    </view>
+    <view class="icon-btn placeholder"></view>
+  </view>
+
+  <view class="scroll">
+    <view class="career-hero">
+      <text class="eyebrow">Evidence → direction → action</text>
+      <text class="display career-title">{{loading ? '正在判断方向' : headline}}</text>
+      <text class="sub">{{loading ? '结合简历能力和公共岗位能力，给出主线、探索和冲刺方向。' : subline}}</text>
+    </view>
+
+    <state-card wx:if="{{loading}}" loading="{{true}}" title="正在计算方向匹配" />
+    <state-card wx:elif="{{error}}" title="{{error}}" action-text="重试" bind:action="load" />
+
+    <block wx:else>
+      <view wx:if="{{!evidenceReady}}" class="card evidence-empty">
+        <text class="evidence-empty-title">能力证据还不够</text>
+        <text class="evidence-empty-text">方向分数依赖简历里的项目、实习和技能证据。先补一条，再回来看主线判断。</text>
+        <button class="btn small lime" bindtap="goResume">去补能力证据</button>
+      </view>
+
+      <view wx:if="{{profile}}" class="card profile-card">
+        <view class="between">
+          <view class="profile-main">
+            <text class="profile-label">当前简历</text>
+            <text class="profile-name">{{profile.resume_name || '还没有简历'}}</text>
+          </view>
+          <text class="profile-count">{{profile.evidence_count}} 项能力</text>
+        </view>
+        <view class="profile-meta">
+          <text>{{profile.item_count}} 条经历/技能</text>
+          <text>·</text>
+          <text>{{profile.evidence_count}} 项有证据</text>
+        </view>
+        <view wx:if="{{profileChips.length}}" class="chip-row">
+          <text
+            wx:for="{{profileChips}}"
+            wx:key="name"
+            class="cap-chip {{item.level === 'STRONG' ? 'strong' : ''}}"
+          >{{item.name}}</text>
+        </view>
+        <view class="between profile-foot">
+          <text class="tiny muted">只统计当前简历；重复计算不会累加证据。</text>
+          <text class="inline-action" bindtap="goResume">查看证据 →</text>
+        </view>
+      </view>
+
+      <view class="section-head">
+        <view class="between">
+          <view>
+            <text class="section-kicker">Direction fit</text>
+            <text class="section-title">你的方向排序</text>
+          </view>
+          <text class="section-note">按能力覆盖优先</text>
+        </view>
+      </view>
+
+      <view class="direction-cards">
+        <view
+          wx:for="{{visibleItems}}"
+          wx:key="directionCode"
+          class="card direction-card tone-{{item.tone}}"
+        >
+          <view class="between direction-card-head">
+            <view class="direction-title-wrap">
+              <text class="direction-category">{{item.categoryText}}</text>
+              <text class="direction-name">{{item.name}}</text>
+              <text class="direction-family">{{item.familyName}}</text>
+            </view>
+            <view class="score-wrap">
+              <text class="score-number">{{item.score}}</text>
+              <text class="score-label">匹配分</text>
+            </view>
+          </view>
+
+          <view class="direction-meta">
+            <text class="meta-pill">{{item.coverageText}}</text>
+            <text class="meta-pill">置信度 {{item.confidenceLabel}}</text>
+            <text wx:if="{{item.userJobCount}}" class="meta-pill">{{item.userJobCount}} 个岗位</text>
+          </view>
+
+          <text wx:if="{{item.accumulating}}" class="mode-note">公共数据积累中，当前使用基础能力参考。</text>
+
+          <view wx:if="{{item.strengths.length}}" class="chip-row strengths-row">
+            <text class="chip-label">已有</text>
+            <text wx:for="{{item.strengths}}" wx:key="*this" class="cap-chip strong">{{item}}</text>
+          </view>
+
+          <view class="reason-list">
+            <text wx:for="{{item.reasons}}" wx:key="*this" class="reason-line">· {{item}}</text>
+          </view>
+
+          <view wx:if="{{item.gaps.length}}" class="gap-list">
+            <text class="gap-title">下一步补什么</text>
+            <view wx:for="{{item.gaps}}" wx:key="code" class="gap-item">
+              <text class="gap-name">{{item.name}}</text>
+              <text class="gap-hint">{{item.hint}}</text>
+            </view>
+          </view>
+
+          <view class="direction-actions">
+            <button class="btn secondary small" data-index="{{index}}" catchtap="openCapabilities">常见能力</button>
+            <button class="btn small direction-cta" data-index="{{index}}" catchtap="openDirectionJobs">按这个方向选岗</button>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{items.length > 5}}" class="more-row">
+        <text class="more-link" bindtap="toggleAll">{{showAll ? '收起方向' : '查看全部 ' + items.length + ' 个方向'}}</text>
+      </view>
+
+      <view class="helper-box">
+        <text class="checkmark">✓</text>
+        <text>分数由能力覆盖、目标岗位族和投递行为共同计算；AI 只解释，不决定分数。</text>
+      </view>
+    </block>
+  </view>
+</view>
+
+<view wx:if="{{sheetVisible}}" class="sheet-layer" bindtap="closeCapabilities" catchtouchmove="noop">
+  <view class="sheet" catchtap="noop">
+    <view class="between sheet-head">
+      <view>
+        <text class="sheet-kicker">Common capabilities</text>
+        <text class="sheet-title">{{sheetTitle}}</text>
+        <text wx:if="{{sheetMode}}" class="sheet-mode">{{sheetMode}}</text>
+      </view>
+      <text class="sheet-close" bindtap="closeCapabilities">×</text>
+    </view>
+
+    <state-card wx:if="{{sheetLoading}}" loading="{{true}}" title="正在读取常见能力" />
+    <state-card wx:elif="{{sheetError}}" title="{{sheetError}}" />
+    <view wx:else class="sheet-body">
+      <view wx:for="{{sheetItems}}" wx:key="name" class="cap-row">
+        <text class="cap-row-name">{{item.name}}</text>
+        <text class="cap-row-tier tier-{{item.tier}}">{{item.label}}</text>
+      </view>
+      <text wx:if="{{!sheetItems.length}}" class="sheet-empty">这个方向还没有可展示的能力标签。</text>
+      <text class="sheet-foot">这里只展示方向级常见能力，不显示样本量和精确频率；具体岗位的独特要求看岗位优化页。</text>
+    </view>
+  </view>
+</view>
