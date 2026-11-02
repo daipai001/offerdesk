@@ -20,6 +20,7 @@ Page({
     total: 0,
     loading: true,
     submitting: false,
+    submittingAction: '',
     error: '',
   },
 
@@ -232,16 +233,53 @@ Page({
       return
     }
     if (this.data.submitting) return
-    this.setData({ submitting: true })
+    this.setData({ submitting: true, submittingAction: 'REPORT' })
     request(`/jobs/${id}/match`, { method: 'POST', data: { engine: 'RULE' } })
       .then(report => {
-        this.setData({ submitting: false })
+        this.setData({ submitting: false, submittingAction: '' })
         wx.navigateTo({ url: `/pages/report/index?id=${report.id}` })
       })
       .catch(err => {
-        this.setData({ submitting: false })
+        this.setData({ submitting: false, submittingAction: '' })
         wx.showModal({
           title: '暂时不能生成报告',
+          content: err.message || '请先在岗位详情里补齐能力条目',
+          confirmText: '去岗位详情',
+          success: res => {
+            if (res.confirm) wx.navigateTo({ url: `/pages/job-detail/index?id=${id}` })
+          },
+        })
+      })
+  },
+
+  /** 岗位定制优化也从这个选择器进入：先生成报告，再带报告和简历版本进入优化页。 */
+  optimizeJob(event) {
+    const id = event.currentTarget.dataset.id
+    const job = this.data.jobs.find(item => item.id === id)
+    if (!job) return
+    if (!job.ready) {
+      wx.showToast({ title: '岗位还没有解析完成', icon: 'none' })
+      return
+    }
+    if (this.data.submitting) return
+    this.setData({ submitting: true, submittingAction: 'OPTIMIZE' })
+    request(`/jobs/${id}/match`, { method: 'POST', data: { engine: 'RULE' } })
+      .then(report => {
+        this.setData({ submitting: false, submittingAction: '' })
+        if (!report.resume_version_id) {
+          wx.showToast({ title: '报告缺少简历版本信息', icon: 'none' })
+          return
+        }
+        const title = encodeURIComponent(job.title || '')
+        wx.navigateTo({
+          url: `/pages/resume-optimize/index?report_id=${report.id}&job_id=${id}`
+            + `&source_version_id=${report.resume_version_id}&title=${title}`,
+        })
+      })
+      .catch(err => {
+        this.setData({ submitting: false, submittingAction: '' })
+        wx.showModal({
+          title: '暂时不能进入定制优化',
           content: err.message || '请先在岗位详情里补齐能力条目',
           confirmText: '去岗位详情',
           success: res => {

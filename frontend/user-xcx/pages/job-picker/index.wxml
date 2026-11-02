@@ -162,13 +162,22 @@
 
             <view class="picker-job-actions">
               <text class="job-link" catchtap="openJob" data-id="{{item.id}}">查看岗位 →</text>
-              <button
-                class="btn tiny picker-report-btn"
-                disabled="{{!item.ready || submitting}}"
-                loading="{{submitting}}"
-                catchtap="generateReport"
-                data-id="{{item.id}}"
-              >生成匹配报告</button>
+              <view class="picker-action-buttons">
+                <button
+                  class="btn tiny picker-report-btn"
+                  disabled="{{!item.ready || submitting}}"
+                  loading="{{submitting && submittingAction === 'REPORT'}}"
+                  catchtap="generateReport"
+                  data-id="{{item.id}}"
+                >生成报告</button>
+                <button
+                  class="btn secondary tiny picker-report-btn"
+                  disabled="{{!item.ready || submitting}}"
+                  loading="{{submitting && submittingAction === 'OPTIMIZE'}}"
+                  catchtap="optimizeJob"
+                  data-id="{{item.id}}"
+                >定制优化</button>
+              </view>
             </view>
           </view>
         </view>

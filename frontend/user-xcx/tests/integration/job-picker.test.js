@@ -51,6 +51,8 @@ test('选择大类后进入方向，选择方向后才展示具体岗位', async
   assert.equal(data.jobs.length, server.jobs.length)
   assert.equal((await page.$$('.picker-job')).length, server.jobs.length)
   assert.ok(data.jobs.every(job => job.recommendationLabel), '岗位缺少推荐动作标签')
+  assert.equal((await page.$$('.picker-action-buttons .btn')).length, server.jobs.length * 2,
+    '每个岗位应同时提供生成报告和定制优化入口')
   for (const job of server.jobs) {
     assert.ok(data.jobs.some(item => item.id === job.id), `缺少岗位 ${job.id}`)
   }

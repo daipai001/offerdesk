@@ -473,6 +473,11 @@ page {
   border-top: 1rpx solid var(--line);
 }
 
+.picker-action-buttons {
+  display: flex;
+  gap: 10rpx;
+}
+
 .job-link {
   color: var(--muted);
   font-size: 21rpx;
@@ -481,7 +486,7 @@ page {
 
 .picker-report-btn {
   width: auto !important;
-  padding: 14rpx 22rpx;
+  padding: 14rpx 18rpx;
   border-radius: 22rpx;
-  font-size: 20rpx;
+  font-size: 19rpx;
 }
