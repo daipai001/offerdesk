@@ -266,7 +266,10 @@ FROM JSON_TABLE(@aliases, '$[*]' COLUMNS (
 JOIN capability_taxonomy c ON c.code = x.capability;
 
 -- 4. 方向基线映射：CORE 权重 3，IMPORTANT 权重 1；seniority=ALL。
-DELETE FROM direction_capabilities WHERE source = 'BASELINE';
+DELETE FROM direction_capabilities
+WHERE source = 'BASELINE'
+  AND direction_code IN ('BACKEND','FULLSTACK','FRONTEND','AI_APP','DATA_ENGINEER',
+                         'DATA_ANALYST','TEST_DEV','PRODUCT','OPERATION');
 
 SET @mappings = '[
   {"direction":"BACKEND","capability":"java","tier":"CORE","weight":3,"sort":1},
