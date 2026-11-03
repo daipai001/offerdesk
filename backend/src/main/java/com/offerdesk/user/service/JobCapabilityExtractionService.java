@@ -47,7 +47,11 @@ public class JobCapabilityExtractionService {
             int importance = requirement.weight != null && requirement.weight >= 3 ? 3 : 1;
             BigDecimal confidence = requirement.confidence == null
                     ? BigDecimal.valueOf(0.80) : requirement.confidence;
-            for (Long capabilityId : matches.get(i).keySet()) {
+            List<Long> hits = new ArrayList<>(matches.get(i).keySet());
+            if (hits.size() > 1 && isAlternative(requirement.content)) {
+                importance = 1;
+            }
+            for (Long capabilityId : hits) {
                 JobCapabilityExtractionEntity row = new JobCapabilityExtractionEntity();
                 row.userId = userId;
                 row.jobId = jobId;
@@ -66,9 +70,15 @@ public class JobCapabilityExtractionService {
     }
 
     public List<JobCapabilityVO> list(long userId, long jobId) {
-        return extractionMapper.listByJob(userId, jobId).stream()
-                .map(this::toVO)
-                .toList();
+        Map<String, JobCapabilityVO> merged = new java.util.LinkedHashMap<>();
+        for (JobCapabilityExtractionEntity row : extractionMapper.listByJob(userId, jobId)) {
+            JobCapabilityVO current = toVO(row);
+            JobCapabilityVO existing = merged.get(current.code());
+            if (existing == null || current.importance() > existing.importance()) {
+                merged.put(current.code(), current);
+            }
+        }
+        return List.copyOf(merged.values());
     }
 
     public List<JobCapabilityVO> currentJobCapabilities(long jobId) {
@@ -82,5 +92,14 @@ public class JobCapabilityExtractionService {
                 row.requirementId == null ? null : Long.toString(row.requirementId),
                 row.requirementContent,
                 row.source);
+    }
+
+    private static boolean isAlternative(String content) {
+        if (content == null || content.isBlank()) {
+            return false;
+        }
+        return content.contains("或") || content.contains("至少一门")
+                || content.contains("至少一种") || content.contains("任选")
+                || content.contains("之一");
     }
 }

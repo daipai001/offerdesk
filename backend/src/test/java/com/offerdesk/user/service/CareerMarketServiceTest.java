@@ -1,11 +1,36 @@
 package com.offerdesk.user.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 
+import com.offerdesk.user.entity.CapabilityAliasEntity;
+import com.offerdesk.user.mapper.CareerMarketMapper;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /** 岗位标题归一：职级、括号、Web 前缀不应把同一岗位拆成多个标题簇。 */
+@ExtendWith(MockitoExtension.class)
 class CareerMarketServiceTest {
+
+    @Mock
+    private CareerMarketMapper careerMarketMapper;
+
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
+    private CareerMarketService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new CareerMarketService(careerMarketMapper, transactionManager);
+    }
 
     @Test
     void normalizesSeniorityAndWebPrefix() {
@@ -20,5 +45,40 @@ class CareerMarketServiceTest {
         assertEquals("产品实习", CareerMarketService.normalizeTitle("产品实习生"));
         assertEquals("ai产品经理", CareerMarketService.normalizeTitle("AI 产品经理"));
         assertEquals("测试开发工程师", CareerMarketService.normalizeTitle("测试开发工程师"));
+    }
+
+    @Test
+    void doesNotMatchJavaInsideJavascript() {
+        when(careerMarketMapper.listAliases()).thenReturn(List.of(
+                alias(1L, "java", "Java"),
+                alias(2L, "javascript", "JavaScript")));
+        when(careerMarketMapper.listCapabilities()).thenReturn(List.of());
+
+        List<java.util.Map<Long, Integer>> result =
+                service.matchCapabilitiesPerText(List.of("精通 JavaScript"));
+
+        assertEquals(1, result.size());
+        assertFalse(result.get(0).containsKey(1L));
+        assertTrue(result.get(0).containsKey(2L));
+    }
+
+    @Test
+    void matchesMultiWordAliasInCompactText() {
+        when(careerMarketMapper.listAliases()).thenReturn(List.of(
+                alias(1L, "spring boot", "Spring Boot")));
+        when(careerMarketMapper.listCapabilities()).thenReturn(List.of());
+
+        List<java.util.Map<Long, Integer>> result =
+                service.matchCapabilitiesPerText(List.of("熟悉 SpringBoot"));
+
+        assertTrue(result.get(0).containsKey(1L));
+    }
+
+    private static CapabilityAliasEntity alias(long id, String normalized, String name) {
+        CapabilityAliasEntity entity = new CapabilityAliasEntity();
+        entity.capabilityId = id;
+        entity.normalizedAlias = normalized;
+        entity.name = name;
+        return entity;
     }
 }

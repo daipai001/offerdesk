@@ -269,13 +269,29 @@ public class CareerMarketService {
             String spaced = spacedText(requirement.content);
             String compact = compactText(requirement.content);
             int importance = requirement.weight != null && requirement.weight >= 3 ? 3 : 1;
+            List<Long> hits = new ArrayList<>();
             for (AliasMatcher matcher : matchers) {
                 if (matcher.matches(spaced, compact)) {
-                    result.merge(matcher.capabilityId(), importance, Math::max);
+                    hits.add(matcher.capabilityId());
                 }
+            }
+            if (hits.size() > 1 && isAlternative(requirement.content)) {
+                importance = 1;
+            }
+            for (Long capabilityId : hits) {
+                result.merge(capabilityId, importance, Math::max);
             }
         }
         return result;
+    }
+
+    private static boolean isAlternative(String content) {
+        if (content == null || content.isBlank()) {
+            return false;
+        }
+        return content.contains("或") || content.contains("至少一门")
+                || content.contains("至少一种") || content.contains("任选")
+                || content.contains("之一");
     }
 
     private List<AliasMatcher> buildMatchers() {
@@ -335,8 +351,10 @@ public class CareerMarketService {
                 return true;
             }
             if (compact.matches("[a-z0-9+#.]+")) {
-                // 压缩文本兜底只对足够长的连写别名生效，避免 "bi" 命中 "ambition"。
-                return compact.length() >= 4 && compactText.contains(compact);
+                // 只有多词别名（如 spring boot）才允许在压缩文本中连写匹配；
+                // 单词别名必须走边界匹配，避免 java 命中 javascript。
+                return compact.length() >= 4 && spaced.contains(" ")
+                        && compactText.contains(compact);
             }
             return compactText.contains(compact);
         }
