@@ -1,5 +1,6 @@
 package com.offerdesk.admin.service;
 
+import com.offerdesk.admin.dto.CareerClusterSplitRequest;
 import com.offerdesk.admin.dto.CareerClusterUpdateRequest;
 import com.offerdesk.admin.dto.CareerSampleUpdateRequest;
 import com.offerdesk.admin.entity.CareerClusterRow;
@@ -14,14 +15,20 @@ import com.offerdesk.admin.vo.CareerSampleVO;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.user.entity.CareerDirectionRow;
+import com.offerdesk.user.entity.CareerTitleClusterEntity;
 import com.offerdesk.user.mapper.CareerMarketMapper;
 import com.offerdesk.user.service.CareerCatalogService;
 import com.offerdesk.user.service.CareerMarketQueryService;
 import com.offerdesk.user.service.CareerMarketService;
 import com.offerdesk.user.vo.CareerDirectionTreeVO;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -176,6 +183,90 @@ public class AdminCareerService {
     }
 
     /**
+     * 拆分标题簇：把选中的样本移到一个新标题簇。
+     * 如果新标题归一后已存在，则直接并入已有标题簇。
+     */
+    @Transactional
+    public CareerClusterDetailVO splitCluster(long sourceId, CareerClusterSplitRequest request,
+            String ip) {
+        AdminContext.requirePermission("career.manage");
+        CareerClusterRow source = adminCareerMapper.findById(sourceId);
+        if (source == null) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
+        if (request == null || request.newTitle() == null || request.newTitle().isBlank()) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "请填写新标题");
+        }
+        if (request.sampleIds() == null || request.sampleIds().isEmpty()) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "至少选择一个样本");
+        }
+        Set<Long> sampleIds = new HashSet<>();
+        for (String value : request.sampleIds()) {
+            try {
+                sampleIds.add(Long.parseLong(value));
+            } catch (NumberFormatException ex) {
+                throw new BizException(ErrorCode.INVALID_PARAM, "样本 ID 不合法");
+            }
+        }
+        List<CareerSampleRow> samples = adminCareerMapper.listSamples(sourceId);
+        Set<Long> existingIds = new HashSet<>();
+        for (CareerSampleRow sample : samples) {
+            existingIds.add(sample.id);
+        }
+        if (!existingIds.containsAll(sampleIds)) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "样本不属于当前标题簇");
+        }
+
+        String title = request.newTitle().trim();
+        String normalized = CareerMarketService.normalizeTitle(title);
+        if (normalized.isBlank()) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "新标题无法归一");
+        }
+        String key = truncate(source.familyCode + "|"
+                + (source.directionCode == null ? "" : source.directionCode) + "|" + normalized, 320);
+        CareerTitleClusterEntity target = careerMarketMapper.findCluster(key);
+        if (target != null && target.id != null && target.id == sourceId) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "新标题与原标题簇相同");
+        }
+        if (target == null) {
+            CareerTitleClusterEntity created = new CareerTitleClusterEntity();
+            created.familyCode = source.familyCode;
+            created.directionCode = source.directionCode;
+            created.clusterKey = key;
+            created.canonicalTitle = truncate(title, 200);
+            created.sampleCount = 0;
+            created.confidence = BigDecimal.ZERO;
+            created.status = "ACTIVE";
+            try {
+                careerMarketMapper.insertCluster(created);
+                target = created;
+            } catch (DuplicateKeyException ex) {
+                target = careerMarketMapper.findCluster(key);
+                if (target == null) {
+                    throw ex;
+                }
+            }
+        }
+
+        int moved = adminCareerMapper.moveSelectedSamples(sourceId, target.id,
+                new ArrayList<>(sampleIds), source.familyCode, source.directionCode);
+        if (moved == 0) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "没有可拆分的样本");
+        }
+        careerMarketService.refreshClusterStats(sourceId);
+        if (careerMarketMapper.countActiveSamples(sourceId) == 0) {
+            adminCareerMapper.deleteCluster(sourceId);
+        }
+        careerMarketService.refreshClusterStats(target.id);
+        adminAuditService.log(null, "CAREER_CLUSTER_SPLIT", "JOB_CLUSTER", sourceId, "SUCCESS",
+                Map.of("target_id", target.id,
+                        "moved", moved,
+                        "new_title", title),
+                ip);
+        return detailInternal(target.id);
+    }
+
+    /**
      * 回填所有已解析岗位。可重复执行：去重键保证同一岗位不会重复计数，
      * 已有样本会更新标题、公司、方向和能力项。
      */
@@ -224,5 +315,12 @@ public class AdminCareerService {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static String truncate(String value, int maxLength) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 }

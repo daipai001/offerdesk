@@ -346,7 +346,7 @@ public class CareerMarketService {
     // 岗位标题归一与职业方向归类
     // ------------------------------------------------------------------
 
-    static String normalizeTitle(String title) {
+    public static String normalizeTitle(String title) {
         if (title == null) {
             return "";
         }

@@ -91,4 +91,13 @@ public interface AdminCareerMapper {
 
     @Delete("DELETE FROM job_title_clusters WHERE id = #{id}")
     int deleteCluster(@Param("id") long id);
+
+    @Update("<script>UPDATE job_market_samples SET cluster_id = #{targetId}, "
+            + "family_code = #{familyCode}, direction_code = #{directionCode,jdbcType=VARCHAR}, "
+            + "updated_at = NOW(3) WHERE cluster_id = #{sourceId} AND id IN "
+            + "<foreach item='id' collection='sampleIds' open='(' separator=',' close=')'>#{id}</foreach>"
+            + "</script>")
+    int moveSelectedSamples(@Param("sourceId") long sourceId, @Param("targetId") long targetId,
+            @Param("sampleIds") List<Long> sampleIds, @Param("familyCode") String familyCode,
+            @Param("directionCode") String directionCode);
 }

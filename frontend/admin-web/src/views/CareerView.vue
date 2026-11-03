@@ -7,6 +7,7 @@ import {
   listJobClusters,
   mergeJobCluster,
   rebuildCareerMarket,
+  splitJobCluster,
   updateCareerSample,
   updateJobCluster
 } from '../api/career'
@@ -48,6 +49,9 @@ const classificationSaving = ref(false)
 const mergeTargetId = ref('')
 const merging = ref(false)
 const sampleSaving = ref('')
+const selectedSampleIds = ref([])
+const splitTitle = ref('')
+const splitting = ref(false)
 
 const familyOptions = computed(() => directions.value || [])
 const directionOptions = computed(() => {
@@ -140,6 +144,8 @@ async function openDetail(row) {
     classification.family = detail.value.cluster.family_code || ''
     classification.direction = detail.value.cluster.direction_code || ''
     mergeTargetId.value = ''
+    selectedSampleIds.value = []
+    splitTitle.value = ''
   } catch (err) {
     detailError.value = err.message || '岗位标题簇详情加载失败'
   } finally {
@@ -241,6 +247,45 @@ async function mergeCluster() {
     error.value = err.message || '标题簇合并失败'
   } finally {
     merging.value = false
+  }
+}
+
+function toggleSampleSelection(id) {
+  if (selectedSampleIds.value.includes(id)) {
+    selectedSampleIds.value = selectedSampleIds.value.filter(value => value !== id)
+  } else {
+    selectedSampleIds.value = [...selectedSampleIds.value, id]
+  }
+}
+
+async function splitCluster() {
+  if (!canManage.value || !detail.value || splitting.value) return
+  if (!selectedSampleIds.value.length) {
+    error.value = '请先勾选要拆分的样本'
+    return
+  }
+  if (!splitTitle.value.trim()) {
+    error.value = '请填写新标题'
+    return
+  }
+  if (!window.confirm(
+    `确定把选中的 ${selectedSampleIds.value.length} 个样本拆到「${splitTitle.value.trim()}」？`
+  )) {
+    return
+  }
+  splitting.value = true
+  message.value = ''
+  try {
+    detail.value = await splitJobCluster(detail.value.cluster.id,
+      selectedSampleIds.value, splitTitle.value.trim())
+    selectedSampleIds.value = []
+    splitTitle.value = ''
+    message.value = '样本已拆分到新的标题簇，统计已重算。'
+    await load({ keepDetail: true })
+  } catch (err) {
+    error.value = err.message || '标题簇拆分失败'
+  } finally {
+    splitting.value = false
   }
 }
 
@@ -501,6 +546,12 @@ function capabilitySource(capability) {
             <div v-if="!detail.samples.length" class="empty">还没有样本。</div>
             <div v-else class="sample-list">
               <div v-for="sample in detail.samples" :key="sample.id" class="sample-row">
+                <input
+                  class="sample-check"
+                  type="checkbox"
+                  :checked="selectedSampleIds.includes(sample.id)"
+                  @change="toggleSampleSelection(sample.id)"
+                />
                 <div class="sample-main">
                   <div class="sample-title">{{ sample.normalized_title }}</div>
                   <div class="muted small">
@@ -517,6 +568,22 @@ function capabilitySource(capability) {
                   @click="toggleSample(sample)"
                 >{{ sample.status === 'ACTIVE' ? '排除' : '恢复' }}</button>
               </div>
+            </div>
+
+            <div class="split-box">
+              <p class="block-title">拆分标题簇</p>
+              <div class="split-row">
+                <input v-model="splitTitle" placeholder="新标题，例如：Java 后端开发工程师（支付方向）" />
+                <button
+                  class="btn btn--primary"
+                  type="button"
+                  :disabled="!canManage || splitting || !selectedSampleIds.length || !splitTitle.trim()"
+                  @click="splitCluster"
+                >{{ splitting ? '拆分中…' : '拆分' }}</button>
+              </div>
+              <p class="muted small">
+                已选 {{ selectedSampleIds.length }} 个样本；拆分后样本进入新标题簇，原簇统计自动重算。
+              </p>
             </div>
           </div>
         </template>
@@ -946,6 +1013,11 @@ td.num {
   border-radius: var(--radius);
 }
 
+.sample-check {
+  flex-shrink: 0;
+  accent-color: var(--brand);
+}
+
 .sample-main {
   flex: 1;
   min-width: 0;
@@ -967,6 +1039,30 @@ td.num {
 
 .sample-status.excluded {
   color: var(--danger);
+}
+
+.split-box {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+.split-row {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+
+.split-row input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
 }
 
 @media (max-width: 1180px) {

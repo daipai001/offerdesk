@@ -1,5 +1,6 @@
 package com.offerdesk.admin.controller;
 
+import com.offerdesk.admin.dto.CareerClusterSplitRequest;
 import com.offerdesk.admin.dto.CareerClusterUpdateRequest;
 import com.offerdesk.admin.dto.CareerSampleUpdateRequest;
 import com.offerdesk.admin.security.AdminPermission;
@@ -84,6 +85,15 @@ public class AdminCareerController {
             @PathVariable("targetId") long targetId,
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminCareerService.mergeCluster(sourceId, targetId,
+                httpRequest.getRemoteAddr()));
+    }
+
+    @PostMapping("/job-clusters/{id}/split")
+    @AdminPermission("career.manage")
+    public ApiResponse<CareerClusterDetailVO> splitCluster(@PathVariable("id") long id,
+            @Valid @RequestBody CareerClusterSplitRequest request,
+            HttpServletRequest httpRequest) {
+        return ApiResponse.ok(adminCareerService.splitCluster(id, request,
                 httpRequest.getRemoteAddr()));
     }
 

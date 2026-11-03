@@ -460,6 +460,47 @@
         }
       }
     },
+    "/admin/career/job-clusters/{id}/split": {
+      "post": {
+        "tags": [
+          "admin-career-controller"
+        ],
+        "operationId": "splitCluster",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareerClusterSplitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerClusterDetailVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/auth/refresh": {
       "post": {
         "tags": [
@@ -2634,6 +2675,25 @@
           "last_seen_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "CareerClusterSplitRequest": {
+        "required": [
+          "sample_ids"
+        ],
+        "type": "object",
+        "properties": {
+          "sample_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "new_title": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
           }
         }
       },
