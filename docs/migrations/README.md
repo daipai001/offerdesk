@@ -34,7 +34,8 @@
   - `2026-11-03-career-direction-foundation.sql`：方向、能力、能力别名、方向-能力基线表
   - `docs/migrations/manual/seed-career-baseline.sql`：9 个细分方向、60 个能力、140 个别名、94 条方向基线，手动维护
   - `docs/migrations/manual/seed-career-families.sql`：9 个跨行业职业大类、22 个跨行业能力、60 个别名、50 条大类基线；解决只有技术方向的问题
-  - `docs/migrations/manual/seed-career-alias-fixes.sql`：人工核对后补充的 12 个岗位能力别名（竞品调研、看板、活动执行等）
+  - `docs/migrations/manual/seed-career-expanded-directions.sql`：新增 12 个通用方向 + 47 条方向基线，覆盖市场、销售、人力、法务行政、采购、质量制造、教学、医疗、金融分析、风控、设计、其他
+  - `docs/migrations/manual/seed-career-alias-fixes.sql`：人工核对后补充的岗位能力别名（竞品调研、看板、活动执行、薪酬绩效、预算管理等）
 - 公共岗位能力库：
   - `2026-11-03-career-market-corpus.sql`：`job_title_clusters`、`job_market_samples`、`job_market_sample_capabilities`、`job_cluster_capabilities`，以及 `career.read` / `career.manage` 权限
   - 公共表只保存去标识化样本（标题、公司、城市、薪资、方向、归一化能力），不保存 `user_id`、岗位 ID 或原始 JD

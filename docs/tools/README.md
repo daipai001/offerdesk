@@ -16,6 +16,7 @@
 | `career-market-check.sql` | 公共岗位能力库隐私与数据质量自查：公共表字段、重复样本、标题簇计数、孤儿样本、能力统计区间 | MySQL |
 | `career-extraction-review.sql` | 导出岗位要求项 → 能力抽取明细，供人工核对多抽/漏抽/必须加分 | MySQL |
 | `seed-career-observed-test.sql` | 临时造 12 个同标题岗位，验证标题簇/方向 ≥10 后的 OBSERVED 切换；执行后需清理并重建 | MySQL |
+| `seed-career-cross-industry-review.sql` | 临时造 8 个跨行业岗位，补齐 20 岗位能力抽取验收；执行后需清理并重建 | MySQL |
 | `seed-career-eval.sql` | 创建 3 组固定背景的验收账号（前端 / 数据 / 产品），可重复执行 | MySQL |
 | `career-eval-check.js` | 调用方向匹配接口，验证三组背景的主线方向是否符合预期 | Node + 后端 + 测试令牌工具 |
 

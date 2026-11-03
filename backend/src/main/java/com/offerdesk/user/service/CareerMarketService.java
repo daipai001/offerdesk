@@ -47,16 +47,28 @@ public class CareerMarketService {
     private static final Set<String> FAMILY_CODES = Set.of(
             "TECH", "PRODUCT_DESIGN", "OPERATIONS", "MARKETING_SALES", "CORPORATE",
             "SUPPLY_CHAIN", "EDUCATION_HEALTH", "FINANCE", "OTHER");
-    private static final Map<String, String> DIRECTION_FAMILY = Map.of(
-            "BACKEND", "TECH",
-            "FULLSTACK", "TECH",
-            "FRONTEND", "TECH",
-            "AI_APP", "TECH",
-            "DATA_ENGINEER", "TECH",
-            "DATA_ANALYST", "TECH",
-            "TEST_DEV", "TECH",
-            "PRODUCT", "PRODUCT_DESIGN",
-            "OPERATION", "OPERATIONS");
+    private static final Map<String, String> DIRECTION_FAMILY = Map.ofEntries(
+            Map.entry("BACKEND", "TECH"),
+            Map.entry("FULLSTACK", "TECH"),
+            Map.entry("FRONTEND", "TECH"),
+            Map.entry("AI_APP", "TECH"),
+            Map.entry("DATA_ENGINEER", "TECH"),
+            Map.entry("DATA_ANALYST", "TECH"),
+            Map.entry("TEST_DEV", "TECH"),
+            Map.entry("PRODUCT", "PRODUCT_DESIGN"),
+            Map.entry("DESIGN", "PRODUCT_DESIGN"),
+            Map.entry("OPERATION", "OPERATIONS"),
+            Map.entry("MARKETING", "MARKETING_SALES"),
+            Map.entry("SALES", "MARKETING_SALES"),
+            Map.entry("HR", "CORPORATE"),
+            Map.entry("LEGAL_ADMIN", "CORPORATE"),
+            Map.entry("PROCUREMENT", "SUPPLY_CHAIN"),
+            Map.entry("QUALITY_MFG", "SUPPLY_CHAIN"),
+            Map.entry("TEACHING", "EDUCATION_HEALTH"),
+            Map.entry("HEALTHCARE", "EDUCATION_HEALTH"),
+            Map.entry("FINANCE_ANALYSIS", "FINANCE"),
+            Map.entry("RISK", "FINANCE"),
+            Map.entry("GENERAL", "OTHER"));
 
     private static final List<String> SENIORITY_TOKENS = List.of(
             "高级", "资深", "初级", "中级", "校招", "社招", "急聘", "急招",
@@ -410,6 +422,7 @@ public class CareerMarketService {
         } else if (containsAny(text, "设计师", "ui", "ux", "交互设计", "视觉设计",
                 "平面设计", "工业设计", "用户研究")) {
             family = "PRODUCT_DESIGN";
+            direction = "DESIGN";
         } else if (containsAny(text, "数据分析", "商业分析", "bi分析", "数据运营",
                 "数据科学", "data analyst")) {
             family = "TECH";
@@ -438,22 +451,35 @@ public class CareerMarketService {
         } else if (containsAny(text, "销售", "客户经理", "商务拓展", "bd", "大客户",
                 "渠道经理")) {
             family = "MARKETING_SALES";
+            direction = "SALES";
         } else if (containsAny(text, "市场", "品牌", "营销", "推广", "投放", "公关")) {
             family = "MARKETING_SALES";
+            direction = "MARKETING";
         } else if (containsAny(text, "人力资源", "hr", "招聘", "员工关系", "薪酬", "绩效")) {
             family = "CORPORATE";
+            direction = "HR";
         } else if (containsAny(text, "行政", "法务", "合规", "秘书", "前台")) {
             family = "CORPORATE";
-        } else if (containsAny(text, "财务", "会计", "审计", "税务", "出纳")) {
+            direction = "LEGAL_ADMIN";
+        } else if (containsAny(text, "风控", "风险", "信用")) {
             family = "FINANCE";
-        } else if (containsAny(text, "金融", "投资", "风控", "投研", "证券", "基金", "银行")) {
+            direction = "RISK";
+        } else if (containsAny(text, "财务", "会计", "审计", "税务", "出纳",
+                "金融", "投资", "投研", "证券", "基金", "银行")) {
             family = "FINANCE";
-        } else if (containsAny(text, "采购", "供应链", "物流", "仓储", "生产", "制造",
-                "质量", "工艺", "设备", "厂务")) {
+            direction = "FINANCE_ANALYSIS";
+        } else if (containsAny(text, "采购", "供应链", "物流", "仓储")) {
             family = "SUPPLY_CHAIN";
-        } else if (containsAny(text, "教师", "讲师", "教学", "课程", "教研", "医生", "护士",
-                "临床", "护理", "健康管理")) {
+            direction = "PROCUREMENT";
+        } else if (containsAny(text, "生产", "制造", "质量", "工艺", "设备", "厂务")) {
+            family = "SUPPLY_CHAIN";
+            direction = "QUALITY_MFG";
+        } else if (containsAny(text, "教师", "讲师", "教学", "课程", "教研")) {
             family = "EDUCATION_HEALTH";
+            direction = "TEACHING";
+        } else if (containsAny(text, "医生", "护士", "临床", "护理", "健康管理")) {
+            family = "EDUCATION_HEALTH";
+            direction = "HEALTHCARE";
         }
 
         if (family == null) {
@@ -461,6 +487,9 @@ public class CareerMarketService {
         }
         if (direction == null && "PRODUCT_DESIGN".equals(family) && text.contains("产品")) {
             direction = "PRODUCT";
+        }
+        if (direction == null && "OTHER".equals(family)) {
+            direction = "GENERAL";
         }
         if (direction != null) {
             String directionFamily = DIRECTION_FAMILY.get(direction);

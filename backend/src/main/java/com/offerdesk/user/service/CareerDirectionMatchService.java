@@ -466,8 +466,12 @@ public class CareerDirectionMatchService {
             case "BACKEND", "FULLSTACK", "FRONTEND", "TEST_DEV" -> Set.of("TECH");
             case "AI_APP" -> Set.of("TECH", "DATA");
             case "DATA_ENGINEER", "DATA_ANALYST" -> Set.of("DATA", "TECH");
-            case "PRODUCT" -> Set.of("PRODUCT", "DESIGN");
+            case "PRODUCT", "DESIGN" -> Set.of("PRODUCT", "DESIGN");
             case "OPERATION" -> Set.of("OPERATION");
+            case "MARKETING", "SALES" -> Set.of("SALES");
+            case "GENERAL" -> Set.of("OTHER");
+            case "HR", "LEGAL_ADMIN", "PROCUREMENT", "QUALITY_MFG", "TEACHING",
+                    "HEALTHCARE", "FINANCE_ANALYSIS", "RISK" -> Set.of();
             default -> switch (familyCode) {
                 case "MARKETING_SALES" -> Set.of("SALES");
                 case "PRODUCT_DESIGN" -> Set.of("PRODUCT", "DESIGN");

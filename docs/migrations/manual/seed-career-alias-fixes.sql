@@ -16,7 +16,13 @@ SET @aliases = '[
   {"capability":"project_management","alias":"版本迭代","normalized":"版本迭代"},
   {"capability":"requirement_analysis","alias":"需求调研","normalized":"需求调研"},
   {"capability":"user_research","alias":"用户调研","normalized":"用户调研"},
-  {"capability":"data_warehouse","alias":"数据建模","normalized":"数据建模"}
+  {"capability":"data_warehouse","alias":"数据建模","normalized":"数据建模"},
+  {"capability":"business_analysis","alias":"数据分析","normalized":"数据分析"},
+  {"capability":"business_analysis","alias":"经营分析","normalized":"经营分析"},
+  {"capability":"event_planning","alias":"品牌活动","normalized":"品牌活动"},
+  {"capability":"hr_management","alias":"薪酬绩效","normalized":"薪酬绩效"},
+  {"capability":"finance_accounting","alias":"预算管理","normalized":"预算管理"},
+  {"capability":"risk_control","alias":"信用审核","normalized":"信用审核"}
 ]';
 
 INSERT IGNORE INTO capability_aliases (capability_id, alias, normalized_alias)
