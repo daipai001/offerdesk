@@ -37,6 +37,11 @@ export function updateCareerSample(id, status) {
   })
 }
 
+export function mergeJobCluster(sourceId, targetId) {
+  return request(`/admin/career/job-clusters/${encodeURIComponent(sourceId)}`
+    + `/merge-into/${encodeURIComponent(targetId)}`, { method: 'POST' })
+}
+
 export function rebuildCareerMarket() {
   return request('/admin/career/rebuild', { method: 'POST' })
 }

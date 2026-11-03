@@ -152,6 +152,29 @@ public class AdminCareerService {
         return detailInternal(sample.clusterId);
     }
 
+    /** 把来源标题簇的样本并入目标标题簇，然后删除空的来源簇。 */
+    @Transactional
+    public CareerClusterDetailVO mergeCluster(long sourceId, long targetId, String ip) {
+        AdminContext.requirePermission("career.manage");
+        if (sourceId == targetId) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "不能合并到自身");
+        }
+        CareerClusterRow source = adminCareerMapper.findById(sourceId);
+        CareerClusterRow target = adminCareerMapper.findById(targetId);
+        if (source == null || target == null) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
+        adminCareerMapper.moveSamples(sourceId, targetId, target.familyCode, target.directionCode);
+        adminCareerMapper.deleteCluster(sourceId);
+        careerMarketService.refreshClusterStats(targetId);
+        adminAuditService.log(null, "CAREER_CLUSTER_MERGE", "JOB_CLUSTER", sourceId, "SUCCESS",
+                Map.of("target_id", targetId,
+                        "source_title", source.canonicalTitle,
+                        "target_title", target.canonicalTitle),
+                ip);
+        return detailInternal(targetId);
+    }
+
     /**
      * 回填所有已解析岗位。可重复执行：去重键保证同一岗位不会重复计数，
      * 已有样本会更新标题、公司、方向和能力项。

@@ -5,6 +5,7 @@ import com.offerdesk.admin.entity.CareerSampleRow;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
@@ -81,4 +82,13 @@ public interface AdminCareerMapper {
 
     @Update("UPDATE job_market_samples SET status = #{status}, updated_at = NOW(3) WHERE id = #{id}")
     int updateSampleStatus(@Param("id") long id, @Param("status") String status);
+
+    @Update("UPDATE job_market_samples SET cluster_id = #{targetId}, family_code = #{familyCode}, "
+            + "direction_code = #{directionCode,jdbcType=VARCHAR}, updated_at = NOW(3) "
+            + "WHERE cluster_id = #{sourceId}")
+    int moveSamples(@Param("sourceId") long sourceId, @Param("targetId") long targetId,
+            @Param("familyCode") String familyCode, @Param("directionCode") String directionCode);
+
+    @Delete("DELETE FROM job_title_clusters WHERE id = #{id}")
+    int deleteCluster(@Param("id") long id);
 }

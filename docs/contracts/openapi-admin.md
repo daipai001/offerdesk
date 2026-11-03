@@ -3,7 +3,7 @@
 本文件由 `docs/tools/export-api-contract.ps1` 从运行中的 SpringDoc 导出，是当前实现的机器可校验视图。
 接口或字段变更后重新运行脚本即可刷新；面向人的逐接口说明见 `docs/OfferDesk-接口文档-*.docx`。
 
-## 接口清单（51 个路径）
+## 接口清单（52 个路径）
 
 | 方法 | 路径 | 模块 | operationId |
 | --- | --- | --- | --- |
@@ -29,6 +29,7 @@
 | GET | /admin/career/job-clusters | admin-career-controller | clusters |
 | GET | /admin/career/job-clusters/{id} | admin-career-controller | cluster |
 | PATCH | /admin/career/job-clusters/{id} | admin-career-controller | updateCluster |
+| POST | /admin/career/job-clusters/{sourceId}/merge-into/{targetId} | admin-career-controller | mergeCluster |
 | POST | /admin/career/rebuild | admin-career-controller | rebuild |
 | PATCH | /admin/career/samples/{id} | admin-career-controller | updateSample |
 | GET | /admin/matches | admin-match-controller | list_4 |

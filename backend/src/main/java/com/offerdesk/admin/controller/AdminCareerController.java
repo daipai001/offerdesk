@@ -77,6 +77,16 @@ public class AdminCareerController {
                 httpRequest.getRemoteAddr()));
     }
 
+    @PostMapping("/job-clusters/{sourceId}/merge-into/{targetId}")
+    @AdminPermission("career.manage")
+    public ApiResponse<CareerClusterDetailVO> mergeCluster(
+            @PathVariable("sourceId") long sourceId,
+            @PathVariable("targetId") long targetId,
+            HttpServletRequest httpRequest) {
+        return ApiResponse.ok(adminCareerService.mergeCluster(sourceId, targetId,
+                httpRequest.getRemoteAddr()));
+    }
+
     @PostMapping("/rebuild")
     @AdminPermission("career.manage")
     public ApiResponse<CareerRebuildVO> rebuild(HttpServletRequest httpRequest) {

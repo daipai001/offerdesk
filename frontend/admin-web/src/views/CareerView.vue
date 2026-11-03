@@ -5,6 +5,7 @@ import {
   getCareerDirections,
   getJobCluster,
   listJobClusters,
+  mergeJobCluster,
   rebuildCareerMarket,
   updateCareerSample,
   updateJobCluster
@@ -44,6 +45,8 @@ const detailLoading = ref(false)
 const detailError = ref('')
 const classification = reactive({ family: '', direction: '' })
 const classificationSaving = ref(false)
+const mergeTargetId = ref('')
+const merging = ref(false)
 const sampleSaving = ref('')
 
 const familyOptions = computed(() => directions.value || [])
@@ -55,6 +58,9 @@ const editDirectionOptions = computed(() => {
   const family = familyOptions.value.find((item) => item.code === classification.family)
   return family ? family.directions || [] : []
 })
+const mergeTargets = computed(() => rows.value.filter((row) =>
+  detail.value && row.id !== detail.value.cluster.id
+))
 const sampleTotal = computed(() => rows.value.reduce((sum, row) => sum + (row.sample_count || 0), 0))
 const observedTotal = computed(() => rows.value.filter((row) => row.sample_count >= 10).length)
 const canManage = computed(() => can('career.manage'))
@@ -133,6 +139,7 @@ async function openDetail(row) {
     detail.value = await getJobCluster(row.id)
     classification.family = detail.value.cluster.family_code || ''
     classification.direction = detail.value.cluster.direction_code || ''
+    mergeTargetId.value = ''
   } catch (err) {
     detailError.value = err.message || '岗位标题簇详情加载失败'
   } finally {
@@ -208,6 +215,32 @@ async function toggleSample(sample) {
     error.value = err.message || '样本状态更新失败'
   } finally {
     sampleSaving.value = ''
+  }
+}
+
+async function mergeCluster() {
+  if (!canManage.value || !detail.value || merging.value) return
+  if (!mergeTargetId.value) {
+    error.value = '请选择要合并到的目标标题簇'
+    return
+  }
+  const target = rows.value.find((row) => row.id === mergeTargetId.value)
+  const confirmed = window.confirm(
+    `确定把「${detail.value.cluster.canonical_title}」合并到「${target ? target.canonical_title : mergeTargetId.value}」？\n` +
+    '来源标题簇会被删除，样本和统计会并入目标标题簇。'
+  )
+  if (!confirmed) return
+  merging.value = true
+  message.value = ''
+  try {
+    detail.value = await mergeJobCluster(detail.value.cluster.id, mergeTargetId.value)
+    mergeTargetId.value = ''
+    message.value = '标题簇已合并，样本和统计已并入目标标题簇。'
+    await load({ keepDetail: true })
+  } catch (err) {
+    error.value = err.message || '标题簇合并失败'
+  } finally {
+    merging.value = false
   }
 }
 
@@ -407,6 +440,25 @@ function capabilitySource(capability) {
               >{{ classificationSaving ? '保存中…' : '保存分类' }}</button>
             </div>
             <p class="muted small">保存后会同步更新该标题簇下所有去标识化样本，并重算统计。</p>
+          </div>
+
+          <div class="merge-box">
+            <p class="block-title">合并标题簇</p>
+            <div class="merge-row">
+              <select v-model="mergeTargetId">
+                <option value="">选择目标标题簇</option>
+                <option v-for="target in mergeTargets" :key="target.id" :value="target.id">
+                  {{ target.canonical_title }}（{{ target.direction_name || '方向待确认' }} · {{ target.sample_count }} 样本）
+                </option>
+              </select>
+              <button
+                class="btn btn--danger"
+                type="button"
+                :disabled="!canManage || merging || !mergeTargetId"
+                @click="mergeCluster"
+              >{{ merging ? '合并中…' : '合并' }}</button>
+            </div>
+            <p class="muted small">来源标题簇会被删除，样本并入目标标题簇；适合处理同一岗位的不同写法。</p>
           </div>
 
           <p class="mode-line">
@@ -846,6 +898,29 @@ td.num {
 }
 
 .classify-row select {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.merge-box {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.merge-row {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+
+.merge-row select {
   flex: 1;
   min-width: 0;
   height: 34px;
