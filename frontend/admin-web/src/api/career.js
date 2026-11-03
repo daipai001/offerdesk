@@ -67,3 +67,7 @@ export function rebuildCareerMarket() {
 export function rebuildJobExtractions() {
   return request('/admin/career/extractions/rebuild', { method: 'POST' })
 }
+
+export function getCareerMetrics(days = 30) {
+  return request(`/admin/career/metrics?days=${encodeURIComponent(days)}`)
+}

@@ -1447,6 +1447,36 @@
         }
       }
     },
+    "/api/v1/career/events": {
+      "post": {
+        "tags": [
+          "career-controller"
+        ],
+        "operationId": "event",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareerEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/wechat/profile-preview": {
       "post": {
         "tags": [
@@ -4955,6 +4985,51 @@
           }
         }
       },
+      "CareerEventRequest": {
+        "required": [
+          "event_type"
+        ],
+        "type": "object",
+        "properties": {
+          "event_type": {
+            "maxLength": 32,
+            "minLength": 0,
+            "type": "string"
+          },
+          "direction_code": {
+            "maxLength": 32,
+            "minLength": 0,
+            "type": "string"
+          },
+          "job_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "source": {
+            "maxLength": 16,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseVoid": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
       "WechatPreviewRequest": {
         "required": [
           "code"
@@ -5107,24 +5182,6 @@
           "expires_in": {
             "type": "integer",
             "format": "int64"
-          }
-        }
-      },
-      "ApiResponseVoid": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "object"
-          },
-          "request_id": {
-            "type": "string"
           }
         }
       },

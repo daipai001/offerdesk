@@ -1,6 +1,7 @@
 // 职业方向：从简历证据和公共岗位能力判断主线/探索/冲刺方向。
 const { request, getTokens, clearTokens } = require('../../utils/request')
 const { getContentTop } = require('../../utils/layout')
+const { track } = require('../../utils/track')
 
 const CATEGORY_META = {
   MAIN: { text: '主线', tone: 'main' },
@@ -57,6 +58,7 @@ Page({
       wx.reLaunch({ url: '/pages/login/index' })
       return
     }
+    track('CAREER_PAGE_VIEW', { source: 'CAREER' })
     this.load()
   },
 
@@ -197,6 +199,7 @@ Page({
   openDirectionJobs(event) {
     const item = this.data.items[event.currentTarget.dataset.index]
     if (!item) return
+    track('DIRECTION_JOB_CLICK', { directionCode: item.directionCode, source: 'CAREER' })
     wx.navigateTo({
       url: `/pages/job-picker/index?family=${encodeURIComponent(item.familyCode)}`
         + `&direction=${encodeURIComponent(item.directionCode)}`,
@@ -219,6 +222,7 @@ Page({
     })
       .then(() => {
         this.feedbackSaving = false
+        track('DIRECTION_FEEDBACK', { directionCode: item.directionCode, source: 'CAREER' })
         wx.showToast({ title: '方向反馈已记录', icon: 'none' })
         this.load()
       })
@@ -231,6 +235,7 @@ Page({
   openCapabilities(event) {
     const item = this.data.items[event.currentTarget.dataset.index]
     if (!item) return
+    track('DIRECTION_CAPABILITY_VIEW', { directionCode: item.directionCode, source: 'CAREER' })
     this.setData({
       sheetVisible: true,
       sheetTitle: `${item.name} · 常见能力`,

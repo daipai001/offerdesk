@@ -4,6 +4,7 @@ import { can } from '../stores/auth'
 import {
   getCareerCapabilities,
   getCareerDirections,
+  getCareerMetrics,
   getJobCluster,
   listJobClusters,
   mergeCareerAlias,
@@ -59,6 +60,10 @@ const splitTitle = ref('')
 const splitting = ref(false)
 const aliasForm = reactive({ alias: '', targetCapabilityCode: '' })
 const aliasSaving = ref(false)
+const metrics = ref(null)
+const metricsDays = ref(30)
+const metricsLoading = ref(false)
+const metricsError = ref('')
 
 const familyOptions = computed(() => directions.value || [])
 const directionOptions = computed(() => {
@@ -107,7 +112,20 @@ onMounted(async () => {
   await loadDirections()
   await loadCapabilities()
   await load()
+  await loadMetrics()
 })
+
+async function loadMetrics() {
+  metricsLoading.value = true
+  metricsError.value = ''
+  try {
+    metrics.value = await getCareerMetrics(metricsDays.value)
+  } catch (err) {
+    metricsError.value = err.message || '转化漏斗加载失败'
+  } finally {
+    metricsLoading.value = false
+  }
+}
 
 async function loadCapabilities() {
   try {
@@ -646,6 +664,66 @@ function capabilitySource(capability) {
       </aside>
     </div>
 
+    <section class="card metrics-card">
+      <div class="between">
+        <div>
+          <p class="kicker">Career funnel</p>
+          <h3>职业方向转化漏斗</h3>
+          <p class="muted small">方向页打开 → 进入选岗 → 生成报告 → 定制优化 / 投递。</p>
+        </div>
+        <select v-model.number="metricsDays" class="metrics-days" @change="loadMetrics">
+          <option :value="7">最近 7 天</option>
+          <option :value="30">最近 30 天</option>
+          <option :value="90">最近 90 天</option>
+        </select>
+      </div>
+
+      <p v-if="metricsError" class="alert">{{ metricsError }}</p>
+      <p v-else-if="metricsLoading" class="muted small">正在读取漏斗数据…</p>
+      <template v-else-if="metrics">
+        <div class="funnel-stats">
+          <div><strong>{{ metrics.page_views }}</strong><span>页面打开 · {{ metrics.page_users }} 人</span></div>
+          <div><strong>{{ metrics.picker_views }}</strong><span>进入选岗</span></div>
+          <div><strong>{{ metrics.report_generates }}</strong><span>生成报告</span></div>
+          <div><strong>{{ metrics.optimize_starts }}</strong><span>定制优化</span></div>
+          <div><strong>{{ metrics.applications }}</strong><span>记录投递</span></div>
+          <div><strong>{{ metrics.feedbacks }}</strong><span>方向反馈</span></div>
+        </div>
+        <div class="funnel-rates">
+          <span>打开 → 选岗 {{ metrics.picker_rate }}%</span>
+          <span>选岗 → 报告 {{ metrics.report_rate }}%</span>
+          <span>报告 → 优化 {{ metrics.optimize_rate }}%</span>
+          <span>报告 → 投递 {{ metrics.application_rate }}%</span>
+        </div>
+
+        <div v-if="metrics.directions.length" class="table-wrap metrics-table-wrap">
+          <table class="metrics-table">
+            <thead>
+              <tr>
+                <th>方向</th>
+                <th class="num">打开</th>
+                <th class="num">选岗</th>
+                <th class="num">报告</th>
+                <th class="num">投递</th>
+                <th class="num">反馈</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in metrics.directions.slice(0, 12)" :key="item.direction_code">
+                <td>{{ item.direction_name }}</td>
+                <td class="num">{{ item.page_views }}</td>
+                <td class="num">{{ item.picker_views }}</td>
+                <td class="num">{{ item.reports }}</td>
+                <td class="num">{{ item.applications }}</td>
+                <td class="num">{{ item.feedbacks }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-else class="muted small">还没有带方向的事件数据。</p>
+      </template>
+    </section>
+
     <section class="card alias-card">
       <div class="between">
         <div>
@@ -1151,6 +1229,79 @@ td.num {
 .alias-card {
   display: grid;
   gap: 14px;
+}
+
+.metrics-card {
+  display: grid;
+  gap: 14px;
+}
+
+.metrics-card h3 {
+  margin: 2px 0 0;
+  font-size: 17px;
+}
+
+.metrics-days {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.funnel-stats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.funnel-stats div {
+  display: grid;
+  gap: 2px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+}
+
+.funnel-stats strong {
+  font-size: 22px;
+  line-height: 26px;
+}
+
+.funnel-stats span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.funnel-rates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.funnel-rates span {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 12px;
+}
+
+.metrics-table-wrap {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.metrics-table th,
+.metrics-table td {
+  padding: 9px 12px;
+}
+
+@media (max-width: 1180px) {
+  .funnel-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .alias-card h3 {

@@ -718,10 +718,13 @@ GET  /api/v1/career/directions
 GET  /api/v1/career/directions/{code}/capabilities?cluster_id=...
 GET  /api/v1/career/job-options?family=...&direction=...&q=...
 GET  /api/v1/career/jobs?direction=...
+POST /api/v1/career/events
 POST /api/v1/career/feedback
 ```
 
 `job-options` 返回三级选择器需要的职业大类、方向、当前用户岗位/公共岗位选项，不返回平铺全量岗位。
+
+`events` 只记录职业方向漏斗事件（页面打开、选岗、报告、优化、投递、反馈），事件带 `user_id` / `job_id`，注销时随用户数据删除；后台用 `admin/career/metrics` 聚合，不进入公共岗位能力库。
 
 管理端：
 
@@ -729,6 +732,7 @@ POST /api/v1/career/feedback
 GET  /admin/career/job-clusters
 GET  /admin/career/job-clusters/{id}
 GET  /admin/career/directions/{code}/capabilities
+GET  /admin/career/metrics?days=30
 POST /admin/career/rebuild
 PATCH /admin/career/job-clusters/{id}
 POST /admin/career/capability-aliases/merge

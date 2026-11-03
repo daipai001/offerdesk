@@ -1800,6 +1800,37 @@
         }
       }
     },
+    "/admin/career/metrics": {
+      "get": {
+        "tags": [
+          "admin-career-controller"
+        ],
+        "operationId": "metrics",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerMetricsVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/career/job-clusters": {
       "get": {
         "tags": [
@@ -4273,6 +4304,136 @@
           },
           "result": {
             "type": "string"
+          }
+        }
+      },
+      "ApiResponseCareerMetricsVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CareerMetricsVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerMetricDailyVO": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "page_views": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reports": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "applications": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CareerMetricDirectionVO": {
+        "type": "object",
+        "properties": {
+          "direction_code": {
+            "type": "string"
+          },
+          "direction_name": {
+            "type": "string"
+          },
+          "page_views": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "picker_views": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reports": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "applications": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "feedbacks": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CareerMetricsVO": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page_views": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_users": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "picker_views": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "report_generates": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "optimize_starts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "applications": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "feedbacks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "picker_rate": {
+            "type": "number"
+          },
+          "report_rate": {
+            "type": "number"
+          },
+          "optimize_rate": {
+            "type": "number"
+          },
+          "application_rate": {
+            "type": "number"
+          },
+          "directions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerMetricDirectionVO"
+            }
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerMetricDailyVO"
+            }
           }
         }
       },

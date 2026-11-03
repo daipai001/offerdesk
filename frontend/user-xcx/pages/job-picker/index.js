@@ -2,6 +2,7 @@
 // 入口：岗位页「按方向选岗」、方向页「准备投这个方向」。
 const { request, getTokens, clearTokens } = require('../../utils/request')
 const { getContentTop } = require('../../utils/layout')
+const { track } = require('../../utils/track')
 
 Page({
   data: {
@@ -39,6 +40,7 @@ Page({
       wx.reLaunch({ url: '/pages/login/index' })
       return
     }
+    track('JOB_PICKER_VIEW', { source: 'JOB_PICKER' })
     this.load()
   },
 
@@ -143,6 +145,7 @@ Page({
     const family = this.data.families.find(item => item.code === code)
     if (!family) return
     if (this.data.familyCode === code && this.data.step === 2) return
+    track('JOB_PICKER_FAMILY_SELECT', { source: 'JOB_PICKER' })
     this.setData({
       familyCode: code,
       familyName: family.name,
@@ -159,6 +162,10 @@ Page({
     const code = event.currentTarget.dataset.code
     const direction = this.data.directions.find(item => item.code === code)
     if (!direction) return
+    track('JOB_PICKER_DIRECTION_SELECT', {
+      directionCode: code,
+      source: 'JOB_PICKER',
+    })
     this.setData({
       directionCode: code,
       directionName: direction.name,
@@ -220,6 +227,12 @@ Page({
 
   openJob(event) {
     const id = event.currentTarget.dataset.id
+    const job = this.data.jobs.find(item => item.id === id)
+    track('RECOMMENDED_JOB_CLICK', {
+      jobId: id,
+      directionCode: job ? job.directionCode : this.data.directionCode,
+      source: 'JOB_PICKER',
+    })
     wx.navigateTo({ url: `/pages/job-detail/index?id=${id}` })
   },
 
@@ -237,6 +250,11 @@ Page({
     request(`/jobs/${id}/match`, { method: 'POST', data: { engine: 'RULE' } })
       .then(report => {
         this.setData({ submitting: false, submittingAction: '' })
+        track('REPORT_GENERATE', {
+          jobId: id,
+          directionCode: job.directionCode || this.data.directionCode,
+          source: 'JOB_PICKER',
+        })
         wx.navigateTo({ url: `/pages/report/index?id=${report.id}` })
       })
       .catch(err => {
@@ -270,6 +288,11 @@ Page({
           wx.showToast({ title: '报告缺少简历版本信息', icon: 'none' })
           return
         }
+        track('OPTIMIZE_START', {
+          jobId: id,
+          directionCode: job.directionCode || this.data.directionCode,
+          source: 'JOB_PICKER',
+        })
         const title = encodeURIComponent(job.title || '')
         wx.navigateTo({
           url: `/pages/resume-optimize/index?report_id=${report.id}&job_id=${id}`

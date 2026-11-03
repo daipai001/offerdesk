@@ -47,6 +47,8 @@
 - 岗位能力抽取：
   - `2026-11-04-job-capability-extractions.sql`：`job_capability_extractions`，保存用户岗位要求项归一后的能力、权重、置信度和要求项关联
   - 私人数据，带 `user_id` / `job_id`；与公共 `job_market_sample_capabilities` 分离，注销时随用户数据删除
+- 职业方向漏斗：
+  - `2026-11-03-career-events.sql`：`career_events`，记录方向页打开、选岗、报告、优化、投递和反馈事件；只用于后台聚合，不进入公共能力库
 - 不要把包含 `DROP TABLE` 的 mysqldump 文件放进本目录。
 
 ## 示例

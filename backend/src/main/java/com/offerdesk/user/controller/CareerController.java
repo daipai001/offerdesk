@@ -2,9 +2,11 @@ package com.offerdesk.user.controller;
 
 import com.offerdesk.common.api.ApiResponse;
 import com.offerdesk.user.dto.CareerCapabilityOverrideRequest;
+import com.offerdesk.user.dto.CareerEventRequest;
 import com.offerdesk.user.dto.CareerFeedbackRequest;
 import com.offerdesk.user.service.CareerCatalogService;
 import com.offerdesk.user.service.CareerDirectionMatchService;
+import com.offerdesk.user.service.CareerEventService;
 import com.offerdesk.user.service.CareerFeedbackService;
 import com.offerdesk.user.service.CareerJobPickerService;
 import com.offerdesk.user.service.UserCapabilityProfileService;
@@ -35,17 +37,20 @@ public class CareerController {
     private final UserCapabilityProfileService userCapabilityProfileService;
     private final CareerDirectionMatchService careerDirectionMatchService;
     private final CareerFeedbackService careerFeedbackService;
+    private final CareerEventService careerEventService;
 
     public CareerController(CareerCatalogService careerCatalogService,
             CareerJobPickerService careerJobPickerService,
             UserCapabilityProfileService userCapabilityProfileService,
             CareerDirectionMatchService careerDirectionMatchService,
-            CareerFeedbackService careerFeedbackService) {
+            CareerFeedbackService careerFeedbackService,
+            CareerEventService careerEventService) {
         this.careerCatalogService = careerCatalogService;
         this.careerJobPickerService = careerJobPickerService;
         this.userCapabilityProfileService = userCapabilityProfileService;
         this.careerDirectionMatchService = careerDirectionMatchService;
         this.careerFeedbackService = careerFeedbackService;
+        this.careerEventService = careerEventService;
     }
 
     @GetMapping("/profile")
@@ -69,6 +74,12 @@ public class CareerController {
     @PostMapping("/feedback")
     public ApiResponse<CareerFeedbackVO> feedback(@Valid @RequestBody CareerFeedbackRequest request) {
         return ApiResponse.ok(careerFeedbackService.save(request));
+    }
+
+    @PostMapping("/events")
+    public ApiResponse<Void> event(@Valid @RequestBody CareerEventRequest request) {
+        careerEventService.track(request);
+        return ApiResponse.ok();
     }
 
     @GetMapping("/directions")

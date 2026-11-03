@@ -2,6 +2,7 @@
 // 支持人工修正字段、重新解析、增删改要求项、切换岗位归属，以及记录投递。
 const { request, getTokens, clearTokens } = require('../../utils/request')
 const { getContentTop } = require('../../utils/layout')
+const { track } = require('../../utils/track')
 
 const PARSE_TEXT = { PENDING: '待解析', PARSING: '解析中', PARSED: '已解析', FAILED: '解析失败' }
 const PARSE_TONE = { PENDING: 'orange', PARSING: 'orange', PARSED: 'green', FAILED: 'red' }
@@ -428,6 +429,7 @@ Page({
     })
       .then(report => {
         this.setData({ generating: false })
+        track('REPORT_GENERATE', { jobId: this.data.id, source: 'JOB_DETAIL' })
         this.load()
         wx.navigateTo({ url: `/pages/report/index?id=${report.id}` })
       })

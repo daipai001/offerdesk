@@ -6,11 +6,13 @@ import com.offerdesk.admin.dto.CareerClusterUpdateRequest;
 import com.offerdesk.admin.dto.CareerSampleUpdateRequest;
 import com.offerdesk.admin.security.AdminPermission;
 import com.offerdesk.admin.service.AdminCareerService;
+import com.offerdesk.admin.service.AdminCareerMetricsService;
 import com.offerdesk.admin.vo.CareerAliasVO;
 import com.offerdesk.admin.vo.CareerCapabilityOptionVO;
 import com.offerdesk.admin.vo.CareerClusterDetailVO;
 import com.offerdesk.admin.vo.CareerClusterPageVO;
 import com.offerdesk.admin.vo.CareerExtractionRebuildVO;
+import com.offerdesk.admin.vo.CareerMetricsVO;
 import com.offerdesk.admin.vo.CareerRebuildVO;
 import com.offerdesk.common.api.ApiResponse;
 import com.offerdesk.user.vo.CareerDirectionTreeVO;
@@ -35,9 +37,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminCareerController {
 
     private final AdminCareerService adminCareerService;
+    private final AdminCareerMetricsService adminCareerMetricsService;
 
-    public AdminCareerController(AdminCareerService adminCareerService) {
+    public AdminCareerController(AdminCareerService adminCareerService,
+            AdminCareerMetricsService adminCareerMetricsService) {
         this.adminCareerService = adminCareerService;
+        this.adminCareerMetricsService = adminCareerMetricsService;
     }
 
     @GetMapping("/directions")
@@ -50,6 +55,13 @@ public class AdminCareerController {
     @AdminPermission("career.read")
     public ApiResponse<List<CareerCapabilityOptionVO>> capabilities() {
         return ApiResponse.ok(adminCareerService.capabilities());
+    }
+
+    @GetMapping("/metrics")
+    @AdminPermission("career.read")
+    public ApiResponse<CareerMetricsVO> metrics(
+            @RequestParam(value = "days", required = false) Integer days) {
+        return ApiResponse.ok(adminCareerMetricsService.metrics(days));
     }
 
     @PostMapping("/capability-aliases/merge")
