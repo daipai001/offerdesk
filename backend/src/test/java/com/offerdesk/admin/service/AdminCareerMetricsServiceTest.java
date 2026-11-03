@@ -55,11 +55,11 @@ class AdminCareerMetricsServiceTest {
                         count("APPLICATION_CREATE", 1, 1)));
         when(metricsMapper.countByDirection(org.mockito.ArgumentMatchers.any(LocalDateTime.class)))
                 .thenReturn(List.of(
-                        direction("FULLSTACK", "CAREER_PAGE_VIEW", 6),
-                        direction("FULLSTACK", "JOB_PICKER_VIEW", 3),
+                        direction("FULLSTACK", "DIRECTION_CAPABILITY_VIEW", 6),
+                        direction("FULLSTACK", "JOB_PICKER_DIRECTION_SELECT", 3),
                         direction("FULLSTACK", "REPORT_GENERATE", 2),
                         direction("FULLSTACK", "APPLICATION_CREATE", 1),
-                        direction("BACKEND", "CAREER_PAGE_VIEW", 4)));
+                        direction("BACKEND", "DIRECTION_CAPABILITY_VIEW", 4)));
         when(metricsMapper.countFeedback(org.mockito.ArgumentMatchers.any(LocalDateTime.class)))
                 .thenReturn(List.of(feedback("FULLSTACK", 1)));
         CareerEventDailyRow daily = new CareerEventDailyRow();
@@ -84,6 +84,8 @@ class AdminCareerMetricsServiceTest {
         assertEquals("50.0", result.applicationRate().toPlainString());
         assertEquals(2, result.directions().size());
         assertEquals("FULLSTACK", result.directions().get(0).directionCode());
+        assertEquals(6, result.directions().get(0).capabilityViews());
+        assertEquals(3, result.directions().get(0).directionSelects());
         assertEquals(1, result.directions().get(0).feedbacks());
         assertEquals(1, result.daily().size());
     }

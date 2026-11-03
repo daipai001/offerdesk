@@ -58,7 +58,10 @@ Page({
       wx.reLaunch({ url: '/pages/login/index' })
       return
     }
-    track('CAREER_PAGE_VIEW', { source: 'CAREER' })
+    if (!this.viewTracked) {
+      track('CAREER_PAGE_VIEW', { source: 'CAREER' })
+      this.viewTracked = true
+    }
     this.load()
   },
 

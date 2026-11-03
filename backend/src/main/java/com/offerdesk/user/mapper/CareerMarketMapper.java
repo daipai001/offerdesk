@@ -50,6 +50,10 @@ public interface CareerMarketMapper {
     @Select("SELECT id, code, name FROM capability_taxonomy WHERE code = #{code} AND enabled = 1 LIMIT 1")
     CapabilityEntity findCapability(@Param("code") String code);
 
+    @Select("SELECT CONCAT(COUNT(*), ':', COALESCE(DATE_FORMAT(MAX(updated_at), '%Y%m%d%H%i%s'), '0')) "
+            + "FROM capability_aliases WHERE enabled = 1")
+    String aliasVersion();
+
     @Select("SELECT id, family_code, direction_code, cluster_key, canonical_title, sample_count, "
             + "confidence, status, last_seen_at FROM job_title_clusters WHERE cluster_key = #{clusterKey} LIMIT 1")
     CareerTitleClusterEntity findCluster(@Param("clusterKey") String clusterKey);

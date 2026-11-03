@@ -56,7 +56,7 @@ public class CareerDirectionMatchService {
     private static final Set<String> PROGRESSED_STATUSES = Set.of(
             "VIEWED", "ASSESSMENT", "TECH1", "TECH2", "HR", "OFFER", "ACCEPTED");
     private static final Pattern SALARY_RANGE = Pattern.compile(
-            "(\\d+(?:\\.\\d+)?)\\s*[-~—]\\s*(\\d+(?:\\.\\d+)?)\\s*([kK千万]?)");
+            "(\\d+(?:\\.\\d+)?)\\s*([kK千万]?)\\s*[-~—]\\s*(\\d+(?:\\.\\d+)?)\\s*([kK千万]?)");
     private static final Pattern SALARY_SINGLE = Pattern.compile(
             "(\\d+(?:\\.\\d+)?)\\s*([kK千万])");
 
@@ -306,8 +306,10 @@ public class CareerDirectionMatchService {
                     break;
                 }
                 String text = target.toLowerCase(Locale.ROOT);
-                if (text.contains(family.name.toLowerCase(Locale.ROOT))
-                        || text.contains(direction.name.toLowerCase(Locale.ROOT))) {
+                String familyName = family.name.toLowerCase(Locale.ROOT);
+                String directionName = direction.name.toLowerCase(Locale.ROOT);
+                if (text.contains(familyName) || familyName.contains(text)
+                        || text.contains(directionName) || directionName.contains(text)) {
                     familyScore = 1.0;
                     break;
                 }
@@ -437,11 +439,17 @@ public class CareerDirectionMatchService {
         Matcher range = SALARY_RANGE.matcher(text);
         if (range.find()) {
             double first = Double.parseDouble(range.group(1));
-            double second = Double.parseDouble(range.group(2));
-            String unit = range.group(3);
-            double factor = salaryUnitFactor(unit);
-            return new SalaryRange(Math.min(first, second) * factor,
-                    Math.max(first, second) * factor);
+            double second = Double.parseDouble(range.group(3));
+            String firstUnit = range.group(2);
+            String secondUnit = range.group(4);
+            if ((firstUnit == null || firstUnit.isBlank()) && secondUnit != null) {
+                firstUnit = secondUnit;
+            }
+            if ((secondUnit == null || secondUnit.isBlank()) && firstUnit != null) {
+                secondUnit = firstUnit;
+            }
+            return new SalaryRange(Math.min(first, second) * salaryUnitFactor(firstUnit),
+                    Math.max(first, second) * salaryUnitFactor(secondUnit));
         }
         Matcher single = SALARY_SINGLE.matcher(text);
         if (single.find()) {

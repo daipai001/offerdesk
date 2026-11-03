@@ -84,7 +84,7 @@ public class UserCapabilityProfileService {
         }
 
         List<ResumeItemEntity> items = resumeMapper.listItems(userId, resume.id);
-        String fingerprint = fingerprint(resume, items);
+        String fingerprint = fingerprint(resume, items, careerMarketMapper.aliasVersion());
         List<UserCapabilityVO> capabilities;
         if (fingerprint.equals(evidenceMapper.findFingerprint(userId))) {
             capabilities = evidenceMapper.listEvidence(userId).stream()
@@ -239,7 +239,8 @@ public class UserCapabilityProfileService {
                 row.evidenceCount == null ? 0 : row.evidenceCount, sources, confirmed);
     }
 
-    private static String fingerprint(ResumeEntity resume, List<ResumeItemEntity> items) {
+    private static String fingerprint(ResumeEntity resume, List<ResumeItemEntity> items,
+            String aliasVersion) {
         long maxId = 0;
         long sumVersion = 0;
         String maxUpdated = "";
@@ -253,7 +254,8 @@ public class UserCapabilityProfileService {
                 }
             }
         }
-        return sha256(resume.id + "|" + items.size() + "|" + maxId + "|" + sumVersion + "|" + maxUpdated);
+        return sha256(resume.id + "|" + items.size() + "|" + maxId + "|" + sumVersion + "|"
+                + maxUpdated + "|" + (aliasVersion == null ? "" : aliasVersion));
     }
 
     private static String itemText(ResumeItemEntity item) {

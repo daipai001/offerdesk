@@ -75,14 +75,14 @@ public class AdminCareerMetricsService {
             directions.add(new CareerMetricDirectionVO(
                     entry.getKey(),
                     directionNames.getOrDefault(entry.getKey(), entry.getKey()),
-                    values.getOrDefault("CAREER_PAGE_VIEW", 0L),
-                    values.getOrDefault("JOB_PICKER_VIEW", 0L),
+                    values.getOrDefault("DIRECTION_CAPABILITY_VIEW", 0L),
+                    values.getOrDefault("JOB_PICKER_DIRECTION_SELECT", 0L),
                     values.getOrDefault("REPORT_GENERATE", 0L),
                     values.getOrDefault("APPLICATION_CREATE", 0L),
                     feedbackByDirection.getOrDefault(entry.getKey(), 0L)));
         }
         directions.sort(Comparator.comparingLong(CareerMetricDirectionVO::reports).reversed()
-                .thenComparing(CareerMetricDirectionVO::pageViews, Comparator.reverseOrder())
+                .thenComparing(CareerMetricDirectionVO::capabilityViews, Comparator.reverseOrder())
                 .thenComparing(CareerMetricDirectionVO::directionName));
 
         Map<String, long[]> dailyMap = new LinkedHashMap<>();

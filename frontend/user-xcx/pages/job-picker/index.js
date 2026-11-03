@@ -40,7 +40,10 @@ Page({
       wx.reLaunch({ url: '/pages/login/index' })
       return
     }
-    track('JOB_PICKER_VIEW', { source: 'JOB_PICKER' })
+    if (!this.viewTracked) {
+      track('JOB_PICKER_VIEW', { source: 'JOB_PICKER' })
+      this.viewTracked = true
+    }
     this.load()
   },
 
@@ -255,7 +258,7 @@ Page({
           directionCode: job.directionCode || this.data.directionCode,
           source: 'JOB_PICKER',
         })
-        wx.navigateTo({ url: `/pages/report/index?id=${report.id}` })
+        wx.navigateTo({ url: `/pages/report/index?id=${report.id}&source=JOB_PICKER` })
       })
       .catch(err => {
         this.setData({ submitting: false, submittingAction: '' })
@@ -288,6 +291,11 @@ Page({
           wx.showToast({ title: '报告缺少简历版本信息', icon: 'none' })
           return
         }
+        track('REPORT_GENERATE', {
+          jobId: id,
+          directionCode: job.directionCode || this.data.directionCode,
+          source: 'JOB_PICKER',
+        })
         track('OPTIMIZE_START', {
           jobId: id,
           directionCode: job.directionCode || this.data.directionCode,

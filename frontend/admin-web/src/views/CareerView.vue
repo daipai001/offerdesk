@@ -720,8 +720,8 @@ function capabilitySource(capability) {
             <thead>
               <tr>
                 <th>方向</th>
-                <th class="num">打开</th>
-                <th class="num">选岗</th>
+                <th class="num">能力查看</th>
+                <th class="num">选择方向</th>
                 <th class="num">报告</th>
                 <th class="num">投递</th>
                 <th class="num">反馈</th>
@@ -730,8 +730,8 @@ function capabilitySource(capability) {
             <tbody>
               <tr v-for="item in metrics.directions.slice(0, 12)" :key="item.direction_code">
                 <td>{{ item.direction_name }}</td>
-                <td class="num">{{ item.page_views }}</td>
-                <td class="num">{{ item.picker_views }}</td>
+                <td class="num">{{ item.capability_views }}</td>
+                <td class="num">{{ item.direction_selects }}</td>
                 <td class="num">{{ item.reports }}</td>
                 <td class="num">{{ item.applications }}</td>
                 <td class="num">{{ item.feedbacks }}</td>

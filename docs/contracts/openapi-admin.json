@@ -4354,11 +4354,11 @@
           "direction_name": {
             "type": "string"
           },
-          "page_views": {
+          "capability_views": {
             "type": "integer",
             "format": "int64"
           },
-          "picker_views": {
+          "direction_selects": {
             "type": "integer",
             "format": "int64"
           },
