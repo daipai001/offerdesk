@@ -13,6 +13,7 @@
 | `manual-src/admin-manual.txt` | 操作手册「运营后台」部分的内容源，`rebuild-admin` 读它重建第二部分 | 无（纯文本） |
 | `miniprogram-shots/` | 微信开发者工具自动化截图：`seed-data.js` 造演示数据、`capture.js` 逐页截图到 `docs/prototype/png-app/` | Node + `miniprogram-automator`，需开发者工具开启服务端口 |
 | `admin-shots/` | 管理端 1440×900 截图（登录 + 8 个模块），供 `rebuild-admin` 使用 | 无（PNG） |
+| `career-market-check.sql` | 公共岗位能力库隐私与数据质量自查：公共表字段、重复样本、标题簇计数、孤儿样本、能力统计区间 | MySQL |
 
 ## 常用命令
 
