@@ -76,6 +76,7 @@ class CareerDirectionMatchServiceTest {
         UserProfileEntity profile = new UserProfileEntity();
         profile.targetFamilies = "[\"技术\"]";
         profile.targetCities = "[\"广州\"]";
+        profile.expectedSalary = "20-30K";
         profile.seniority = "MID";
         when(userProfileMapper.findByUser(58L)).thenReturn(profile);
         when(careerFeedbackService.feedbackByDirection(58L)).thenReturn(java.util.Map.of());
@@ -153,6 +154,8 @@ class CareerDirectionMatchServiceTest {
         job.title = title;
         job.jobFamily = "TECH";
         job.parseStatus = "PARSED";
+        job.city = "广州";
+        job.salaryRange = "20-30K";
         return job;
     }
 }

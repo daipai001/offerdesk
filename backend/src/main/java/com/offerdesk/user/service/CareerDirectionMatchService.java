@@ -437,8 +437,8 @@ public class CareerDirectionMatchService {
         Matcher range = SALARY_RANGE.matcher(text);
         if (range.find()) {
             double first = Double.parseDouble(range.group(1));
-            double second = Double.parseDouble(range.group(3));
-            String unit = range.group(4);
+            double second = Double.parseDouble(range.group(2));
+            String unit = range.group(3);
             double factor = salaryUnitFactor(unit);
             return new SalaryRange(Math.min(first, second) * factor,
                     Math.max(first, second) * factor);

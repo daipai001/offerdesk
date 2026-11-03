@@ -39,6 +39,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class UserCapabilityProfileService {
 
+    private static final Object[] PROFILE_LOCKS = new Object[64];
+
+    static {
+        for (int i = 0; i < PROFILE_LOCKS.length; i++) {
+            PROFILE_LOCKS[i] = new Object();
+        }
+    }
+
     private final ResumeMapper resumeMapper;
     private final CareerMarketMapper careerMarketMapper;
     private final CareerMarketService careerMarketService;
@@ -62,6 +70,12 @@ public class UserCapabilityProfileService {
     }
 
     public UserCapabilityProfileVO profile(long userId) {
+        synchronized (PROFILE_LOCKS[(int) (userId & (PROFILE_LOCKS.length - 1))]) {
+            return profileLocked(userId);
+        }
+    }
+
+    private UserCapabilityProfileVO profileLocked(long userId) {
         ResumeEntity resume = resumeMapper.findCurrentResume(userId);
         List<UserCapabilityOverrideEntity> overrides = evidenceMapper.listOverrides(userId);
         if (resume == null) {
