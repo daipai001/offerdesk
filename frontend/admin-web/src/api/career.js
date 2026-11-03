@@ -63,3 +63,7 @@ export function splitJobCluster(sourceId, sampleIds, newTitle) {
 export function rebuildCareerMarket() {
   return request('/admin/career/rebuild', { method: 'POST' })
 }
+
+export function rebuildJobExtractions() {
+  return request('/admin/career/extractions/rebuild', { method: 'POST' })
+}

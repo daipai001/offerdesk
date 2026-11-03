@@ -22,6 +22,7 @@ import com.offerdesk.user.mapper.AnalyzerLogMapper;
 import com.offerdesk.user.mapper.MatchReportMapper;
 import com.offerdesk.user.mapper.RequirementMapper;
 import com.offerdesk.user.vo.JobCreatedResponse;
+import com.offerdesk.user.vo.JobCapabilityVO;
 import com.offerdesk.user.vo.JobDecisionResponse;
 import com.offerdesk.user.vo.JobDetailVO;
 import com.offerdesk.user.vo.JobSummary;
@@ -79,6 +80,7 @@ public class JobService {
     private final AnalyzerLogMapper analyzerLogMapper;
     private final SystemSettingsService systemSettingsService;
     private final CareerMarketService careerMarketService;
+    private final JobCapabilityExtractionService jobCapabilityExtractionService;
     private final TransactionTemplate transactionTemplate;
     /** 新建岗位时的默认解析引擎：RULE / AUTO / LLM，由 ANALYZER_MODE 配置。 */
     private final String analyzerMode;
@@ -89,6 +91,7 @@ public class JobService {
             ApplicationService applicationService, AnalyzerLogMapper analyzerLogMapper,
             SystemSettingsService systemSettingsService,
             CareerMarketService careerMarketService,
+            JobCapabilityExtractionService jobCapabilityExtractionService,
             PlatformTransactionManager transactionManager,
             @Value("${offerdesk.analyzer.mode:RULE}") String analyzerMode) {
         this.jobMapper = jobMapper;
@@ -102,6 +105,7 @@ public class JobService {
         this.analyzerLogMapper = analyzerLogMapper;
         this.systemSettingsService = systemSettingsService;
         this.careerMarketService = careerMarketService;
+        this.jobCapabilityExtractionService = jobCapabilityExtractionService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.analyzerMode = analyzerMode;
     }
@@ -261,6 +265,7 @@ public class JobService {
         List<RequirementVO> requirements = requirementMapper.listByJob(userId, jobId).stream()
                 .map(this::toRequirementVO)
                 .toList();
+        List<JobCapabilityVO> capabilities = jobCapabilityExtractionService.list(userId, jobId);
         MatchReportEntity latestReport = matchReportMapper.findLatestByJob(userId, jobId);
         String applicationStatus = job.applicationId == null
                 ? null : applicationService.statusForJob(userId, jobId);
@@ -284,7 +289,8 @@ public class JobService {
                 latestReport == null ? null : toReportSummary(latestReport),
                 job.version == null ? 1 : job.version,
                 job.avgConfidence,
-                job.parseEngine);
+                job.parseEngine,
+                capabilities);
     }
 
     private MatchReportSummaryVO toReportSummary(MatchReportEntity report) {
@@ -539,6 +545,7 @@ public class JobService {
         if (jobMapper.touchVersion(userId, jobId, request.version()) == 0) {
             throw new BizException(ErrorCode.VERSION_CONFLICT);
         }
+        jobCapabilityExtractionService.extract(userId, jobId);
         return new RequirementOpsResponse(job.version + 1, requirementMapper.countByJob(userId, jobId), 0);
     }
 
@@ -719,6 +726,8 @@ public class JobService {
         if (!items.isEmpty()) {
             requirementMapper.insertBatch(items);
         }
+        // 要求项落库后立即归一为私人能力抽取，便于岗位详情和后续定制优化追溯。
+        jobCapabilityExtractionService.extract(userId, jobId);
     }
 
     /** 引擎归一：空值或无法识别时按 AUTO；AUTO 在 AI 可用时优先 AI。 */

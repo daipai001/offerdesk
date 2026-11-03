@@ -42,6 +42,9 @@
 - 用户能力证据：
   - `2026-11-04-career-capability-evidence.sql`：`user_capability_snapshots`、`user_capability_evidence`、`user_capability_overrides`
   - 只有简历条目指纹变化时才重算能力证据；用户确认/排除优先于自动抽取结果
+- 岗位能力抽取：
+  - `2026-11-04-job-capability-extractions.sql`：`job_capability_extractions`，保存用户岗位要求项归一后的能力、权重、置信度和要求项关联
+  - 私人数据，带 `user_id` / `job_id`；与公共 `job_market_sample_capabilities` 分离，注销时随用户数据删除
 - 不要把包含 `DROP TABLE` 的 mysqldump 文件放进本目录。
 
 ## 示例

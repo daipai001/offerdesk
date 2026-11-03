@@ -13,6 +13,7 @@ import com.offerdesk.admin.vo.CareerCapabilityOptionVO;
 import com.offerdesk.admin.vo.CareerClusterDetailVO;
 import com.offerdesk.admin.vo.CareerClusterPageVO;
 import com.offerdesk.admin.vo.CareerClusterVO;
+import com.offerdesk.admin.vo.CareerExtractionRebuildVO;
 import com.offerdesk.admin.vo.CareerRebuildVO;
 import com.offerdesk.admin.vo.CareerSampleVO;
 import com.offerdesk.common.api.BizException;
@@ -20,10 +21,12 @@ import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.user.entity.CareerDirectionRow;
 import com.offerdesk.user.entity.CareerTitleClusterEntity;
 import com.offerdesk.user.entity.CapabilityEntity;
+import com.offerdesk.user.entity.JobEntity;
 import com.offerdesk.user.mapper.CareerMarketMapper;
 import com.offerdesk.user.service.CareerCatalogService;
 import com.offerdesk.user.service.CareerMarketQueryService;
 import com.offerdesk.user.service.CareerMarketService;
+import com.offerdesk.user.service.JobCapabilityExtractionService;
 import com.offerdesk.user.vo.CareerDirectionTreeVO;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -47,6 +50,7 @@ public class AdminCareerService {
     private final CareerCatalogService careerCatalogService;
     private final CareerMarketMapper careerMarketMapper;
     private final AdminCareerMapper adminCareerMapper;
+    private final JobCapabilityExtractionService jobCapabilityExtractionService;
     private final AdminAuditService adminAuditService;
 
     public AdminCareerService(CareerMarketService careerMarketService,
@@ -54,12 +58,14 @@ public class AdminCareerService {
             CareerCatalogService careerCatalogService,
             CareerMarketMapper careerMarketMapper,
             AdminCareerMapper adminCareerMapper,
+            JobCapabilityExtractionService jobCapabilityExtractionService,
             AdminAuditService adminAuditService) {
         this.careerMarketService = careerMarketService;
         this.careerMarketQueryService = careerMarketQueryService;
         this.careerCatalogService = careerCatalogService;
         this.careerMarketMapper = careerMarketMapper;
         this.adminCareerMapper = adminCareerMapper;
+        this.jobCapabilityExtractionService = jobCapabilityExtractionService;
         this.adminAuditService = adminAuditService;
     }
 
@@ -75,6 +81,25 @@ public class AdminCareerService {
         return careerMarketMapper.listCapabilityCatalog().stream()
                 .map(item -> new CareerCapabilityOptionVO(item.code, item.name))
                 .toList();
+    }
+
+    /** 回填所有已解析岗位的私人能力抽取。 */
+    public CareerExtractionRebuildVO rebuildExtractions(String ip) {
+        AdminContext.requirePermission("career.manage");
+        List<JobEntity> jobs = adminCareerMapper.listParsedJobOwners();
+        int succeeded = 0;
+        int failed = 0;
+        for (JobEntity job : jobs) {
+            try {
+                jobCapabilityExtractionService.extract(job.userId, job.id);
+                succeeded++;
+            } catch (RuntimeException ex) {
+                failed++;
+            }
+        }
+        adminAuditService.log(null, "CAREER_EXTRACTION_REBUILD", "JOB_CAPABILITY", null, "SUCCESS",
+                Map.of("scanned", jobs.size(), "succeeded", succeeded, "failed", failed), ip);
+        return new CareerExtractionRebuildVO(jobs.size(), succeeded, failed);
     }
 
     /** 把别名映射到标准能力；已有同名别名会被重新指向目标能力。 */

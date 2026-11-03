@@ -501,6 +501,26 @@
         }
       }
     },
+    "/admin/career/extractions/rebuild": {
+      "post": {
+        "tags": [
+          "admin-career-controller"
+        ],
+        "operationId": "rebuildExtractions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerExtractionRebuildVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/career/capability-aliases/merge": {
       "post": {
         "tags": [
@@ -2744,6 +2764,41 @@
             "maxLength": 200,
             "minLength": 0,
             "type": "string"
+          }
+        }
+      },
+      "ApiResponseCareerExtractionRebuildVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CareerExtractionRebuildVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerExtractionRebuildVO": {
+        "type": "object",
+        "properties": {
+          "scanned": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "succeeded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

@@ -106,6 +106,7 @@ Page({
     jdPreview: '', // 未展开时的截断文本
     jdExpanded: false,
     requirements: [],
+    capabilities: [],
     version: 1, // 乐观锁版本
     applicationId: '',
     latestReport: null,
@@ -178,6 +179,15 @@ Page({
           jdRaw,
           jdPreview: jdRaw.length > 300 ? `${jdRaw.slice(0, 300)}…` : jdRaw,
           requirements: (data.requirements || []).map(decorateRequirement),
+          capabilities: (data.capabilities || []).map(item => ({
+            code: item.code,
+            name: item.name,
+            importance: item.importance,
+            importanceText: item.importance === 3 ? '必须' : '加分',
+            importanceClass: item.importance === 3 ? 'required' : 'bonus',
+            confidence: item.confidence,
+            requirementContent: item.requirement_content || '',
+          })),
           version: data.version || 1,
           applicationId: data.application_id || '',
           latestReport: data.latest_report || null,

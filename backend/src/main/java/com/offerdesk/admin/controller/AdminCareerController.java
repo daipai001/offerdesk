@@ -10,6 +10,7 @@ import com.offerdesk.admin.vo.CareerAliasVO;
 import com.offerdesk.admin.vo.CareerCapabilityOptionVO;
 import com.offerdesk.admin.vo.CareerClusterDetailVO;
 import com.offerdesk.admin.vo.CareerClusterPageVO;
+import com.offerdesk.admin.vo.CareerExtractionRebuildVO;
 import com.offerdesk.admin.vo.CareerRebuildVO;
 import com.offerdesk.common.api.ApiResponse;
 import com.offerdesk.user.vo.CareerDirectionTreeVO;
@@ -119,5 +120,12 @@ public class AdminCareerController {
     @AdminPermission("career.manage")
     public ApiResponse<CareerRebuildVO> rebuild(HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminCareerService.rebuild(httpRequest.getRemoteAddr()));
+    }
+
+    @PostMapping("/extractions/rebuild")
+    @AdminPermission("career.manage")
+    public ApiResponse<CareerExtractionRebuildVO> rebuildExtractions(
+            HttpServletRequest httpRequest) {
+        return ApiResponse.ok(adminCareerService.rebuildExtractions(httpRequest.getRemoteAddr()));
     }
 }

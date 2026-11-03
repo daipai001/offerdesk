@@ -33,5 +33,6 @@ public record JobDetailVO(
         MatchReportSummaryVO latestReport,
         int version,
         BigDecimal parseConfidence,
-        String parseEngine) {
+        String parseEngine,
+        List<JobCapabilityVO> capabilities) {
 }

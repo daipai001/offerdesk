@@ -2,6 +2,7 @@ package com.offerdesk.admin.mapper;
 
 import com.offerdesk.admin.entity.CareerClusterRow;
 import com.offerdesk.admin.entity.CareerSampleRow;
+import com.offerdesk.user.entity.JobEntity;
 import java.util.List;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
@@ -54,6 +55,14 @@ public interface AdminCareerMapper {
             @Param("directionCode") String directionCode,
             @Param("minSamples") Integer minSamples,
             @Param("unclassified") Boolean unclassified);
+
+    @Select("SELECT id, user_id FROM jobs WHERE parse_status = 'PARSED' AND deleted_at IS NULL "
+            + "ORDER BY id ASC")
+    List<JobEntity> listParsedJobOwners();
+
+    @Select("SELECT id, user_id FROM jobs WHERE id = #{id} AND parse_status = 'PARSED' "
+            + "AND deleted_at IS NULL LIMIT 1")
+    JobEntity findParsedJobOwner(@Param("id") long id);
 
     @Select(COLUMNS + "WHERE c.id = #{id} LIMIT 1")
     CareerClusterRow findById(@Param("id") long id);

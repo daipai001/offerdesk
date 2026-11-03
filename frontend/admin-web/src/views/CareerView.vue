@@ -9,6 +9,7 @@ import {
   mergeCareerAlias,
   mergeJobCluster,
   rebuildCareerMarket,
+  rebuildJobExtractions,
   splitJobCluster,
   updateCareerSample,
   updateJobCluster
@@ -44,6 +45,7 @@ const loading = ref(false)
 const error = ref('')
 const message = ref('')
 const rebuilding = ref(false)
+const rebuildingExtractions = ref(false)
 const detail = ref(null)
 const detailLoading = ref(false)
 const detailError = ref('')
@@ -196,6 +198,20 @@ function resetFilters() {
   filters.minSamples = 0
   filters.unclassified = false
   load()
+}
+
+async function rebuildExtractions() {
+  if (!canManage.value || rebuildingExtractions.value) return
+  rebuildingExtractions.value = true
+  message.value = ''
+  try {
+    const result = await rebuildJobExtractions()
+    message.value = `岗位能力抽取已重算：扫描 ${result.scanned} 个岗位，成功 ${result.succeeded} 个，失败 ${result.failed} 个。`
+  } catch (err) {
+    error.value = err.message || '岗位能力抽取重算失败'
+  } finally {
+    rebuildingExtractions.value = false
+  }
 }
 
 async function saveClassification() {
@@ -377,6 +393,13 @@ function capabilitySource(capability) {
           :title="canManage ? '回填所有已解析岗位并重算统计' : '需要 career.manage 权限'"
           @click="rebuild"
         >{{ rebuilding ? '重建中…' : '重建统计' }}</button>
+        <button
+          class="btn"
+          type="button"
+          :disabled="!canManage || rebuildingExtractions"
+          :title="canManage ? '重算所有已解析岗位的私人能力抽取' : '需要 career.manage 权限'"
+          @click="rebuildExtractions"
+        >{{ rebuildingExtractions ? '重算中…' : '重算岗位能力' }}</button>
       </div>
     </section>
 

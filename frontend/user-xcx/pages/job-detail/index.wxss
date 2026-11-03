@@ -271,11 +271,50 @@ page {
   color: var(--muted);
 }
 
+.cap-tag-list {
+  padding: 2rpx 26rpx;
+}
+
+.cap-tag-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+  padding: 18rpx 0;
+  border-top: 1rpx solid var(--line);
+}
+
+.cap-tag-row:first-child {
+  border-top: 0;
+}
+
+.cap-tag-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.cap-tag-name {
+  display: block;
+  font-size: 24rpx;
+  font-weight: 650;
+}
+
+.cap-tag-source {
+  display: block;
+  margin-top: 4rpx;
+  color: var(--muted);
+  font-size: 18rpx;
+  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
 .req-content {
   flex: 1;
   min-width: 0;
-  color: var(--ink);
-  font-size: 24rpx;
+  color: var(--ink);  font-size: 24rpx;
   line-height: 1.55;
 }
 

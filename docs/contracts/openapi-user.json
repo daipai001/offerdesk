@@ -6657,6 +6657,33 @@
           }
         }
       },
+      "JobCapabilityVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "importance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "requirement_id": {
+            "type": "string"
+          },
+          "requirement_content": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
       "JobDetailVO": {
         "type": "object",
         "properties": {
@@ -6729,6 +6756,12 @@
           },
           "parse_engine": {
             "type": "string"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobCapabilityVO"
+            }
           }
         }
       },

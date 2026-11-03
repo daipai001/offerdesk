@@ -66,3 +66,16 @@ test('岗位要求项数量与接口一致，且内容来自解析结果', async
   const firstText = await rows[0].text()
   assert.ok(firstText.includes(first.content), `第一条要求没有渲染：${firstText}`)
 })
+
+test('岗位能力标签与私人抽取接口一致', async () => {
+  assert.ok(Array.isArray(serverJob.capabilities), '接口没有返回 capabilities')
+  assert.ok(serverJob.capabilities.length > 0, '测试岗位没有能力抽取结果')
+
+  const data = await page.data()
+  assert.equal(data.capabilities.length, serverJob.capabilities.length)
+  assert.equal((await page.$$('.cap-tag-row')).length, serverJob.capabilities.length)
+  for (const capability of serverJob.capabilities) {
+    assert.ok(data.capabilities.some(item => item.code === capability.code),
+      `缺少能力 ${capability.code}`)
+  }
+})
