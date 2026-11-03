@@ -77,6 +77,14 @@ const editDirectionOptions = computed(() => {
 const mergeTargets = computed(() => rows.value.filter((row) =>
   detail.value && row.id !== detail.value.cluster.id
 ))
+const metricDaily = computed(() => {
+  const rows = metrics.value?.daily || []
+  const max = Math.max(1, ...rows.map(row => Number(row.page_views) || 0))
+  return rows.slice(-14).map(row => ({
+    ...row,
+    width: Math.round(((Number(row.page_views) || 0) / max) * 100)
+  }))
+})
 const sampleTotal = computed(() => rows.value.reduce((sum, row) => sum + (row.sample_count || 0), 0))
 const observedTotal = computed(() => rows.value.filter((row) => row.sample_count >= 10).length)
 const canManage = computed(() => can('career.manage'))
@@ -696,6 +704,17 @@ function capabilitySource(capability) {
           <span>报告 → 投递 {{ metrics.application_rate }}%</span>
         </div>
 
+        <div v-if="metricDaily.length" class="daily-trend">
+          <p class="block-title">按天趋势</p>
+          <div v-for="item in metricDaily" :key="item.date" class="daily-row">
+            <span class="daily-date">{{ item.date.slice(5) }}</span>
+            <div class="daily-bar"><div class="daily-fill" :style="{ width: item.width + '%' }"></div></div>
+            <span class="daily-meta">
+              打开 {{ item.page_views }} · 报告 {{ item.reports }} · 投递 {{ item.applications }}
+            </span>
+          </div>
+        </div>
+
         <div v-if="metrics.directions.length" class="table-wrap metrics-table-wrap">
           <table class="metrics-table">
             <thead>
@@ -1291,6 +1310,49 @@ td.num {
 .metrics-table-wrap {
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+
+.daily-trend {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.daily-trend .block-title {
+  margin-bottom: 4px;
+}
+
+.daily-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.daily-date {
+  flex: 0 0 42px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.daily-bar {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+
+.daily-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+}
+
+.daily-meta {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 .metrics-table th,
