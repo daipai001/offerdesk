@@ -74,6 +74,23 @@ class CareerMarketServiceTest {
         assertTrue(result.get(0).containsKey(1L));
     }
 
+    @Test
+    void keepsUnknownJobsPendingButAssignsExplicitOtherToGeneral() {
+        CareerMarketService.JobClassification unknown =
+                service.classifyJob("神秘岗位", null);
+        assertEquals("OTHER", unknown.familyCode());
+        org.junit.jupiter.api.Assertions.assertNull(unknown.directionCode());
+
+        CareerMarketService.JobClassification general =
+                service.classifyJob("综合管理岗", null);
+        assertEquals("GENERAL", general.directionCode());
+
+        CareerMarketService.JobClassification marketing =
+                service.classifyJob("市场专员", "SALES");
+        assertEquals("MARKETING_SALES", marketing.familyCode());
+        assertEquals("MARKETING", marketing.directionCode());
+    }
+
     private static CapabilityAliasEntity alias(long id, String normalized, String name) {
         CapabilityAliasEntity entity = new CapabilityAliasEntity();
         entity.capabilityId = id;

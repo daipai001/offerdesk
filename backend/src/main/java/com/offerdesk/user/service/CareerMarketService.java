@@ -406,6 +406,7 @@ public class CareerMarketService {
     private Classification classify(String title, String jobFamily) {
         String text = title.toLowerCase(Locale.ROOT);
         String family = normalizeFamily(jobFamily);
+        boolean explicitOther = "OTHER".equals(family);
         String direction = null;
 
         // 标题关键词优先于旧 job_family，避免 "AI 产品经理" 被当成技术岗。
@@ -488,7 +489,8 @@ public class CareerMarketService {
         if (direction == null && "PRODUCT_DESIGN".equals(family) && text.contains("产品")) {
             direction = "PRODUCT";
         }
-        if (direction == null && "OTHER".equals(family)) {
+        if (direction == null && "OTHER".equals(family)
+                && (explicitOther || text.contains("其他") || text.contains("综合"))) {
             direction = "GENERAL";
         }
         if (direction != null) {
