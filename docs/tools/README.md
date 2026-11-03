@@ -30,8 +30,8 @@ docs/tools/export-api-contract.ps1
 docs/tools/extract-docx-text.ps1 -Path docs/OfferDesk-接口文档-v1.9.2.docx -Out $env:TEMP/api.txt
 
 # 3. 由契约 JSON 生成接口文档（用户端 + 管理端；模板用当前手册，保留标题样式与页眉页脚）
-java -jar target/docx-patcher-1.0.0-shaded.jar new-api-doc ../../docs/contracts/openapi-user.json  ../../OfferDesk-操作手册-v1.15.docx ../../OfferDesk-接口文档-v1.9.7.docx out.log
-java -jar target/docx-patcher-1.0.0-shaded.jar new-api-doc ../../docs/contracts/openapi-admin.json ../../OfferDesk-操作手册-v1.15.docx ../../OfferDesk-管理端接口文档-v1.5.docx out.log
+java -jar target/docx-patcher-1.0.0-shaded.jar new-api-doc ../../docs/contracts/openapi-user.json  ../../OfferDesk-操作手册-v1.16.docx ../../OfferDesk-接口文档-v1.9.7.docx out.log
+java -jar target/docx-patcher-1.0.0-shaded.jar new-api-doc ../../docs/contracts/openapi-admin.json ../../OfferDesk-操作手册-v1.16.docx ../../OfferDesk-管理端接口文档-v1.5.docx out.log
 
 # 4. 修订 Word 文档（生成新版本文件，原文件不动）
 cd docs/tools/docx-patcher

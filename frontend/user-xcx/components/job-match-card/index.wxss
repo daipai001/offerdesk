@@ -1,0 +1,243 @@
+.match-card {
+  margin-top: 22rpx;
+  padding: 28rpx;
+}
+
+.match-head {
+  align-items: flex-start;
+  gap: 18rpx;
+}
+
+.match-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.match-title {
+  display: block;
+  font-size: 30rpx;
+  font-weight: 760;
+  line-height: 1.35;
+}
+
+.match-meta {
+  display: block;
+  margin-top: 7rpx;
+  color: var(--muted);
+  font-size: 20rpx;
+  line-height: 1.5;
+}
+
+.match-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: 0 0 auto;
+}
+
+.match-score-num {
+  font-family: 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+  font-size: 46rpx;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.match-score-label {
+  margin-top: 2rpx;
+  color: var(--muted);
+  font-size: 17rpx;
+}
+
+.match-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9rpx;
+  margin-top: 16rpx;
+}
+
+.match-tag {
+  padding: 6rpx 13rpx;
+  border-radius: 999rpx;
+  background: var(--paper-2);
+  color: var(--muted);
+  font-size: 17rpx;
+  font-weight: 700;
+}
+
+.match-tag.ok {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.match-tag.muted {
+  background: var(--paper-2);
+  color: var(--muted);
+}
+
+.match-tag.tone-ok {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.match-tag.tone-info {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.match-tag.tone-warn {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.match-reason {
+  display: block;
+  margin-top: 12rpx;
+  color: var(--muted);
+  font-size: 19rpx;
+  line-height: 1.55;
+}
+
+.match-state {
+  margin-top: 18rpx;
+  padding: 24rpx;
+  border-radius: 22rpx;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 21rpx;
+  text-align: center;
+}
+
+.match-state.error {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.match-block {
+  margin-top: 20rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx solid var(--line);
+}
+
+.match-block.missing {
+  margin-top: 18rpx;
+}
+
+.match-block-title {
+  display: block;
+  color: var(--muted);
+  font-size: 19rpx;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+}
+
+.match-more {
+  color: var(--muted);
+  font-size: 17rpx;
+}
+
+.match-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9rpx;
+  margin-top: 12rpx;
+}
+
+.match-chip {
+  padding: 6rpx 13rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 999rpx;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 18rpx;
+  font-weight: 650;
+}
+
+.match-chip.strong {
+  border-color: #c9d98b;
+  background: var(--lime-soft);
+  color: var(--ink);
+}
+
+.match-empty {
+  display: block;
+  margin-top: 10rpx;
+  color: var(--muted);
+  font-size: 19rpx;
+  line-height: 1.55;
+}
+
+.match-req-list {
+  margin-top: 10rpx;
+}
+
+.match-req {
+  padding: 12rpx 0;
+  border-bottom: 1rpx dashed var(--line);
+}
+
+.match-req:last-child {
+  border-bottom: 0;
+}
+
+.match-req-name {
+  font-size: 21rpx;
+  font-weight: 700;
+}
+
+.match-req-tier {
+  padding: 3rpx 10rpx;
+  border-radius: 999rpx;
+  background: var(--paper-2);
+  color: var(--muted);
+  font-size: 16rpx;
+  font-weight: 750;
+}
+
+.match-req-tier.tier-3 {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.match-req-tier.tier-2 {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.match-req-hint {
+  display: block;
+  margin-top: 4rpx;
+  color: var(--muted);
+  font-size: 18rpx;
+  line-height: 1.5;
+}
+
+.match-actions {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 22rpx;
+}
+
+.match-action {
+  flex: 1;
+  padding-left: 10rpx;
+  padding-right: 10rpx;
+  font-size: 19rpx;
+}
+
+.match-link {
+  display: block;
+  margin-top: 16rpx;
+  color: var(--blue);
+  font-size: 19rpx;
+  font-weight: 700;
+  text-align: center;
+}
+
+.match-foot {
+  display: block;
+  margin-top: 14rpx;
+  color: var(--muted);
+  font-size: 17rpx;
+  line-height: 1.5;
+  text-align: center;
+}

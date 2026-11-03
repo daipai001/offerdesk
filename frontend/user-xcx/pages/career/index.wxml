@@ -10,7 +10,7 @@
 
   <view class="scroll">
     <view class="career-hero">
-      <text class="eyebrow">Evidence → direction → action</text>
+      <text class="eyebrow">Evidence → direction → job</text>
       <text class="display career-title">{{loading ? '正在判断方向' : headline}}</text>
       <text class="sub">{{loading ? '结合简历能力和公共岗位能力，给出主线、探索和冲刺方向。' : subline}}</text>
     </view>
@@ -23,6 +23,154 @@
         <text class="evidence-empty-title">能力证据还不够</text>
         <text class="evidence-empty-text">方向分数依赖简历里的项目、实习和技能证据。先补一条，再回来看主线判断。</text>
         <button class="btn small lime" bindtap="goResume">去补能力证据</button>
+      </view>
+
+      <view class="section-head direction-section-head">
+        <text class="section-kicker">System suggestion</text>
+        <text class="section-title">系统建议先看这 3 个方向</text>
+        <text class="section-sub">主线由系统判断，另外两个是能力最接近的方向。方向只是建议，具体投哪个岗位由你在下面选。</text>
+      </view>
+
+      <view class="featured-grid">
+        <view
+          wx:for="{{featuredItems}}"
+          wx:key="directionCode"
+          class="direction-card featured-card tone-{{item.tone}} {{activeDirectionCode === item.directionCode ? 'active' : ''}}"
+          data-code="{{item.directionCode}}"
+          bindtap="selectFeaturedDirection"
+        >
+          <text class="featured-category">{{item.categoryText}}</text>
+          <text class="featured-name">{{item.name}}</text>
+          <view class="featured-foot">
+            <text class="featured-score">{{item.score}}</text>
+            <text class="featured-label">匹配分</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="section-head job-section-head">
+        <text class="section-kicker">Pick a job</text>
+        <text class="section-title">选一个想投的岗位</text>
+        <text class="section-sub">这里选中的岗位才会用于生成报告和定制优化；选中后下面直接告诉你差什么。</text>
+      </view>
+
+      <state-card wx:if="{{jobsLoading}}" loading="{{true}}" title="正在整理这个方向的岗位…" />
+      <view wx:elif="{{!activeJobs.length}}" class="empty-panel job-empty-panel">
+        <text class="empty-title">这个方向还没有你的岗位</text>
+        <text class="empty-text">先导入一份 JD，系统会自动归类到方向；也可以点上面的其他建议方向看看。</text>
+        <button class="btn small" bindtap="goImportJobs">＋ 导入岗位</button>
+      </view>
+      <block wx:else>
+        <view class="card job-select-card">
+          <view class="between job-select-head">
+            <text class="job-select-label">目标岗位</text>
+            <text class="job-select-count">{{activeJobs.length}} 个可选</text>
+          </view>
+
+          <picker mode="selector" range="{{jobLabels}}" value="{{jobIndex}}" bindchange="onJobPickerChange">
+            <view class="job-select-field">
+              <view class="job-select-main">
+                <text class="job-select-title">{{selectedJob.title}}</text>
+                <text class="job-select-meta">{{selectedJob.meta}}</text>
+              </view>
+              <text class="job-select-arrow">⌄</text>
+            </view>
+          </picker>
+        </view>
+
+        <view class="job-match-host">
+          <job-match-card
+            wx:if="{{selectedJob}}"
+            job="{{selectedJob}}"
+            matched="{{matchedCaps}}"
+            gaps="{{gapCaps}}"
+            gap-more-count="{{gapMoreCount}}"
+            score="{{selectedJobScore}}"
+            loading="{{jobGapLoading}}"
+            error="{{jobGapError}}"
+            busy="{{submitting}}"
+            busy-action="{{submittingAction}}"
+            bind:action="handleSelectedJobAction"
+            bind:view="openSelectedJob"
+          />
+        </view>
+      </block>
+
+      <view wx:if="{{activeDirection}}" class="card direction-summary">
+        <view class="between direction-summary-head">
+          <view class="direction-summary-main">
+            <text class="summary-kicker">为什么推荐 · {{activeDirection.categoryText}} · {{activeDirection.familyName}}</text>
+            <text class="summary-title">{{activeDirection.name}}</text>
+          </view>
+          <view class="summary-score">
+            <text class="summary-score-num">{{activeDirection.score}}</text>
+            <text class="summary-score-label">匹配分</text>
+          </view>
+        </view>
+
+        <view class="direction-meta">
+          <text class="meta-pill">{{activeDirection.coverageText}}</text>
+          <text class="meta-pill">置信度 {{activeDirection.confidenceLabel}}</text>
+          <text wx:if="{{activeDirection.userJobCount}}" class="meta-pill">{{activeDirection.userJobCount}} 个岗位</text>
+        </view>
+
+        <text wx:if="{{activeDirection.accumulating}}" class="mode-note">公共数据积累中，当前使用基础能力参考。</text>
+
+        <view wx:if="{{activeDirection.strengths.length}}" class="chip-row strengths-row">
+          <text class="chip-label">已有</text>
+          <text wx:for="{{activeDirection.strengths}}" wx:key="*this" class="cap-chip strong">{{item}}</text>
+        </view>
+
+        <view wx:if="{{activeDirection.neighbors.length}}" class="neighbor-row">
+          <text class="chip-label">接近方向</text>
+          <text
+            wx:for="{{activeDirection.neighbors}}"
+            wx:key="directionCode"
+            class="cap-chip neighbor-chip"
+          >{{item.directionName}} {{item.overlapPercent}}%</text>
+        </view>
+
+        <text wx:if="{{activeDirection.reasonText}}" class="summary-reason">{{activeDirection.reasonText}}</text>
+
+        <view class="feedback-row">
+          <text class="feedback-label">{{activeDirection.feedbackText || '这个方向：'}}</text>
+          <text
+            class="feedback-btn {{activeDirection.feedback === 'INTERESTED' ? 'active' : ''}}"
+            data-value="INTERESTED"
+            bindtap="setFeedback"
+          >感兴趣</text>
+          <text
+            class="feedback-btn {{activeDirection.feedback === 'NOT_INTERESTED' ? 'active' : ''}}"
+            data-value="NOT_INTERESTED"
+            bindtap="setFeedback"
+          >不感兴趣</text>
+          <text
+            class="feedback-btn {{activeDirection.feedback === 'APPLIED' ? 'active' : ''}}"
+            data-value="APPLIED"
+            bindtap="setFeedback"
+          >已投递</text>
+        </view>
+
+        <view class="direction-actions">
+          <button class="btn secondary small" catchtap="openCapabilities">常见能力</button>
+          <button class="btn small direction-cta" catchtap="openDirectionJobs">浏览全部岗位</button>
+        </view>
+      </view>
+
+      <view wx:if="{{weeklyActions.length}}" class="card weekly-card">
+        <view class="between">
+          <view>
+            <text class="section-kicker">This week</text>
+            <text class="weekly-title">本周先做这几件事</text>
+          </view>
+          <text class="weekly-count">{{weeklyActions.length}} 件</text>
+        </view>
+        <view class="weekly-list">
+          <view wx:for="{{weeklyActions}}" wx:key="index" class="weekly-item">
+            <text class="weekly-no">{{item.index}}</text>
+            <text class="weekly-text">{{item.text}}</text>
+          </view>
+        </view>
       </view>
 
       <view wx:if="{{profile}}" class="card profile-card">
@@ -54,118 +202,13 @@
         </view>
       </view>
 
-      <view wx:if="{{weeklyActions.length}}" class="card weekly-card">
-        <view class="between">
-          <view>
-            <text class="section-kicker">This week</text>
-            <text class="weekly-title">本周先做这几件事</text>
-          </view>
-          <text class="weekly-count">{{weeklyActions.length}} 件</text>
-        </view>
-        <view class="weekly-list">
-          <view wx:for="{{weeklyActions}}" wx:key="index" class="weekly-item">
-            <text class="weekly-no">{{item.index}}</text>
-            <text class="weekly-text">{{item.text}}</text>
-          </view>
-        </view>
-      </view>
-
-      <view class="section-head">
-        <view class="between">
-          <view>
-            <text class="section-kicker">Direction fit</text>
-            <text class="section-title">你的方向排序</text>
-          </view>
-          <text class="section-note">按能力覆盖优先</text>
-        </view>
-      </view>
-
-      <view class="direction-cards">
-        <view
-          wx:for="{{visibleItems}}"
-          wx:key="directionCode"
-          class="card direction-card tone-{{item.tone}}"
-        >
-          <view class="between direction-card-head">
-            <view class="direction-title-wrap">
-              <text class="direction-category">{{item.categoryText}}</text>
-              <text class="direction-name">{{item.name}}</text>
-              <text class="direction-family">{{item.familyName}}</text>
-            </view>
-            <view class="score-wrap">
-              <text class="score-number">{{item.score}}</text>
-              <text class="score-label">匹配分</text>
-            </view>
-          </view>
-
-          <view class="direction-meta">
-            <text class="meta-pill">{{item.coverageText}}</text>
-            <text class="meta-pill">置信度 {{item.confidenceLabel}}</text>
-            <text wx:if="{{item.userJobCount}}" class="meta-pill">{{item.userJobCount}} 个岗位</text>
-          </view>
-
-          <text wx:if="{{item.accumulating}}" class="mode-note">公共数据积累中，当前使用基础能力参考。</text>
-
-          <view wx:if="{{item.strengths.length}}" class="chip-row strengths-row">
-            <text class="chip-label">已有</text>
-            <text wx:for="{{item.strengths}}" wx:key="*this" class="cap-chip strong">{{item}}</text>
-          </view>
-
-          <view wx:if="{{item.neighbors.length}}" class="chip-row neighbor-row">
-            <text class="chip-label">接近方向</text>
-            <text wx:for="{{item.neighbors}}" wx:key="directionCode" class="cap-chip neighbor-chip">
-              {{item.directionName}} {{item.overlapPercent}}%
-            </text>
-          </view>
-
-          <view class="reason-list">
-            <text wx:for="{{item.reasons}}" wx:key="*this" class="reason-line">· {{item}}</text>
-          </view>
-
-          <view class="feedback-row">
-            <text class="feedback-label">{{item.feedbackText || '这个方向：'}}</text>
-            <text
-              class="feedback-btn {{item.feedback === 'INTERESTED' ? 'active' : ''}}"
-              data-index="{{index}}"
-              data-value="INTERESTED"
-              bindtap="setFeedback"
-            >感兴趣</text>
-            <text
-              class="feedback-btn {{item.feedback === 'NOT_INTERESTED' ? 'active' : ''}}"
-              data-index="{{index}}"
-              data-value="NOT_INTERESTED"
-              bindtap="setFeedback"
-            >不感兴趣</text>
-            <text
-              class="feedback-btn {{item.feedback === 'APPLIED' ? 'active' : ''}}"
-              data-index="{{index}}"
-              data-value="APPLIED"
-              bindtap="setFeedback"
-            >已投递</text>
-          </view>
-
-          <view wx:if="{{item.gaps.length}}" class="gap-list">
-            <text class="gap-title">下一步补什么</text>
-            <view wx:for="{{item.gaps}}" wx:key="code" class="gap-item">
-              <text class="gap-name">{{item.name}}</text>
-              <text class="gap-hint">{{item.hint}}</text>
-            </view>
-          </view>
-
-          <view class="direction-actions">
-            <button class="btn secondary small" data-index="{{index}}" catchtap="openCapabilities">常见能力</button>
-            <button class="btn small direction-cta" data-index="{{index}}" catchtap="openDirectionJobs">按这个方向选岗</button>
-          </view>
-        </view>
-      </view>
-
-      <view wx:if="{{items.length > 5}}" class="more-row">
-        <text class="more-link" bindtap="toggleAll">{{showAll ? '收起方向' : '查看全部 ' + items.length + ' 个方向'}}</text>
+      <view class="more-row">
+        <text class="more-link" bindtap="goAllDirections">浏览全部 {{items.length}} 个方向 / 岗位 →</text>
       </view>
 
       <view class="helper-box">
         <text class="checkmark">✓</text>
-        <text>分数由能力覆盖、目标岗位族和投递行为共同计算；AI 只解释，不决定分数。</text>
+        <text>主线是系统建议，不是你的投递决定；只有下面选中的岗位才会进入报告和定制优化。</text>
       </view>
     </block>
   </view>
@@ -190,7 +233,7 @@
         <text class="cap-row-tier tier-{{item.tier}}">{{item.label}}</text>
       </view>
       <text wx:if="{{!sheetItems.length}}" class="sheet-empty">这个方向还没有可展示的能力标签。</text>
-      <text class="sheet-foot">这里只展示方向级常见能力，不显示样本量和精确频率；具体岗位的独特要求看岗位优化页。</text>
+      <text class="sheet-foot">这里只展示方向级常见能力，不显示样本量和精确频率；具体岗位的独特要求看下方岗位匹配卡。</text>
     </view>
   </view>
 </view>

@@ -43,16 +43,18 @@ test('选择大类后进入方向，选择方向后才展示具体岗位', async
   const cards = await page.$$('.direction-card')
   await cards[directionIndex].tap()
   await waitForData(page, current => !current.loading && current.directionCode === 'BACKEND'
-    && current.step === 3 && current.jobs.length === server.jobs.length, {
+    && current.step === 3 && current.jobs.length === server.jobs.length
+    && current.selectedJob && !current.jobGapLoading, {
     message: '选择后端开发后没有进入岗位步骤',
   })
 
   data = await page.data()
   assert.equal(data.jobs.length, server.jobs.length)
-  assert.equal((await page.$$('.picker-job')).length, server.jobs.length)
+  assert.equal((await page.$$('.picker-job')).length, 0, '岗位不应再平铺成长列表')
+  assert.equal((await page.$$('.job-select-card')).length, 1)
+  assert.equal((await page.$$('.job-match-host')).length, 1)
+  assert.equal(data.jobLabels.length, server.jobs.length)
   assert.ok(data.jobs.every(job => job.recommendationLabel), '岗位缺少推荐动作标签')
-  assert.equal((await page.$$('.picker-action-buttons .btn')).length, server.jobs.length * 2,
-    '每个岗位应同时提供生成报告和定制优化入口')
   for (const job of server.jobs) {
     assert.ok(data.jobs.some(item => item.id === job.id), `缺少岗位 ${job.id}`)
   }

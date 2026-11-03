@@ -1,4 +1,5 @@
-// 职业方向：从简历证据和公共岗位能力判断主线/探索/冲刺方向。
+// 职业方向：系统先给主线/探索/冲刺建议，再让用户从建议方向里选具体岗位。
+// 方向只是建议，真正要投的岗位由用户在下方选择；选中后展示岗位级能力缺口。
 const { request, getTokens, clearTokens } = require('../../utils/request')
 const { getContentTop } = require('../../utils/layout')
 const { track } = require('../../utils/track')
@@ -22,6 +23,17 @@ const FEEDBACK_META = {
   APPLIED: { text: '已标记已投递', tone: 'applied' },
 }
 
+const RECOMMENDATION_TONE = {
+  DIRECT: 'ok',
+  NEED_REPORT: 'info',
+  NEED_EVIDENCE: 'warn',
+  VERIFY: 'muted',
+  PARSE_FIRST: 'muted',
+}
+
+const MAX_MATCHED = 8
+const MAX_GAPS = 6
+
 Page({
   data: {
     contentTop: 64,
@@ -30,9 +42,25 @@ Page({
     profile: null,
     profileChips: [],
     items: [],
-    visibleItems: [],
+    featuredItems: [],
+    activeDirectionCode: '',
+    activeDirection: null,
+    jobsByDirection: {},
+    jobsLoading: false,
+    activeJobs: [],
+    jobLabels: [],
+    jobIndex: 0,
+    selectedJob: null,
+    selectedJobDetail: null,
+    matchedCaps: [],
+    gapCaps: [],
+    gapMoreCount: 0,
+    selectedJobScore: '',
+    jobGapLoading: false,
+    jobGapError: '',
+    submitting: false,
+    submittingAction: '',
     weeklyActions: [],
-    showAll: false,
     evidenceReady: false,
     headline: '',
     subline: '',
@@ -73,7 +101,13 @@ Page({
     wx.navigateBack()
   },
 
-  load() {
+  /**
+   * 拉方向建议后再拉前三个方向下的岗位。
+   * preferredCode / preferredJobId 用于反馈或返回页面时保留用户当前选择。
+   */
+  load(preferredCode) {
+    const keepCode = preferredCode || this.data.activeDirectionCode
+    const keepJobId = this.data.selectedJob ? this.data.selectedJob.id : ''
     this.setData({ loading: true, error: '' })
     return Promise.all([
       request('/career/profile'),
@@ -81,6 +115,7 @@ Page({
     ])
       .then(([profile, recommendation]) => {
         const items = (recommendation.items || []).map(mapDirection)
+        const featured = pickFeatured(items)
         const weeklyActions = (recommendation.weekly_actions || []).map((action, index) => ({
           index: index + 1,
           text: action.text,
@@ -99,7 +134,7 @@ Page({
         const top = main || items[0]
         const evidenceReady = Boolean(recommendation.evidence_ready)
         const headline = evidenceReady
-          ? (main ? `主线：${main.name}` : (top ? `先探索：${top.name}` : '还没有足够的方向数据'))
+          ? (main ? `系统建议主线：${main.name}` : (top ? `先探索：${top.name}` : '还没有足够的方向数据'))
           : '先补一条能验证的能力证据'
         const subline = !evidenceReady
           ? '简历里还没有可匹配的能力条目。先补充项目、实习或技能证据，方向分数才会稳定。'
@@ -111,16 +146,29 @@ Page({
           profile,
           profileChips,
           items,
-          visibleItems: items.slice(0, 5),
+          featuredItems: featured,
           weeklyActions,
-          showAll: false,
           evidenceReady,
           headline,
           subline,
+          activeDirectionCode: '',
+          activeDirection: null,
+          activeJobs: [],
+          jobLabels: [],
+          jobIndex: 0,
+          selectedJob: null,
+          selectedJobDetail: null,
+          matchedCaps: [],
+          gapCaps: [],
+          gapMoreCount: 0,
+          selectedJobScore: '',
+          jobGapLoading: false,
+          jobGapError: '',
         })
+        return this.loadFeaturedJobs(featured, keepCode, keepJobId)
       })
       .catch(err => {
-        this.setData({ loading: false })
+        this.setData({ loading: false, jobsLoading: false })
         if (err.status === 401) {
           clearTokens()
           wx.reLaunch({ url: '/pages/login/index' })
@@ -130,12 +178,248 @@ Page({
       })
   },
 
-  toggleAll() {
-    const showAll = !this.data.showAll
-    this.setData({
-      showAll,
-      visibleItems: showAll ? this.data.items : this.data.items.slice(0, 5),
+  /** 预取前三个方向的岗位，避免用户切换方向时再等接口。 */
+  loadFeaturedJobs(featured, preferredCode, preferredJobId) {
+    if (!featured.length) return Promise.resolve()
+    this.setData({ jobsLoading: true })
+    const tasks = featured.map(item => {
+      if (!item.userJobCount) return Promise.resolve([item.directionCode, []])
+      return request(`/career/job-options?direction=${encodeURIComponent(item.directionCode)}`)
+        .then(data => [item.directionCode, (data.jobs || []).map(mapJobOption)])
+        .catch(() => [item.directionCode, []])
     })
+    return Promise.all(tasks).then(results => {
+      const jobsByDirection = {}
+      results.forEach(entry => {
+        jobsByDirection[entry[0]] = entry[1]
+      })
+      const preferred = featured.find(item => item.directionCode === preferredCode)
+      const withJobs = featured.find(item => (jobsByDirection[item.directionCode] || []).length > 0)
+      const active = preferred || withJobs || featured[0]
+      this.setData({ jobsByDirection, jobsLoading: false })
+      if (active) this.activateDirection(active.directionCode, preferredJobId)
+    })
+  },
+
+  /** 切换方向时重新绑定岗位选择器，并默认选第一个可投岗位。 */
+  activateDirection(directionCode, preferredJobId) {
+    const direction = this.data.featuredItems.find(item => item.directionCode === directionCode)
+      || this.data.items.find(item => item.directionCode === directionCode)
+    if (!direction) return
+    const rawJobs = this.data.jobsByDirection[directionCode] || []
+    const jobs = rawJobs.map(job => ({ ...job, directionName: direction.name }))
+    let index = preferredJobId ? jobs.findIndex(job => job.id === preferredJobId) : 0
+    if (index < 0) index = 0
+    const selected = jobs[index] || null
+    this.setData({
+      activeDirectionCode: directionCode,
+      activeDirection: direction,
+      activeJobs: jobs,
+      jobLabels: jobs.map(job => job.label),
+      jobIndex: index,
+      selectedJob: selected,
+      selectedJobDetail: null,
+      matchedCaps: [],
+      gapCaps: [],
+      gapMoreCount: 0,
+      selectedJobScore: '',
+      jobGapError: '',
+    })
+    if (selected) this.loadJobGap(selected)
+  },
+
+  selectFeaturedDirection(event) {
+    const code = event.currentTarget.dataset.code
+    if (!code || code === this.data.activeDirectionCode) return
+    track('JOB_PICKER_DIRECTION_SELECT', { directionCode: code, source: 'CAREER' })
+    this.activateDirection(code)
+  },
+
+  onJobPickerChange(event) {
+    const index = Number(event.detail.value)
+    const job = this.data.activeJobs[index]
+    if (!job) return
+    this.setData({
+      jobIndex: index,
+      selectedJob: job,
+      selectedJobDetail: null,
+      matchedCaps: [],
+      gapCaps: [],
+      gapMoreCount: 0,
+      selectedJobScore: '',
+      jobGapError: '',
+    })
+    this.loadJobGap(job)
+  },
+
+  /** 用岗位能力标签和简历证据做岗位级对照，不生成报告。 */
+  loadJobGap(job) {
+    if (!job) return
+    if (!job.ready) {
+      this.setData({
+        jobGapLoading: false,
+        jobGapError: job.parseText === '解析失败'
+          ? '岗位解析失败，先到岗位详情重新解析。'
+          : '岗位还没有解析完成，先到岗位详情完成解析。',
+      })
+      return
+    }
+    this.setData({
+      jobGapLoading: true,
+      jobGapError: '',
+      matchedCaps: [],
+      gapCaps: [],
+      gapMoreCount: 0,
+    })
+    request(`/jobs/${job.id}`)
+      .then(detail => {
+        if (!this.data.selectedJob || this.data.selectedJob.id !== job.id) return
+        const caps = dedupeCapabilities(detail.capabilities || [])
+        const userCodes = new Set((this.data.profile.capabilities || []).map(item => item.code))
+        const matched = caps.filter(item => userCodes.has(item.code))
+        const gaps = caps
+          .filter(item => !userCodes.has(item.code))
+          .sort((a, b) => b.importance - a.importance || a.name.localeCompare(b.name))
+        const latestScore = detail.match_score != null
+          ? detail.match_score
+          : (detail.latest_report ? detail.latest_report.score : null)
+        const requirementCount = (detail.requirements || []).length
+        this.setData({
+          selectedJobDetail: detail,
+          matchedCaps: matched.slice(0, MAX_MATCHED),
+          gapCaps: gaps.slice(0, MAX_GAPS),
+          gapMoreCount: Math.max(0, gaps.length - MAX_GAPS),
+          selectedJobScore: latestScore == null ? '' : String(latestScore),
+          jobGapLoading: false,
+          jobGapError: caps.length
+            ? ''
+            : (requirementCount
+              ? `岗位有 ${requirementCount} 条要求，能力标签还在生成中。`
+              : '这个岗位还没有能力要求。'),
+        })
+      })
+      .catch(err => {
+        if (!this.data.selectedJob || this.data.selectedJob.id !== job.id) return
+        this.setData({
+          jobGapLoading: false,
+          jobGapError: err.message || '岗位要求加载失败',
+        })
+      })
+  },
+
+  handleSelectedJobAction(event) {
+    const action = event.detail.action
+    if (action === 'OPTIMIZE') {
+      this.optimizeSelectedJob()
+      return
+    }
+    this.generateSelectedReport()
+  },
+
+  generateSelectedReport() {
+    const job = this.data.selectedJob
+    if (!job) return
+    if (!job.ready) {
+      wx.showToast({ title: '岗位还没有解析完成', icon: 'none' })
+      return
+    }
+    if (this.data.submitting) return
+    this.setData({ submitting: true, submittingAction: 'REPORT' })
+    request(`/jobs/${job.id}/match`, { method: 'POST', data: { engine: 'RULE' } })
+      .then(report => {
+        this.setData({ submitting: false, submittingAction: '' })
+        track('REPORT_GENERATE', {
+          jobId: job.id,
+          directionCode: this.data.activeDirectionCode,
+          source: 'CAREER',
+        })
+        wx.navigateTo({ url: `/pages/report/index?id=${report.id}&source=CAREER&direction=${encodeURIComponent(this.data.activeDirectionCode)}` })
+      })
+      .catch(err => {
+        this.setData({ submitting: false, submittingAction: '' })
+        wx.showModal({
+          title: '暂时不能生成报告',
+          content: err.message || '请先在岗位详情里补齐能力条目',
+          confirmText: '去岗位详情',
+          success: res => {
+            if (res.confirm) wx.navigateTo({ url: `/pages/job-detail/index?id=${job.id}` })
+          },
+        })
+      })
+  },
+
+  optimizeSelectedJob() {
+    const job = this.data.selectedJob
+    if (!job) return
+    if (!job.ready) {
+      wx.showToast({ title: '岗位还没有解析完成', icon: 'none' })
+      return
+    }
+    if (this.data.submitting) return
+    this.setData({ submitting: true, submittingAction: 'OPTIMIZE' })
+    request(`/jobs/${job.id}/match`, { method: 'POST', data: { engine: 'RULE' } })
+      .then(report => {
+        this.setData({ submitting: false, submittingAction: '' })
+        if (!report.resume_version_id) {
+          wx.showToast({ title: '报告缺少简历版本信息', icon: 'none' })
+          return
+        }
+        track('REPORT_GENERATE', {
+          jobId: job.id,
+          directionCode: this.data.activeDirectionCode,
+          source: 'CAREER',
+        })
+        track('OPTIMIZE_START', {
+          jobId: job.id,
+          directionCode: this.data.activeDirectionCode,
+          source: 'CAREER',
+        })
+        const title = encodeURIComponent(job.title || '')
+        wx.navigateTo({
+          url: `/pages/resume-optimize/index?report_id=${report.id}&job_id=${job.id}`
+            + `&source_version_id=${report.resume_version_id}&title=${title}`,
+        })
+      })
+      .catch(err => {
+        this.setData({ submitting: false, submittingAction: '' })
+        wx.showModal({
+          title: '暂时不能进入定制优化',
+          content: err.message || '请先在岗位详情里补齐能力条目',
+          confirmText: '去岗位详情',
+          success: res => {
+            if (res.confirm) wx.navigateTo({ url: `/pages/job-detail/index?id=${job.id}` })
+          },
+        })
+      })
+  },
+
+  openSelectedJob() {
+    const job = this.data.selectedJob
+    if (!job) return
+    track('DIRECTION_JOB_CLICK', {
+      jobId: job.id,
+      directionCode: this.data.activeDirectionCode,
+      source: 'CAREER',
+    })
+    wx.navigateTo({ url: `/pages/job-detail/index?id=${job.id}` })
+  },
+
+  openDirectionJobs() {
+    const item = this.data.activeDirection
+    if (!item) return
+    track('DIRECTION_JOB_CLICK', { directionCode: item.directionCode, source: 'CAREER' })
+    wx.navigateTo({
+      url: `/pages/job-picker/index?family=${encodeURIComponent(item.familyCode)}`
+        + `&direction=${encodeURIComponent(item.directionCode)}`,
+    })
+  },
+
+  goAllDirections() {
+    wx.navigateTo({ url: '/pages/job-picker/index' })
+  },
+
+  goImportJobs() {
+    wx.navigateTo({ url: '/pages/jobs/index?import=1' })
   },
 
   goResume() {
@@ -191,7 +475,7 @@ Page({
           title: action === 'EXCLUDE' ? '已排除这项能力' : (action === 'CLEAR' ? '已恢复自动证据' : '已确认这项能力'),
           icon: 'none',
         })
-        this.load()
+        this.load(this.data.activeDirectionCode)
       })
       .catch(err => {
         this.setData({ capabilitySaving: '' })
@@ -199,20 +483,9 @@ Page({
       })
   },
 
-  openDirectionJobs(event) {
-    const item = this.data.items[event.currentTarget.dataset.index]
-    if (!item) return
-    track('DIRECTION_JOB_CLICK', { directionCode: item.directionCode, source: 'CAREER' })
-    wx.navigateTo({
-      url: `/pages/job-picker/index?family=${encodeURIComponent(item.familyCode)}`
-        + `&direction=${encodeURIComponent(item.directionCode)}`,
-    })
-  },
-
   setFeedback(event) {
-    const index = Number(event.currentTarget.dataset.index)
     const feedback = event.currentTarget.dataset.value
-    const item = this.data.items[index]
+    const item = this.data.activeDirection
     if (!item || !feedback || item.feedback === feedback) return
     if (this.feedbackSaving) return
     this.feedbackSaving = true
@@ -227,7 +500,7 @@ Page({
         this.feedbackSaving = false
         track('DIRECTION_FEEDBACK', { directionCode: item.directionCode, source: 'CAREER' })
         wx.showToast({ title: '方向反馈已记录', icon: 'none' })
-        this.load()
+        this.load(item.directionCode)
       })
       .catch(err => {
         this.feedbackSaving = false
@@ -235,8 +508,8 @@ Page({
       })
   },
 
-  openCapabilities(event) {
-    const item = this.data.items[event.currentTarget.dataset.index]
+  openCapabilities() {
+    const item = this.data.activeDirection
     if (!item) return
     track('DIRECTION_CAPABILITY_VIEW', { directionCode: item.directionCode, source: 'CAREER' })
     this.setData({
@@ -276,6 +549,25 @@ Page({
   noop() {},
 })
 
+/** 前三个方向：主线优先，再补两个最接近的探索/冲刺方向。 */
+function pickFeatured(items) {
+  const picked = []
+  const main = items.find(item => item.category === 'MAIN')
+  if (main) picked.push(main)
+  for (const item of items) {
+    if (picked.length >= 3) break
+    if (picked.includes(item) || item.category === 'NOT_RECOMMENDED') continue
+    picked.push(item)
+  }
+  if (picked.length < 3) {
+    for (const item of items) {
+      if (picked.length >= 3) break
+      if (!picked.includes(item)) picked.push(item)
+    }
+  }
+  return picked.slice(0, 3)
+}
+
 function mapDirection(item) {
   const meta = CATEGORY_META[item.category] || CATEGORY_META.NOT_RECOMMENDED
   const reasons = (item.reasons || []).slice(0, 4)
@@ -298,6 +590,7 @@ function mapDirection(item) {
     feedbackTone: feedbackMeta ? feedbackMeta.tone : '',
     feedbackSelected: Boolean(item.feedback),
     reasons,
+    reasonText: reasons[0] || '',
     strengths: (item.strengths || []).slice(0, 4),
     gaps: (item.gaps || []).slice(0, 2),
     neighbors: (item.neighbors || []).slice(0, 3).map(neighbor => ({
@@ -309,4 +602,47 @@ function mapDirection(item) {
     })),
     modeText: item.accumulating ? MODE_TEXT.BASELINE : MODE_TEXT.OBSERVED,
   }
+}
+
+function mapJobOption(job) {
+  const meta = [job.company, job.city, job.salary_range].filter(Boolean).join(' · ')
+  return {
+    id: String(job.id),
+    title: job.title || '待解析岗位',
+    company: job.company || '',
+    city: job.city || '',
+    salary: job.salary_range || '',
+    meta: meta || '等待解析岗位信息',
+    label: [job.title || '待解析岗位', job.company, job.city].filter(Boolean).join(' · '),
+    score: job.match_score == null ? '' : String(job.match_score),
+    decision: job.decision || '',
+    pending: Boolean(job.direction_pending),
+    ready: Boolean(job.ready),
+    parseText: job.ready ? '可生成报告' : (job.parse_status === 'FAILED' ? '解析失败' : '解析中'),
+    recommendationLabel: job.recommendation_label || '',
+    recommendationText: job.recommendation_text || '',
+    recommendationTone: RECOMMENDATION_TONE[job.recommendation_label] || 'muted',
+    recommendationReason: job.recommendation_reason || '',
+    recommendationGaps: job.recommendation_gaps || [],
+  }
+}
+
+function dedupeCapabilities(raw) {
+  const merged = {}
+  ;(raw || []).forEach(capability => {
+    if (!capability || !capability.code) return
+    const importance = Number(capability.importance) || 1
+    const current = merged[capability.code]
+    if (!current || importance > current.importance) {
+      const hint = capability.requirement_content || capability.requirementContent || ''
+      merged[capability.code] = {
+        code: capability.code,
+        name: capability.name || capability.code,
+        importance,
+        tierText: importance >= 3 ? '核心' : '加分',
+        hint: hint.length > 72 ? `${hint.slice(0, 72)}…` : hint,
+      }
+    }
+  })
+  return Object.keys(merged).map(code => merged[code])
 }

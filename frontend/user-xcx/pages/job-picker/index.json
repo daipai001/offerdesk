@@ -5,6 +5,7 @@
   "backgroundTextStyle": "dark",
   "backgroundColor": "#F1EFE8",
   "usingComponents": {
-    "state-card": "/components/state-card/index"
+    "state-card": "/components/state-card/index",
+    "job-match-card": "/components/job-match-card/index"
   }
 }

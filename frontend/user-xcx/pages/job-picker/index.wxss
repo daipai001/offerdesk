@@ -490,3 +490,82 @@ page {
   border-radius: 22rpx;
   font-size: 19rpx;
 }
+
+/* ---- Step 3����λѡ��� + ��λƥ�俨 ---- */
+.job-picker-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.job-select-card {
+  padding: 26rpx 28rpx;
+}
+
+.job-select-head {
+  margin-bottom: 12rpx;
+}
+
+.job-select-label {
+  color: var(--muted);
+  font-size: 19rpx;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+}
+
+.job-select-count {
+  color: var(--muted);
+  font-size: 18rpx;
+}
+
+.job-select-field {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 22rpx 24rpx;
+  border: 1rpx solid var(--ink);
+  border-radius: 24rpx;
+  background: var(--paper);
+}
+
+.job-select-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.job-select-title {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.job-select-meta {
+  display: block;
+  margin-top: 6rpx;
+  color: var(--muted);
+  font-size: 20rpx;
+  line-height: 1.5;
+}
+
+.job-select-arrow {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 30rpx;
+  line-height: 1;
+}
+
+.job-select-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9rpx;
+  margin-top: 16rpx;
+}
+
+.job-select-reason {
+  display: block;
+  margin-top: 10rpx;
+  color: var(--muted);
+  font-size: 19rpx;
+  line-height: 1.55;
+}

@@ -127,58 +127,42 @@
             </view>
             <text class="job-total">{{total}} 个</text>
           </view>
-          <text class="section-sub">选中后可以直接生成匹配报告；报告页可继续做岗位定制优化。</text>
+          <text class="section-sub">不用逐个往下翻。先在选择框里选岗位，下面直接看你还差什么。</text>
         </view>
 
-        <view wx:if="{{jobs.length}}" class="picker-jobs">
-          <view
-            wx:for="{{jobs}}"
-            wx:key="id"
-            class="card picker-job {{item.ready ? '' : 'not-ready'}}"
-            data-id="{{item.id}}"
-            bindtap="openJob"
-          >
-            <view class="between picker-job-head">
-              <view class="picker-job-title-wrap">
-                <text class="picker-job-title">{{item.title}}</text>
-                <text class="picker-job-company">{{item.meta}}</text>
+        <view wx:if="{{jobs.length}}" class="job-picker-panel">
+          <view class="card job-select-card">
+            <view class="between job-select-head">
+              <text class="job-select-label">目标岗位</text>
+              <text class="job-select-count">{{jobs.length}} 个可选</text>
+            </view>
+
+            <picker mode="selector" range="{{jobLabels}}" value="{{jobIndex}}" bindchange="onJobPickerChange">
+              <view class="job-select-field">
+                <view class="job-select-main">
+                  <text class="job-select-title">{{selectedJob.title}}</text>
+                  <text class="job-select-meta">{{selectedJob.meta}}</text>
+                </view>
+                <text class="job-select-arrow">⌄</text>
               </view>
-              <text wx:if="{{item.score !== ''}}" class="score-badge">{{item.score}}</text>
-            </view>
+            </picker>
+          </view>
 
-            <view class="picker-job-tags">
-              <text wx:if="{{item.recommendationText}}" class="mini-tag rec-{{item.recommendationTone}}">{{item.recommendationText}}</text>
-              <text wx:if="{{item.pending}}" class="mini-tag warn">方向待确认</text>
-              <text class="mini-tag {{item.ready ? 'ok' : 'muted'}}">{{item.parseText}}</text>
-              <text wx:if="{{item.decision === 'APPLIED'}}" class="mini-tag ok">已投递</text>
-            </view>
-
-            <text wx:if="{{item.recommendationReason}}" class="recommendation-reason">{{item.recommendationReason}}</text>
-
-            <view wx:if="{{item.recommendationGaps.length}}" class="picker-job-tags gap-tags">
-              <text class="gap-label">待补</text>
-              <text wx:for="{{item.recommendationGaps}}" wx:key="*this" class="mini-tag warn">{{item}}</text>
-            </view>
-
-            <view class="picker-job-actions">
-              <text class="job-link" catchtap="openJob" data-id="{{item.id}}">查看岗位 →</text>
-              <view class="picker-action-buttons">
-                <button
-                  class="btn tiny picker-report-btn"
-                  disabled="{{!item.ready || submitting}}"
-                  loading="{{submitting && submittingAction === 'REPORT'}}"
-                  catchtap="generateReport"
-                  data-id="{{item.id}}"
-                >生成报告</button>
-                <button
-                  class="btn secondary tiny picker-report-btn"
-                  disabled="{{!item.ready || submitting}}"
-                  loading="{{submitting && submittingAction === 'OPTIMIZE'}}"
-                  catchtap="optimizeJob"
-                  data-id="{{item.id}}"
-                >定制优化</button>
-              </view>
-            </view>
+          <view class="job-match-host">
+            <job-match-card
+              wx:if="{{selectedJob}}"
+              job="{{selectedJob}}"
+              matched="{{matchedCaps}}"
+              gaps="{{gapCaps}}"
+              gap-more-count="{{gapMoreCount}}"
+              score="{{selectedJobScore}}"
+              loading="{{jobGapLoading}}"
+              error="{{jobGapError}}"
+              busy="{{submitting}}"
+              busy-action="{{submittingAction}}"
+              bind:action="handleJobAction"
+              bind:view="openJob"
+            />
           </view>
         </view>
 

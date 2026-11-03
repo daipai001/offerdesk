@@ -735,3 +735,320 @@ page {
   font-size: 19rpx;
   text-align: center;
 }
+
+/* ---- 方向建议：前三个方向卡片 ---- */
+.section-sub {
+  display: block;
+  margin-top: 8rpx;
+  color: var(--muted);
+  font-size: 22rpx;
+  line-height: 1.55;
+}
+
+.direction-section-head {
+  margin-top: 34rpx;
+}
+
+.featured-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12rpx;
+}
+
+.featured-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 190rpx;
+  padding: 22rpx 16rpx 18rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 28rpx;
+  background: var(--card);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.featured-card::before {
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  width: auto;
+  height: 6rpx;
+}
+
+.featured-card.tone-main::before {
+  background: var(--lime);
+}
+
+.featured-card.tone-explore::before {
+  background: var(--blue);
+}
+
+.featured-card.tone-sprint::before {
+  background: var(--orange);
+}
+
+.featured-card.tone-muted::before {
+  background: var(--faint);
+}
+
+.featured-card.active {
+  border-color: var(--ink);
+  background: var(--lime-soft);
+  box-shadow: 0 10rpx 28rpx rgba(21, 21, 21, 0.08);
+}
+
+.featured-category {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 4rpx 10rpx;
+  border-radius: 999rpx;
+  background: var(--paper-2);
+  color: var(--muted);
+  font-size: 16rpx;
+  font-weight: 750;
+}
+
+.featured-card.tone-main .featured-category {
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.featured-card.tone-explore .featured-category {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.featured-card.tone-sprint .featured-category {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.featured-name {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 25rpx;
+  font-weight: 760;
+  line-height: 1.3;
+  word-break: break-all;
+}
+
+.featured-foot {
+  display: flex;
+  align-items: baseline;
+  gap: 6rpx;
+  margin-top: auto;
+  padding-top: 18rpx;
+}
+
+.featured-score {
+  font-family: 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+  font-size: 36rpx;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.featured-label {
+  color: var(--muted);
+  font-size: 16rpx;
+}
+
+/* ---- 当前选中方向的摘要 ---- */
+.direction-summary {
+  margin-top: 16rpx;
+  padding: 28rpx;
+}
+
+.direction-summary-head {
+  align-items: flex-start;
+  gap: 16rpx;
+}
+
+.direction-summary-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.summary-kicker {
+  display: block;
+  color: var(--muted);
+  font-size: 18rpx;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.summary-title {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 36rpx;
+  font-weight: 780;
+  line-height: 1.25;
+}
+
+.summary-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.summary-score-num {
+  font-family: 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+  font-size: 50rpx;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.summary-score-label {
+  margin-top: 2rpx;
+  color: var(--muted);
+  font-size: 17rpx;
+}
+
+.direction-summary .neighbor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.summary-reason {
+  display: block;
+  margin-top: 14rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx solid var(--line);
+  color: var(--muted);
+  font-size: 20rpx;
+  line-height: 1.6;
+}
+
+/* ---- 岗位选择器 ---- */
+.job-section-head {
+  margin-top: 38rpx;
+}
+
+.job-select-card {
+  padding: 26rpx 28rpx;
+}
+
+.job-select-head {
+  margin-bottom: 12rpx;
+}
+
+.job-select-label {
+  color: var(--muted);
+  font-size: 19rpx;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+}
+
+.job-select-count {
+  color: var(--muted);
+  font-size: 18rpx;
+}
+
+.job-select-field {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 22rpx 24rpx;
+  border: 1rpx solid var(--ink);
+  border-radius: 24rpx;
+  background: var(--paper);
+}
+
+.job-select-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.job-select-title {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.job-select-meta {
+  display: block;
+  margin-top: 6rpx;
+  color: var(--muted);
+  font-size: 20rpx;
+  line-height: 1.5;
+}
+
+.job-select-arrow {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 30rpx;
+  line-height: 1;
+}
+
+.job-select-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9rpx;
+  margin-top: 16rpx;
+}
+
+.job-select-reason {
+  display: block;
+  margin-top: 10rpx;
+  color: var(--muted);
+  font-size: 19rpx;
+  line-height: 1.55;
+}
+
+.mini-tag {
+  padding: 6rpx 13rpx;
+  border-radius: 999rpx;
+  background: var(--paper-2);
+  color: var(--muted);
+  font-size: 17rpx;
+  font-weight: 700;
+}
+
+.mini-tag.ok,
+.mini-tag.rec-ok {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.mini-tag.warn,
+.mini-tag.rec-warn {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.mini-tag.rec-info {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.job-empty-panel {
+  margin-top: 0;
+  padding: 38rpx 26rpx;
+  border: 1rpx dashed var(--line);
+  border-radius: 30rpx;
+  background: var(--card);
+  text-align: center;
+}
+
+.empty-title {
+  display: block;
+  font-size: 27rpx;
+  font-weight: 750;
+}
+
+.empty-text {
+  display: block;
+  margin: 12rpx auto 22rpx;
+  max-width: 540rpx;
+  color: var(--muted);
+  font-size: 21rpx;
+  line-height: 1.6;
+}
+
+.job-empty-panel .btn {
+  margin: 0 auto;
+}

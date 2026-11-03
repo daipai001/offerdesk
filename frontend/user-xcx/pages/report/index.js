@@ -66,6 +66,7 @@ Page({
       contentTop: getContentTop(),
       id: options.id || '',
       entrySource: options.source || '',
+      entryDirection: options.direction || '',
     })
   },
 
@@ -289,8 +290,12 @@ Page({
       wx.showToast({ title: '这份报告缺少简历版本信息', icon: 'none' })
       return
     }
-    if (this.data.entrySource === 'JOB_PICKER') {
-      track('OPTIMIZE_START', { jobId: report.job_id, source: 'JOB_PICKER' })
+    if (this.data.entrySource === 'JOB_PICKER' || this.data.entrySource === 'CAREER') {
+      track('OPTIMIZE_START', {
+        jobId: report.job_id,
+        directionCode: this.data.entryDirection,
+        source: this.data.entrySource,
+      })
     }
     const title = encodeURIComponent((this.data.job && this.data.job.title) || '')
     wx.navigateTo({
@@ -322,8 +327,12 @@ Page({
         })
           .then(application => {
             this.setData({ applying: false })
-            if (this.data.entrySource === 'JOB_PICKER') {
-              track('APPLICATION_CREATE', { jobId: report.job_id, source: 'JOB_PICKER' })
+            if (this.data.entrySource === 'JOB_PICKER' || this.data.entrySource === 'CAREER') {
+              track('APPLICATION_CREATE', {
+                jobId: report.job_id,
+                directionCode: this.data.entryDirection,
+                source: this.data.entrySource,
+              })
             }
             wx.showToast({ title: '已记录投递', icon: 'success' })
             wx.navigateTo({ url: `/pages/application-detail/index?id=${application.id}` })

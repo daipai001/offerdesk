@@ -1,0 +1,69 @@
+<view class="card match-card">
+  <view class="between match-head">
+    <view class="match-title-wrap">
+      <text class="match-title">{{job.title}}</text>
+      <text class="match-meta">{{job.meta}}</text>
+    </view>
+    <view wx:if="{{score !== ''}}" class="match-score">
+      <text class="match-score-num">{{score}}</text>
+      <text class="match-score-label">报告分</text>
+    </view>
+  </view>
+
+  <view class="match-tags">
+    <text wx:if="{{job.recommendationText}}" class="match-tag tone-{{job.recommendationTone}}">{{job.recommendationText}}</text>
+    <text wx:if="{{job.directionName}}" class="match-tag">{{job.directionName}}</text>
+    <text class="match-tag {{job.ready ? 'ok' : 'muted'}}">{{job.parseText}}</text>
+    <text wx:if="{{job.decision === 'APPLIED'}}" class="match-tag ok">已投递</text>
+  </view>
+
+  <text wx:if="{{job.recommendationReason}}" class="match-reason">{{job.recommendationReason}}</text>
+
+  <view wx:if="{{loading}}" class="match-state">正在读取岗位能力要求…</view>
+  <view wx:elif="{{error}}" class="match-state error">{{error}}</view>
+  <block wx:else>
+    <view class="match-block">
+      <text class="match-block-title">你已经具备</text>
+      <view wx:if="{{matched.length}}" class="match-chips">
+        <text wx:for="{{matched}}" wx:key="code" class="match-chip strong">{{item.name}}</text>
+      </view>
+      <text wx:else class="match-empty">简历里还没有这个岗位的直接能力标签。</text>
+    </view>
+
+    <view class="match-block missing">
+      <view class="between">
+        <text class="match-block-title">还差什么</text>
+        <text wx:if="{{gapMoreCount}}" class="match-more">还有 {{gapMoreCount}} 项</text>
+      </view>
+      <view wx:if="{{gaps.length}}" class="match-req-list">
+        <view wx:for="{{gaps}}" wx:key="code" class="match-req">
+          <view class="between">
+            <text class="match-req-name">{{item.name}}</text>
+            <text class="match-req-tier tier-{{item.importance}}">{{item.tierText}}</text>
+          </view>
+          <text wx:if="{{item.hint}}" class="match-req-hint">{{item.hint}}</text>
+        </view>
+      </view>
+      <text wx:else class="match-empty">岗位要求的能力都已覆盖，可以准备投递。</text>
+    </view>
+  </block>
+
+  <view class="match-actions">
+    <button
+      class="btn small match-action"
+      disabled="{{busy || !job.ready}}"
+      loading="{{busy && busyAction === 'REPORT'}}"
+      data-action="REPORT"
+      catchtap="onAction"
+    >生成匹配报告</button>
+    <button
+      class="btn secondary small match-action"
+      disabled="{{busy || !job.ready}}"
+      loading="{{busy && busyAction === 'OPTIMIZE'}}"
+      data-action="OPTIMIZE"
+      catchtap="onAction"
+    >定制优化</button>
+  </view>
+  <text class="match-foot">这里按岗位能力标签对照；学历、经验等硬门槛以匹配报告为准。</text>
+  <text class="match-link" catchtap="onView">查看岗位详情 →</text>
+</view>

@@ -32,7 +32,7 @@
         </view>
       </view>
 
-      <view class="section-title"><b>匹配门槛</b></view>
+      <view class="section-title"><b>匹配偏好</b></view>
       <view class="card profile-form">
         <view class="field">
           <text class="field-label">经验年限</text>
@@ -55,48 +55,88 @@
           </view>
         </picker>
 
-        <picker mode="selector" range="{{seniorityLabels}}" value="{{seniorityIndex}}" bindchange="onSeniorityChange">
-          <view class="field">
+        <view class="field field-column">
+          <view class="field-line">
             <text class="field-label">当前职级</text>
-            <text class="field-value">{{seniorityLabels[seniorityIndex]}}</text>
-            <text class="row-icon">›</text>
+            <text class="field-value">{{inferredSeniorityText}}</text>
+            <text wx:if="{{inferredSeniority}}" class="field-auto">系统判断</text>
           </view>
-        </picker>
-
-        <view class="field">
-          <text class="field-label">目标城市</text>
-          <input
-            class="field-input"
-            value="{{form.targetCities}}"
-            data-field="targetCities"
-            bindinput="onFieldInput"
-            maxlength="160"
-            placeholder="如 上海、杭州"
-          />
+          <text class="field-hint">按经验年限自动判断，只影响岗位职级匹配，不影响主线方向。</text>
         </view>
 
-        <view class="field">
-          <text class="field-label">期望薪资</text>
-          <input
-            class="field-input"
-            value="{{form.expectedSalary}}"
-            data-field="expectedSalary"
-            bindinput="onFieldInput"
-            maxlength="64"
-            placeholder="如 25-35K"
-          />
+        <view class="field field-column">
+          <view class="field-line">
+            <text class="field-label">目标城市</text>
+            <input
+              class="field-input"
+              value="{{form.targetCities}}"
+              data-field="targetCities"
+              bindinput="onFieldInput"
+              maxlength="160"
+              placeholder="如 上海、杭州"
+            />
+          </view>
+          <view class="quick-row">
+            <text
+              wx:for="{{cityOptions}}"
+              wx:key="name"
+              class="quick-chip {{item.selected ? 'active' : ''}}"
+              data-city="{{item.name}}"
+              bindtap="toggleCity"
+            >{{item.name}}</text>
+          </view>
         </view>
 
-        <view class="field">
-          <text class="field-label">目标岗位族</text>
-          <input
-            class="field-input"
-            value="{{form.targetFamilies}}"
-            data-field="targetFamilies"
-            bindinput="onFieldInput"
-            maxlength="200"
-            placeholder="如 后端、数据"
-          />
+        <view class="field field-column">
+          <view class="field-line">
+            <text class="field-label">期望薪资</text>
+            <input
+              class="field-input"
+              value="{{form.expectedSalary}}"
+              data-field="expectedSalary"
+              bindinput="onFieldInput"
+              maxlength="64"
+              placeholder="如 25-35K"
+            />
+          </view>
+          <view class="quick-row">
+            <text
+              wx:for="{{salaryPresets}}"
+              wx:key="*this"
+              class="quick-chip {{form.expectedSalary === item ? 'active' : ''}}"
+              data-value="{{item}}"
+              bindtap="toggleSalary"
+            >{{item}}</text>
+          </view>
+        </view>
+
+        <view class="field field-column family-field">
+          <view class="field-line">
+            <text class="field-label">目标岗位族</text>
+            <text class="field-value">{{selectedFamilyCount ? '已选 ' + selectedFamilyCount + ' 个' : '未选择'}}</text>
+          </view>
+          <view class="family-options">
+            <view
+              wx:for="{{familyOptions}}"
+              wx:key="code"
+              class="family-option {{item.selected ? 'active' : ''}}"
+              data-code="{{item.code}}"
+              bindtap="toggleTargetFamily"
+            >
+              <text class="family-option-name">{{item.name}}</text>
+              <text class="family-option-count">{{item.directionCount ? item.directionCount + ' 个方向' : '职业大类'}}</text>
+            </view>
+          </view>
+          <view wx:if="{{customFamilies.length}}" class="quick-row">
+            <text
+              wx:for="{{customFamilies}}"
+              wx:key="*this"
+              class="quick-chip active"
+              data-name="{{item}}"
+              bindtap="removeCustomFamily"
+            >{{item}} ×</text>
+          </view>
+          <text class="field-hint">从职业大类里选，最多 3 个；不选则按简历能力判断。不需要手动输入。</text>
         </view>
       </view>
 
@@ -127,7 +167,7 @@
             <text class="chip" wx:for="{{behavior.top_families}}" wx:key="family">{{item.text}} · {{item.count}}</text>
           </view>
         </view>
-        <text class="behavior-note">未填写目标岗位族时，匹配会用投递最多的岗位族作为偏好。</text>
+        <text class="behavior-note">没有选择目标岗位族时，匹配会用投递最多的岗位族作为偏好。</text>
       </view>
 
       <view class="section-title"><b>技能画像</b></view>
@@ -139,7 +179,7 @@
       </view>
 
       <button class="btn profile-save" loading="{{saving}}" disabled="{{saving}}" bindtap="save">保存画像</button>
-      <text class="profile-note">硬门槛读城市、学历、经验年限；薪资、岗位族、职级参与偏好分（占门槛分的 25%）。</text>
+      <text class="profile-note">学历、经验年限、城市参与岗位硬门槛；薪资、岗位族参与偏好排序。职级由经验年限自动判断。</text>
     </block>
   </view>
 </view>

@@ -20,14 +20,28 @@ test.after(async () => {
   await close(miniProgram)
 })
 
-test('首屏展示方向结论和排序，默认不展开全部方向', async () => {
+test('首屏展示方向结论和前三个方向，不把全部方向铺开', async () => {
   const data = await page.data()
   assert.equal(data.error, '')
   assert.equal(data.items.length, recommendation.items.length)
-  assert.equal(data.visibleItems.length, Math.min(5, recommendation.items.length))
+  assert.equal(data.featuredItems.length, Math.min(3, recommendation.items.length))
   assert.ok(data.headline)
   assert.ok(data.weeklyActions.length > 0, '没有生成本周行动')
   assert.ok((await page.$$('.direction-card')).length >= 1)
+})
+
+test('默认方向下有岗位选择框和岗位级缺口卡', async () => {
+  const data = await waitForData(page, current => !current.jobsLoading
+    && current.activeDirectionCode
+    && current.selectedJob
+    && !current.jobGapLoading, {
+    message: '岗位选择框或缺口卡没有加载完成',
+  })
+  assert.ok(data.activeJobs.length > 0)
+  assert.equal((await page.$$('.job-select-card')).length, 1)
+  assert.equal((await page.$$('.job-match-host')).length, 1)
+  assert.equal(data.jobLabels.length, data.activeJobs.length)
+  assert.ok(data.matchedCaps.length + data.gapCaps.length > 0, '岗位匹配卡没有任何能力项')
 })
 
 test('能力修正弹层可以打开并展示可确认/排除的能力', async () => {

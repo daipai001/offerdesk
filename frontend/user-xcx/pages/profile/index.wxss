@@ -202,3 +202,95 @@ page {
   line-height: 1.6;
   text-align: center;
 }
+
+/* ---- ƫ���ֶΣ��Զ�ְ������ݳ���/н�ʡ���λ��ѡ�� ---- */
+.field-column {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10rpx;
+}
+
+.field-line {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.field-auto {
+  flex: 0 0 auto;
+  padding: 4rpx 10rpx;
+  border-radius: 999rpx;
+  background: var(--lime-soft);
+  color: var(--ink);
+  font-size: 17rpx;
+  font-weight: 700;
+}
+
+.field-hint {
+  display: block;
+  padding-left: 150rpx;
+  color: var(--muted);
+  font-size: 18rpx;
+  line-height: 1.55;
+}
+
+.quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9rpx;
+  padding-left: 150rpx;
+}
+
+.quick-chip {
+  padding: 7rpx 14rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 999rpx;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 18rpx;
+  font-weight: 650;
+}
+
+.quick-chip.active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.family-field {
+  padding-bottom: 26rpx;
+}
+
+.family-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10rpx;
+  padding-left: 150rpx;
+}
+
+.family-option {
+  padding: 14rpx 16rpx;
+  border: 1rpx solid var(--line);
+  border-radius: 20rpx;
+  background: var(--paper);
+  box-sizing: border-box;
+}
+
+.family-option.active {
+  border-color: var(--ink);
+  background: var(--lime-soft);
+}
+
+.family-option-name {
+  display: block;
+  font-size: 21rpx;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.family-option-count {
+  display: block;
+  margin-top: 3rpx;
+  color: var(--muted);
+  font-size: 16rpx;
+}
