@@ -1,10 +1,13 @@
 package com.offerdesk.admin.controller;
 
+import com.offerdesk.admin.dto.CareerAliasMergeRequest;
 import com.offerdesk.admin.dto.CareerClusterSplitRequest;
 import com.offerdesk.admin.dto.CareerClusterUpdateRequest;
 import com.offerdesk.admin.dto.CareerSampleUpdateRequest;
 import com.offerdesk.admin.security.AdminPermission;
 import com.offerdesk.admin.service.AdminCareerService;
+import com.offerdesk.admin.vo.CareerAliasVO;
+import com.offerdesk.admin.vo.CareerCapabilityOptionVO;
 import com.offerdesk.admin.vo.CareerClusterDetailVO;
 import com.offerdesk.admin.vo.CareerClusterPageVO;
 import com.offerdesk.admin.vo.CareerRebuildVO;
@@ -12,6 +15,7 @@ import com.offerdesk.common.api.ApiResponse;
 import com.offerdesk.user.vo.CareerDirectionTreeVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -39,6 +43,20 @@ public class AdminCareerController {
     @AdminPermission("career.read")
     public ApiResponse<CareerDirectionTreeVO> directions() {
         return ApiResponse.ok(adminCareerService.directions());
+    }
+
+    @GetMapping("/capabilities")
+    @AdminPermission("career.read")
+    public ApiResponse<List<CareerCapabilityOptionVO>> capabilities() {
+        return ApiResponse.ok(adminCareerService.capabilities());
+    }
+
+    @PostMapping("/capability-aliases/merge")
+    @AdminPermission("career.manage")
+    public ApiResponse<CareerAliasVO> mergeAlias(@Valid @RequestBody CareerAliasMergeRequest request,
+            HttpServletRequest httpRequest) {
+        return ApiResponse.ok(adminCareerService.mergeAlias(request,
+                httpRequest.getRemoteAddr()));
     }
 
     @GetMapping("/job-clusters")

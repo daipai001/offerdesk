@@ -3,6 +3,8 @@ package com.offerdesk.admin.mapper;
 import com.offerdesk.admin.entity.CareerClusterRow;
 import com.offerdesk.admin.entity.CareerSampleRow;
 import java.util.List;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Delete;
@@ -82,6 +84,13 @@ public interface AdminCareerMapper {
 
     @Update("UPDATE job_market_samples SET status = #{status}, updated_at = NOW(3) WHERE id = #{id}")
     int updateSampleStatus(@Param("id") long id, @Param("status") String status);
+
+    @Insert("INSERT INTO capability_aliases (capability_id, alias, normalized_alias) "
+            + "VALUES (#{capabilityId}, #{alias}, #{normalizedAlias}) "
+            + "ON DUPLICATE KEY UPDATE capability_id = VALUES(capability_id), alias = VALUES(alias), "
+            + "updated_at = CURRENT_TIMESTAMP(3)")
+    int upsertCapabilityAlias(@Param("capabilityId") long capabilityId,
+            @Param("alias") String alias, @Param("normalizedAlias") String normalizedAlias);
 
     @Update("UPDATE job_market_samples SET cluster_id = #{targetId}, family_code = #{familyCode}, "
             + "direction_code = #{directionCode,jdbcType=VARCHAR}, updated_at = NOW(3) "

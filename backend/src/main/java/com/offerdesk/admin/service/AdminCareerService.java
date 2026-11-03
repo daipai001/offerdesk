@@ -1,5 +1,6 @@
 package com.offerdesk.admin.service;
 
+import com.offerdesk.admin.dto.CareerAliasMergeRequest;
 import com.offerdesk.admin.dto.CareerClusterSplitRequest;
 import com.offerdesk.admin.dto.CareerClusterUpdateRequest;
 import com.offerdesk.admin.dto.CareerSampleUpdateRequest;
@@ -7,6 +8,8 @@ import com.offerdesk.admin.entity.CareerClusterRow;
 import com.offerdesk.admin.entity.CareerSampleRow;
 import com.offerdesk.admin.mapper.AdminCareerMapper;
 import com.offerdesk.admin.security.AdminContext;
+import com.offerdesk.admin.vo.CareerAliasVO;
+import com.offerdesk.admin.vo.CareerCapabilityOptionVO;
 import com.offerdesk.admin.vo.CareerClusterDetailVO;
 import com.offerdesk.admin.vo.CareerClusterPageVO;
 import com.offerdesk.admin.vo.CareerClusterVO;
@@ -16,6 +19,7 @@ import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.user.entity.CareerDirectionRow;
 import com.offerdesk.user.entity.CareerTitleClusterEntity;
+import com.offerdesk.user.entity.CapabilityEntity;
 import com.offerdesk.user.mapper.CareerMarketMapper;
 import com.offerdesk.user.service.CareerCatalogService;
 import com.offerdesk.user.service.CareerMarketQueryService;
@@ -63,6 +67,35 @@ public class AdminCareerService {
     public CareerDirectionTreeVO directions() {
         AdminContext.requirePermission("career.read");
         return careerCatalogService.tree();
+    }
+
+    /** 能力下拉选项。 */
+    public List<CareerCapabilityOptionVO> capabilities() {
+        AdminContext.requirePermission("career.read");
+        return careerMarketMapper.listCapabilityCatalog().stream()
+                .map(item -> new CareerCapabilityOptionVO(item.code, item.name))
+                .toList();
+    }
+
+    /** 把别名映射到标准能力；已有同名别名会被重新指向目标能力。 */
+    @Transactional
+    public CareerAliasVO mergeAlias(CareerAliasMergeRequest request, String ip) {
+        AdminContext.requirePermission("career.manage");
+        if (request == null || request.alias() == null || request.alias().isBlank()) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "别名不能为空");
+        }
+        String alias = request.alias().trim();
+        String normalized = alias.toLowerCase(Locale.ROOT);
+        CapabilityEntity target = careerMarketMapper.findCapability(
+                request.targetCapabilityCode() == null ? ""
+                        : request.targetCapabilityCode().trim().toLowerCase(Locale.ROOT));
+        if (target == null) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "目标能力不存在");
+        }
+        adminCareerMapper.upsertCapabilityAlias(target.id, alias, normalized);
+        adminAuditService.log(null, "CAREER_ALIAS_MERGE", "CAPABILITY_ALIAS", target.id, "SUCCESS",
+                Map.of("alias", alias, "target_capability", target.code), ip);
+        return new CareerAliasVO(alias, normalized, target.code, target.name);
     }
 
     /** 岗位标题簇列表：标题、职业大类、方向、最小样本量筛选。 */

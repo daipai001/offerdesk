@@ -8,6 +8,17 @@ export function getCareerDirections() {
   return request('/admin/career/directions')
 }
 
+export function getCareerCapabilities() {
+  return request('/admin/career/capabilities')
+}
+
+export function mergeCareerAlias(alias, targetCapabilityCode) {
+  return request('/admin/career/capability-aliases/merge', {
+    method: 'POST',
+    body: { alias, target_capability_code: targetCapabilityCode }
+  })
+}
+
 export function listJobClusters({ q, family, direction, minSamples, unclassified, limit = 100 } = {}) {
   const params = new URLSearchParams()
   if (q) params.set('q', q)

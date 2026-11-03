@@ -2,9 +2,11 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { can } from '../stores/auth'
 import {
+  getCareerCapabilities,
   getCareerDirections,
   getJobCluster,
   listJobClusters,
+  mergeCareerAlias,
   mergeJobCluster,
   rebuildCareerMarket,
   splitJobCluster,
@@ -35,6 +37,7 @@ const filters = reactive({
   unclassified: false
 })
 const directions = ref([])
+const capabilities = ref([])
 const rows = ref([])
 const total = ref(0)
 const loading = ref(false)
@@ -52,6 +55,8 @@ const sampleSaving = ref('')
 const selectedSampleIds = ref([])
 const splitTitle = ref('')
 const splitting = ref(false)
+const aliasForm = reactive({ alias: '', targetCapabilityCode: '' })
+const aliasSaving = ref(false)
 
 const familyOptions = computed(() => directions.value || [])
 const directionOptions = computed(() => {
@@ -98,8 +103,17 @@ watch(
 
 onMounted(async () => {
   await loadDirections()
+  await loadCapabilities()
   await load()
 })
+
+async function loadCapabilities() {
+  try {
+    capabilities.value = await getCareerCapabilities()
+  } catch (err) {
+    error.value = err.message || '能力字典加载失败'
+  }
+}
 
 async function loadDirections() {
   try {
@@ -286,6 +300,25 @@ async function splitCluster() {
     error.value = err.message || '标题簇拆分失败'
   } finally {
     splitting.value = false
+  }
+}
+
+async function saveAlias() {
+  if (!canManage.value || aliasSaving.value) return
+  if (!aliasForm.alias.trim() || !aliasForm.targetCapabilityCode) {
+    error.value = '请填写别名并选择目标能力'
+    return
+  }
+  aliasSaving.value = true
+  message.value = ''
+  try {
+    const result = await mergeCareerAlias(aliasForm.alias.trim(), aliasForm.targetCapabilityCode)
+    aliasForm.alias = ''
+    message.value = `别名「${result.alias}」已映射到「${result.capability_name}」；点「重建统计」后应用到已有岗位。`
+  } catch (err) {
+    error.value = err.message || '能力别名保存失败'
+  } finally {
+    aliasSaving.value = false
   }
 }
 
@@ -589,6 +622,33 @@ function capabilitySource(capability) {
         </template>
       </aside>
     </div>
+
+    <section class="card alias-card">
+      <div class="between">
+        <div>
+          <p class="kicker">Capability alias</p>
+          <h3>能力别名修正</h3>
+          <p class="muted small">
+            把 JD 里的同义写法映射到标准能力。保存后点「重建统计」才会应用到已有岗位。
+          </p>
+        </div>
+      </div>
+      <div class="alias-row">
+        <input v-model="aliasForm.alias" placeholder="别名，例如 SpringBoot、Vue3" />
+        <select v-model="aliasForm.targetCapabilityCode">
+          <option value="">选择标准能力</option>
+          <option v-for="capability in capabilities" :key="capability.code" :value="capability.code">
+            {{ capability.name }}（{{ capability.code }}）
+          </option>
+        </select>
+        <button
+          class="btn btn--primary"
+          type="button"
+          :disabled="!canManage || aliasSaving"
+          @click="saveAlias"
+        >{{ aliasSaving ? '保存中…' : '保存别名' }}</button>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -1058,6 +1118,37 @@ td.num {
   flex: 1;
   min-width: 0;
   height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.alias-card {
+  display: grid;
+  gap: 14px;
+}
+
+.alias-card h3 {
+  margin: 2px 0 0;
+  font-size: 17px;
+}
+
+.alias-card p {
+  margin: 6px 0 0;
+}
+
+.alias-row {
+  display: flex;
+  gap: 10px;
+}
+
+.alias-row input,
+.alias-row select {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius);

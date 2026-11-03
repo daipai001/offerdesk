@@ -501,6 +501,36 @@
         }
       }
     },
+    "/admin/career/capability-aliases/merge": {
+      "post": {
+        "tags": [
+          "admin-career-controller"
+        ],
+        "operationId": "mergeAlias",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareerAliasMergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerAliasVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/auth/refresh": {
       "post": {
         "tags": [
@@ -1842,6 +1872,26 @@
         }
       }
     },
+    "/admin/career/capabilities": {
+      "get": {
+        "tags": [
+          "admin-career-controller"
+        ],
+        "operationId": "capabilities",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListCareerCapabilityOptionVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/auth/me": {
       "get": {
         "tags": [
@@ -2693,6 +2743,60 @@
           "new_title": {
             "maxLength": 200,
             "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "CareerAliasMergeRequest": {
+        "required": [
+          "alias",
+          "target_capability_code"
+        ],
+        "type": "object",
+        "properties": {
+          "alias": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "target_capability_code": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseCareerAliasVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CareerAliasVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerAliasVO": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string"
+          },
+          "normalized_alias": {
+            "type": "string"
+          },
+          "capability_code": {
+            "type": "string"
+          },
+          "capability_name": {
             "type": "string"
           }
         }
@@ -4216,6 +4320,38 @@
             "items": {
               "$ref": "#/components/schemas/CareerDirectionVO"
             }
+          }
+        }
+      },
+      "ApiResponseListCareerCapabilityOptionVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerCapabilityOptionVO"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerCapabilityOptionVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
