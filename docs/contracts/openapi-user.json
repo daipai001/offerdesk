@@ -2478,6 +2478,46 @@
         ]
       }
     },
+    "/api/v1/career/profile/capabilities/{code}": {
+      "patch": {
+        "tags": [
+          "career-controller"
+        ],
+        "operationId": "overrideCapability",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareerCapabilityOverrideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseUserCapabilityProfileVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/applications/{id}/status": {
       "patch": {
         "tags": [
@@ -6002,6 +6042,96 @@
           }
         }
       },
+      "CareerCapabilityOverrideRequest": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "pattern": "CONFIRM|EXCLUDE|CLEAR",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseUserCapabilityProfileVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/UserCapabilityProfileVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "UserCapabilityProfileVO": {
+        "type": "object",
+        "properties": {
+          "resume_name": {
+            "type": "string"
+          },
+          "item_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "evidence_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserCapabilityVO"
+            }
+          },
+          "excluded": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserCapabilityVO"
+            }
+          }
+        }
+      },
+      "UserCapabilityVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "evidence_level": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "evidence_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confirmed": {
+            "type": "boolean"
+          }
+        }
+      },
       "ApplicationStatusUpdateRequest": {
         "required": [
           "to_status",
@@ -6944,73 +7074,6 @@
           },
           "direction_code": {
             "type": "string"
-          }
-        }
-      },
-      "ApiResponseUserCapabilityProfileVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/UserCapabilityProfileVO"
-          },
-          "request_id": {
-            "type": "string"
-          }
-        }
-      },
-      "UserCapabilityProfileVO": {
-        "type": "object",
-        "properties": {
-          "resume_name": {
-            "type": "string"
-          },
-          "item_count": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "evidence_count": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "capabilities": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UserCapabilityVO"
-            }
-          }
-        }
-      },
-      "UserCapabilityVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "evidence_level": {
-            "type": "string"
-          },
-          "confidence": {
-            "type": "number"
-          },
-          "evidence_count": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "sources": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         }
       },

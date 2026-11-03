@@ -72,7 +72,7 @@ class CareerDirectionMatchServiceTest {
                 capability("java", "Java", 0.9),
                 capability("mysql", "MySQL", 0.9),
                 capability("redis", "Redis", 0.9),
-                capability("linux", "Linux", 0.8))));
+                capability("linux", "Linux", 0.8)), List.of()));
         UserProfileEntity profile = new UserProfileEntity();
         profile.targetFamilies = "[\"技术\"]";
         profile.targetCities = "[\"广州\"]";
@@ -126,7 +126,7 @@ class CareerDirectionMatchServiceTest {
 
     private static UserCapabilityVO capability(String code, String name, double confidence) {
         return new UserCapabilityVO(code, name, "STRONG",
-                BigDecimal.valueOf(confidence), 2, List.of("项目"));
+                BigDecimal.valueOf(confidence), 2, List.of("项目"), false);
     }
 
     private static CareerCapabilityStat capabilityStat(String code, String name, String tier) {

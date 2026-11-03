@@ -39,6 +39,9 @@
   - 公共表只保存去标识化样本（标题、公司、城市、薪资、方向、归一化能力），不保存 `user_id`、岗位 ID 或原始 JD
 - 职业方向反馈：
   - `2026-11-04-career-feedback.sql`：`career_direction_feedback`，按用户 + 方向唯一，保存感兴趣/不感兴趣/已投递；只进入私人数据，不进入公共能力库
+- 用户能力证据：
+  - `2026-11-04-career-capability-evidence.sql`：`user_capability_snapshots`、`user_capability_evidence`、`user_capability_overrides`
+  - 只有简历条目指纹变化时才重算能力证据；用户确认/排除优先于自动抽取结果
 - 不要把包含 `DROP TABLE` 的 mysqldump 文件放进本目录。
 
 ## 示例

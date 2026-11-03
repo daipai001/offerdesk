@@ -1,6 +1,7 @@
 package com.offerdesk.user.controller;
 
 import com.offerdesk.common.api.ApiResponse;
+import com.offerdesk.user.dto.CareerCapabilityOverrideRequest;
 import com.offerdesk.user.dto.CareerFeedbackRequest;
 import com.offerdesk.user.service.CareerCatalogService;
 import com.offerdesk.user.service.CareerDirectionMatchService;
@@ -16,6 +17,7 @@ import com.offerdesk.user.vo.CareerRecommendedJobsVO;
 import com.offerdesk.user.vo.UserCapabilityProfileVO;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -49,6 +51,14 @@ public class CareerController {
     @GetMapping("/profile")
     public ApiResponse<UserCapabilityProfileVO> profile() {
         return ApiResponse.ok(userCapabilityProfileService.profile());
+    }
+
+    @PatchMapping("/profile/capabilities/{code}")
+    public ApiResponse<UserCapabilityProfileVO> overrideCapability(
+            @PathVariable("code") String code,
+            @Valid @RequestBody CareerCapabilityOverrideRequest request) {
+        return ApiResponse.ok(userCapabilityProfileService.override(code, request.action(),
+                request.note()));
     }
 
     @GetMapping("/recommendations")

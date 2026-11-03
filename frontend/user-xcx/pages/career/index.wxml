@@ -47,7 +47,10 @@
         </view>
         <view class="between profile-foot">
           <text class="tiny muted">只统计当前简历；重复计算不会累加证据。</text>
-          <text class="inline-action" bindtap="goResume">查看证据 →</text>
+          <view class="profile-foot-actions">
+            <text class="inline-action" bindtap="openProfileCapabilities">修正能力</text>
+            <text class="inline-action" bindtap="goResume">查看证据 →</text>
+          </view>
         </view>
       </view>
 
@@ -189,5 +192,67 @@
       <text wx:if="{{!sheetItems.length}}" class="sheet-empty">这个方向还没有可展示的能力标签。</text>
       <text class="sheet-foot">这里只展示方向级常见能力，不显示样本量和精确频率；具体岗位的独特要求看岗位优化页。</text>
     </view>
+  </view>
+</view>
+
+<view wx:if="{{capabilitySheetVisible}}" class="sheet-layer" bindtap="closeProfileCapabilities" catchtouchmove="noop">
+  <view class="sheet capability-manage-sheet" catchtap="noop">
+    <view class="between sheet-head">
+      <view>
+        <text class="sheet-kicker">My evidence</text>
+        <text class="sheet-title">修正能力证据</text>
+        <text class="sheet-mode">自动抽取 + 你的确认/排除</text>
+      </view>
+      <text class="sheet-close" bindtap="closeProfileCapabilities">×</text>
+    </view>
+
+    <text class="cap-manage-tip">
+      确认会提升这条能力的置信度；排除后它不会进入方向匹配。排除不是删除简历条目，随时可以恢复自动证据。
+    </text>
+
+    <view class="cap-manage-list">
+      <view wx:for="{{capabilityRows}}" wx:key="code" class="cap-manage-row">
+        <view class="cap-manage-main">
+          <view class="cap-manage-title-row">
+            <text class="cap-manage-name">{{item.name}}</text>
+            <text wx:if="{{item.confirmed}}" class="cap-manage-badge">已确认</text>
+          </view>
+          <text class="cap-manage-meta">{{item.confirmed ? '用户确认' : '自动证据'}}{{item.confidenceText ? ' · ' + item.confidenceText : ''}}</text>
+        </view>
+        <view class="cap-manage-actions">
+          <text
+            wx:if="{{!item.confirmed}}"
+            class="manage-btn"
+            data-code="{{item.code}}"
+            data-action="CONFIRM"
+            bindtap="setCapabilityAction"
+          >确认</text>
+          <text
+            class="manage-btn danger"
+            data-code="{{item.code}}"
+            data-action="EXCLUDE"
+            bindtap="setCapabilityAction"
+          >排除</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{capabilityExcludedRows.length}}" class="excluded-block">
+      <text class="block-label">已排除</text>
+      <view wx:for="{{capabilityExcludedRows}}" wx:key="code" class="cap-manage-row excluded">
+        <view class="cap-manage-main">
+          <text class="cap-manage-name">{{item.name}}</text>
+          <text class="cap-manage-meta">用户排除</text>
+        </view>
+        <text
+          class="manage-btn"
+          data-code="{{item.code}}"
+          data-action="CLEAR"
+          bindtap="setCapabilityAction"
+        >恢复</text>
+      </view>
+    </view>
+
+    <text wx:if="{{capabilitySaving}}" class="cap-manage-saving">正在保存…</text>
   </view>
 </view>

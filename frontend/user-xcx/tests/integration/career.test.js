@@ -30,6 +30,24 @@ test('首屏展示方向结论和排序，默认不展开全部方向', async ()
   assert.ok((await page.$$('.direction-card')).length >= 1)
 })
 
+test('能力修正弹层可以打开并展示可确认/排除的能力', async () => {
+  const links = await page.$$('.profile-foot-actions .inline-action')
+  assert.ok(links.length >= 2)
+  await links[0].tap()
+  await waitForData(page, data => data.capabilitySheetVisible, {
+    message: '能力修正弹层没有打开',
+  })
+  const data = await page.data()
+  assert.ok(data.capabilityRows.length > 0)
+  assert.equal((await page.$$('.cap-manage-row')).length,
+    data.capabilityRows.length + data.capabilityExcludedRows.length)
+  await (await page.$('.capability-manage-sheet .sheet-close')).tap()
+  await waitForData(page, current => !current.capabilitySheetVisible, {
+    message: '能力修正弹层没有关闭',
+  })
+  await sleep(300)
+})
+
 test('常见能力弹层只展示标签和基础参考说明', async () => {
   const capButtons = await page.$$('.direction-actions .btn')
   assert.ok(capButtons.length > 0)

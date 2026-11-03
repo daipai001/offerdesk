@@ -2,11 +2,13 @@ package com.offerdesk.user.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.offerdesk.user.entity.CapabilityEntity;
 import com.offerdesk.user.entity.ResumeEntity;
 import com.offerdesk.user.entity.ResumeItemEntity;
+import com.offerdesk.user.mapper.CapabilityEvidenceMapper;
 import com.offerdesk.user.mapper.CareerMarketMapper;
 import com.offerdesk.user.mapper.ResumeMapper;
 import com.offerdesk.user.vo.UserCapabilityProfileVO;
@@ -17,6 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 
 /** 简历能力画像：按条目去重、项目指标提升证据等级。 */
 @ExtendWith(MockitoExtension.class)
@@ -31,11 +35,18 @@ class UserCapabilityProfileServiceTest {
     @Mock
     private CareerMarketService careerMarketService;
 
+    @Mock
+    private CapabilityEvidenceMapper evidenceMapper;
+
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
     private UserCapabilityProfileService service;
 
     @BeforeEach
     void setUp() {
-        service = new UserCapabilityProfileService(resumeMapper, careerMarketMapper, careerMarketService);
+        service = new UserCapabilityProfileService(resumeMapper, careerMarketMapper,
+                careerMarketService, evidenceMapper, transactionManager);
     }
 
     @Test
@@ -55,6 +66,9 @@ class UserCapabilityProfileServiceTest {
                 capability(1L, "java", "Java"),
                 capability(2L, "mysql", "MySQL"),
                 capability(3L, "redis", "Redis")));
+        when(evidenceMapper.listOverrides(58L)).thenReturn(List.of());
+        when(evidenceMapper.findFingerprint(58L)).thenReturn(null);
+        when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
 
         UserCapabilityProfileVO profile = service.profile(58L);
 
@@ -62,11 +76,44 @@ class UserCapabilityProfileServiceTest {
         assertEquals(2, profile.itemCount());
         assertEquals(3, profile.evidenceCount());
         assertEquals(3, profile.capabilities().size());
+        assertTrue(profile.excluded().isEmpty());
         var java = profile.capabilities().stream()
                 .filter(item -> item.code().equals("java")).findFirst().orElseThrow();
         assertEquals(2, java.evidenceCount());
         assertEquals("STRONG", java.evidenceLevel());
         assertTrue(java.confidence().doubleValue() >= 0.9);
+    }
+
+    @Test
+    void appliesUserOverridesOnTopOfEvidence() {
+        ResumeEntity resume = new ResumeEntity();
+        resume.id = 21L;
+        resume.name = "我的简历";
+        when(resumeMapper.findCurrentResume(58L)).thenReturn(resume);
+        when(resumeMapper.listItems(58L, 21L)).thenReturn(List.of(item("SKILL", "技能", "Java", null)));
+        when(evidenceMapper.findFingerprint(58L)).thenReturn(null);
+        when(careerMarketService.matchCapabilitiesPerText(org.mockito.ArgumentMatchers.anyList()))
+                .thenReturn(List.of(Map.of(1L, 1)));
+        when(careerMarketMapper.listCapabilityCatalog()).thenReturn(List.of(
+                capability(1L, "java", "Java"),
+                capability(2L, "mysql", "MySQL")));
+        when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+
+        com.offerdesk.user.entity.UserCapabilityOverrideEntity exclude =
+                override(1L, "java", "Java", "EXCLUDE");
+        com.offerdesk.user.entity.UserCapabilityOverrideEntity confirm =
+                override(2L, "mysql", "MySQL", "CONFIRM");
+        when(evidenceMapper.listOverrides(58L)).thenReturn(List.of(exclude, confirm));
+
+        UserCapabilityProfileVO profile = service.profile(58L);
+
+        assertEquals(List.of("mysql"),
+                profile.capabilities().stream()
+                        .map(com.offerdesk.user.vo.UserCapabilityVO::code).toList());
+        assertTrue(profile.capabilities().get(0).confirmed());
+        assertEquals(List.of("java"),
+                profile.excluded().stream()
+                        .map(com.offerdesk.user.vo.UserCapabilityVO::code).toList());
     }
 
     private static ResumeItemEntity item(String category, String title, String content, String metrics) {
@@ -85,5 +132,30 @@ class UserCapabilityProfileServiceTest {
         entity.code = code;
         entity.name = name;
         return entity;
+    }
+
+    private static com.offerdesk.user.entity.UserCapabilityEvidenceEntity evidence(long id,
+            String code, String name) {
+        com.offerdesk.user.entity.UserCapabilityEvidenceEntity row =
+                new com.offerdesk.user.entity.UserCapabilityEvidenceEntity();
+        row.capabilityId = id;
+        row.code = code;
+        row.name = name;
+        row.evidenceLevel = "MEDIUM";
+        row.confidence = java.math.BigDecimal.valueOf(0.7);
+        row.evidenceCount = 1;
+        row.sources = "技能清单";
+        return row;
+    }
+
+    private static com.offerdesk.user.entity.UserCapabilityOverrideEntity override(long id,
+            String code, String name, String action) {
+        com.offerdesk.user.entity.UserCapabilityOverrideEntity row =
+                new com.offerdesk.user.entity.UserCapabilityOverrideEntity();
+        row.capabilityId = id;
+        row.code = code;
+        row.name = name;
+        row.action = action;
+        return row;
     }
 }

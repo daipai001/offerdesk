@@ -41,6 +41,11 @@ Page({
     sheetItems: [],
     sheetLoading: false,
     sheetError: '',
+    capabilitySheetVisible: false,
+    capabilitySaving: '',
+    capabilityRows: [],
+    capabilityConfirmedCount: 0,
+    capabilityExcludedRows: [],
   },
 
   onLoad() {
@@ -83,6 +88,7 @@ Page({
             name: item.name,
             level: item.evidence_level,
             confidence: item.confidence,
+            confirmed: Boolean(item.confirmed),
           }))
         const main = items.find(item => item.category === 'MAIN')
         const top = main || items[0]
@@ -129,6 +135,63 @@ Page({
 
   goResume() {
     wx.navigateTo({ url: '/pages/resume/index' })
+  },
+
+  openProfileCapabilities() {
+    const profile = this.data.profile
+    if (!profile) return
+    const rows = (profile.capabilities || []).map(item => ({
+      code: item.code,
+      name: item.name,
+      level: item.evidence_level,
+      confidence: item.confidence,
+      confidenceText: item.confidence ? `${Math.round(item.confidence * 100)}%` : '',
+      confirmed: Boolean(item.confirmed),
+      status: 'ACTIVE',
+    }))
+    const excludedRows = (profile.excluded || []).map(item => ({
+      code: item.code,
+      name: item.name,
+      level: 'EXCLUDED',
+      confidence: 0,
+      confidenceText: '',
+      confirmed: false,
+      status: 'EXCLUDED',
+    }))
+    this.setData({
+      capabilitySheetVisible: true,
+      capabilityRows: rows,
+      capabilityExcludedRows: excludedRows,
+      capabilityConfirmedCount: rows.filter(item => item.confirmed).length,
+    })
+  },
+
+  closeProfileCapabilities() {
+    if (this.data.capabilitySaving) return
+    this.setData({ capabilitySheetVisible: false })
+  },
+
+  setCapabilityAction(event) {
+    const code = event.currentTarget.dataset.code
+    const action = event.currentTarget.dataset.action
+    if (!code || !action || this.data.capabilitySaving) return
+    this.setData({ capabilitySaving: code })
+    request(`/career/profile/capabilities/${encodeURIComponent(code)}`, {
+      method: 'PATCH',
+      data: { action },
+    })
+      .then(() => {
+        this.setData({ capabilitySaving: '', capabilitySheetVisible: false })
+        wx.showToast({
+          title: action === 'EXCLUDE' ? '已排除这项能力' : (action === 'CLEAR' ? '已恢复自动证据' : '已确认这项能力'),
+          icon: 'none',
+        })
+        this.load()
+      })
+      .catch(err => {
+        this.setData({ capabilitySaving: '' })
+        wx.showToast({ title: err.message || '能力修正失败', icon: 'none' })
+      })
   },
 
   openDirectionJobs(event) {
