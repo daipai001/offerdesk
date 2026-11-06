@@ -3,6 +3,7 @@ package com.offerdesk.admin.service;
 import com.offerdesk.admin.mapper.AdminAuditMapper;
 import com.offerdesk.admin.mapper.AdminSessionMapper;
 import com.offerdesk.user.mapper.AnalyzerLogMapper;
+import com.offerdesk.user.mapper.CareerEventMapper;
 import com.offerdesk.user.service.SystemSettingsService;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -29,17 +30,22 @@ public class RetentionScheduler {
     private static final Logger log = LoggerFactory.getLogger(RetentionScheduler.class);
     private static final int BATCH_SIZE = 1000;
     private static final int MAX_BATCHES = 50;
+    /** 方向漏斗事件只用于近期转化分析，固定保留 180 天。 */
+    private static final int CAREER_EVENT_RETENTION_DAYS = 180;
 
     private final AdminAuditMapper adminAuditMapper;
     private final AnalyzerLogMapper analyzerLogMapper;
     private final AdminSessionMapper adminSessionMapper;
+    private final CareerEventMapper careerEventMapper;
     private final SystemSettingsService systemSettingsService;
 
     public RetentionScheduler(AdminAuditMapper adminAuditMapper, AnalyzerLogMapper analyzerLogMapper,
-            AdminSessionMapper adminSessionMapper, SystemSettingsService systemSettingsService) {
+            AdminSessionMapper adminSessionMapper, CareerEventMapper careerEventMapper,
+            SystemSettingsService systemSettingsService) {
         this.adminAuditMapper = adminAuditMapper;
         this.analyzerLogMapper = analyzerLogMapper;
         this.adminSessionMapper = adminSessionMapper;
+        this.careerEventMapper = careerEventMapper;
         this.systemSettingsService = systemSettingsService;
     }
 
@@ -56,11 +62,13 @@ public class RetentionScheduler {
                     now.minusDays(systemSettingsService.auditRetentionDays()), BATCH_SIZE));
             int analyzers = deleteInBatches(() -> analyzerLogMapper.deleteOlderThan(
                     now.minusDays(systemSettingsService.analyzerRetentionDays()), BATCH_SIZE));
+            int careerEvents = deleteInBatches(() -> careerEventMapper.deleteOlderThan(
+                    now.minusDays(CAREER_EVENT_RETENTION_DAYS), BATCH_SIZE));
             // 会话行不参与「保留天数」配置：过期一天后直接清掉，避免表无限增长
             int sessions = adminSessionMapper.deleteExpired(now.minusDays(1));
-            if (audits > 0 || analyzers > 0 || sessions > 0) {
-                log.info("retention purge done: audit_logs={}, analyzer_logs={}, admin_sessions={}",
-                        audits, analyzers, sessions);
+            if (audits > 0 || analyzers > 0 || careerEvents > 0 || sessions > 0) {
+                log.info("retention purge done: audit_logs={}, analyzer_logs={}, career_events={}, admin_sessions={}",
+                        audits, analyzers, careerEvents, sessions);
             }
         } catch (Exception ex) {
             log.error("retention purge failed", ex);

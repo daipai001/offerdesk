@@ -1,11 +1,14 @@
 package com.offerdesk.user.mapper;
 
 import com.offerdesk.user.entity.CareerEventEntity;
+import java.time.LocalDateTime;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
 
-/** 职业方向事件写入。 */
+/** 职业方向事件写入与保留清理。 */
 @Mapper
 public interface CareerEventMapper {
 
@@ -14,4 +17,7 @@ public interface CareerEventMapper {
             + "#{jobId,jdbcType=BIGINT}, #{source})")
     @Options(useGeneratedKeys = true, keyProperty = "id", keyColumn = "id")
     int insert(CareerEventEntity event);
+
+    @Delete("DELETE FROM career_events WHERE created_at < #{cutoff} ORDER BY id LIMIT #{limit}")
+    int deleteOlderThan(@Param("cutoff") LocalDateTime cutoff, @Param("limit") int limit);
 }

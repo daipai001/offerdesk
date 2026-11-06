@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.offerdesk.admin.mapper.AdminAuditMapper;
 import com.offerdesk.admin.mapper.AdminSessionMapper;
 import com.offerdesk.user.mapper.AnalyzerLogMapper;
+import com.offerdesk.user.mapper.CareerEventMapper;
 import com.offerdesk.user.service.SystemSettingsService;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -36,6 +37,8 @@ class RetentionSchedulerTest {
     @Mock
     private AdminSessionMapper adminSessionMapper;
     @Mock
+    private CareerEventMapper careerEventMapper;
+    @Mock
     private SystemSettingsService systemSettingsService;
 
     private RetentionScheduler scheduler;
@@ -43,14 +46,14 @@ class RetentionSchedulerTest {
     @BeforeEach
     void setUp() {
         scheduler = new RetentionScheduler(adminAuditMapper, analyzerLogMapper, adminSessionMapper,
-                systemSettingsService);
+                careerEventMapper, systemSettingsService);
     }
 
     @Test
     void switchOffSkipsWholeRound() {
         when(systemSettingsService.purgeJobEnabled()).thenReturn(false);
         scheduler.purgeExpiredLogs();
-        verifyNoInteractions(adminAuditMapper, analyzerLogMapper, adminSessionMapper);
+        verifyNoInteractions(adminAuditMapper, analyzerLogMapper, adminSessionMapper, careerEventMapper);
     }
 
     @Test
@@ -68,10 +71,13 @@ class RetentionSchedulerTest {
         verify(adminAuditMapper).deleteOlderThan(auditBefore.capture(), eq(BATCH_SIZE));
         ArgumentCaptor<LocalDateTime> analyzerBefore = ArgumentCaptor.forClass(LocalDateTime.class);
         verify(analyzerLogMapper).deleteOlderThan(analyzerBefore.capture(), eq(BATCH_SIZE));
+        ArgumentCaptor<LocalDateTime> careerBefore = ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(careerEventMapper).deleteOlderThan(careerBefore.capture(), eq(BATCH_SIZE));
 
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         assertTrue(Math.abs(java.time.Duration.between(auditBefore.getValue(), now.minusDays(90)).getSeconds()) < 60);
         assertTrue(Math.abs(java.time.Duration.between(analyzerBefore.getValue(), now.minusDays(7)).getSeconds()) < 60);
+        assertTrue(Math.abs(java.time.Duration.between(careerBefore.getValue(), now.minusDays(180)).getSeconds()) < 60);
     }
 
     @Test

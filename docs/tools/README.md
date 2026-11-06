@@ -14,11 +14,31 @@
 | `miniprogram-shots/` | 微信开发者工具自动化截图：`seed-data.js` 造演示数据、`capture.js` 逐页截图到 `docs/prototype/png-app/` | Node + `miniprogram-automator`，需开发者工具开启服务端口 |
 | `admin-shots/` | 管理端 1440×900 截图（登录 + 8 个模块），供 `rebuild-admin` 使用 | 无（PNG） |
 | `career-market-check.sql` | 公共岗位能力库隐私与数据质量自查：公共表字段、重复样本、标题簇计数、孤儿样本、能力统计区间 | MySQL |
+| `seed-career-corpus-user.sql` | 创建/恢复专用「职业语料导入」账号，供批量导入真实 JD 使用 | MySQL |
+| `import-career-corpus.js` | 批量导入真实 JD（JSON/JSONL），解析后自动写入去标识化公共岗位样本 | Node 18+、后端、JWT 密钥 |
 | `career-extraction-review.sql` | 导出岗位要求项 → 能力抽取明细，供人工核对多抽/漏抽/必须加分 | MySQL |
 | `seed-career-observed-test.sql` | 临时造 12 个同标题岗位，验证标题簇/方向 ≥10 后的 OBSERVED 切换；执行后需清理并重建 | MySQL |
 | `seed-career-cross-industry-review.sql` | 临时造 8 个跨行业岗位，补齐 20 岗位能力抽取验收；执行后需清理并重建 | MySQL |
 | `seed-career-eval.sql` | 创建 3 组固定背景的验收账号（前端 / 数据 / 产品），可重复执行 | MySQL |
 | `career-eval-check.js` | 调用方向匹配接口，验证三组背景的主线方向是否符合预期 | Node + 后端 + 测试令牌工具 |
+
+## 公共岗位语料导入
+
+```powershell
+# 1. 创建专用语料账号（只需一次，可重复执行恢复状态）
+mysql --user=root --password=... --database=offerdesk < docs/tools/seed-career-corpus-user.sql
+
+# 2. 准备真实 JD 文件（JSON 数组或 JSONL）
+#    {"title":"Java 后端开发工程师","company":"某公司","city":"上海",
+#     "salary_range":"20-35K","jd_raw":"岗位职责...任职要求..."}
+
+# 3. 先预览，再导入；user-id 用上一步查询到的 id
+$env:CORPUS_USER_ID = "上一步查询到的 id"
+node docs/tools/import-career-corpus.js --file ./jds.jsonl --user-id $env:CORPUS_USER_ID --dry-run
+node docs/tools/import-career-corpus.js --file ./jds.jsonl --user-id $env:CORPUS_USER_ID
+```
+
+导入岗位会走现有解析流程，解析成功后自动写入去标识化公共样本；公共表仍不保存 `user_id`、岗位 ID 或原始 JD。没有真实 JD 时不要用假数据填充，否则会污染方向统计。
 
 ## 常用命令
 
