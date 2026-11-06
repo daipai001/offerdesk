@@ -81,7 +81,7 @@
               bindtap="removeCity"
             >{{item}} ×</text>
           </view>
-          <text class="field-hint">按省 → 市选择，最多 5 个；保存后用于岗位城市匹配。</text>
+          <text class="field-hint">按省 → 市 → 区选择，最多 5 个；展示完整地区，匹配时按城市计算。</text>
         </view>
 
         <view class="field field-column">

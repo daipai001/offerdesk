@@ -349,14 +349,14 @@ public class MatchService {
     }
 
     private GateResult cityGate(JobEntity job, UserEntity user, UserProfileEntity profile) {
-        String jobCity = normalizeCity(job == null ? null : job.city);
+        String jobCity = CitySupport.cityOf(job == null ? null : job.city);
         if (jobCity.isEmpty()) {
             return null;
         }
         List<String> targets = profile == null ? List.of() : readStringList(profile.targetCities);
         if (!targets.isEmpty()) {
             for (String target : targets) {
-                String normalized = normalizeCity(target);
+                String normalized = CitySupport.cityOf(target);
                 if (!normalized.isEmpty()
                         && (jobCity.contains(normalized) || normalized.contains(jobCity))) {
                     return new GateResult("城市", "MET",
@@ -368,7 +368,7 @@ public class MatchService {
                     "JD 城市「" + job.city + "」不在画像目标城市「" + String.join("、", targets) + "」内",
                     null, null, null);
         }
-        String userCity = normalizeCity(user == null ? null : user.city);
+        String userCity = CitySupport.cityOf(user == null ? null : user.city);
         if (userCity.isEmpty()) {
             return new GateResult("城市", "NEAR", "JD 城市为「" + job.city
                     + "」；你的资料还没有城市，去「我的 → 完善资料」补充后会更准确", null, null, null);
@@ -379,10 +379,6 @@ public class MatchService {
         }
         return new GateResult("城市", "FAIL", "JD 城市「" + job.city + "」与资料城市「" + user.city + "」不一致",
                 null, null, null);
-    }
-
-    private String normalizeCity(String city) {
-        return city == null ? "" : city.replace("市", "").replace(" ", "").trim().toLowerCase(Locale.ROOT);
     }
 
     /** 画像枚举转学历档位，与 JD 文本解析使用同一套 1-4 级。 */

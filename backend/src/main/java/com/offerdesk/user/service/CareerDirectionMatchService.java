@@ -356,13 +356,14 @@ public class CareerDirectionMatchService {
             return 0.5;
         }
         for (ClassifiedJob item : jobs) {
-            String city = item.job().city;
-            if (city == null || city.isBlank()) {
+            String city = CitySupport.cityOf(item.job().city);
+            if (city.isBlank()) {
                 continue;
             }
             for (String target : targetCities) {
-                if (target != null && !target.isBlank()
-                        && (city.contains(target.trim()) || target.contains(city.trim()))) {
+                String targetCity = CitySupport.cityOf(target);
+                if (!targetCity.isEmpty()
+                        && (city.contains(targetCity) || targetCity.contains(city))) {
                     return 1.0;
                 }
             }

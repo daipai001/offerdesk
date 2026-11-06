@@ -1,8 +1,10 @@
-/** 把微信 region picker 的省/市/区数组转成后端使用的城市名。 */
-function cityNameOfRegion(region) {
+/** 把微信 region picker 的省/市/区数组转成用于展示的完整地区名。 */
+function regionTextOf(region) {
   const values = Array.isArray(region) ? region : []
-  const raw = values[1] || values[0] || ''
-  return String(raw).replace(/市$/, '').trim()
+  return values
+    .map(item => String(item || '').trim())
+    .filter(Boolean)
+    .join(' ')
 }
 
-module.exports = { cityNameOfRegion }
+module.exports = { regionTextOf }

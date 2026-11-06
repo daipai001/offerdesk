@@ -2,7 +2,7 @@
 // 目标岗位族从职业大类里选，职级由经验年限自动判断，避免用户手填难对齐的口径。
 const { request, getTokens, clearTokens } = require('../../utils/request')
 const { getContentTop } = require('../../utils/layout')
-const { cityNameOfRegion } = require('../../utils/region')
+const { regionTextOf } = require('../../utils/region')
 
 const DEGREES = [
   { key: '', label: '未填写' },
@@ -222,17 +222,17 @@ Page({
   },
 
   onCityRegionChange(event) {
-    const city = cityNameOfRegion(event.detail.value)
-    if (!city) return
-    if (this.data.selectedCities.includes(city)) {
-      wx.showToast({ title: '这个城市已经添加了', icon: 'none' })
+    const region = regionTextOf(event.detail.value)
+    if (!region) return
+    if (this.data.selectedCities.includes(region)) {
+      wx.showToast({ title: '这个地区已经添加了', icon: 'none' })
       return
     }
     if (this.data.selectedCities.length >= 5) {
       wx.showToast({ title: '目标城市最多选 5 个', icon: 'none' })
       return
     }
-    this.setData({ selectedCities: this.data.selectedCities.concat(city) })
+    this.setData({ selectedCities: this.data.selectedCities.concat(region) })
   },
 
   removeCity(event) {
