@@ -18,7 +18,6 @@ const SENIORITY_LABELS = {
   LEAD: '负责人',
 }
 
-const COMMON_CITIES = ['广州', '深圳', '上海', '北京', '杭州', '成都', '武汉', '南京', '苏州', '西安']
 const SALARY_PRESETS = ['15-25K', '20-35K', '25-40K', '30-50K', '面议']
 const MAX_TARGET_FAMILIES = 3
 // 方向目录接口不可用时仍能选大类；名称与 career_directions 保持一致，保存后后端按名称匹配。
@@ -34,13 +33,6 @@ const FALLBACK_FAMILIES = [
   { code: 'OTHER', name: '其他与待归类', directions: [] },
 ]
 
-function splitList(text) {
-  return (text || '')
-    .split(/[,，、;；\s]+/)
-    .map(item => item.trim())
-    .filter(Boolean)
-}
-
 function inferSeniority(years) {
   if (years === null || years === undefined || years === '') return ''
   const value = Number(years)
@@ -55,12 +47,10 @@ function seniorityText(value) {
   return SENIORITY_LABELS[value] || '未判断'
 }
 
-function cityOptionsOf(text) {
-  const selected = splitList(text)
-  return COMMON_CITIES.map(name => ({
-    name,
-    selected: selected.includes(name),
-  }))
+function cityNameOfRegion(region) {
+  const values = Array.isArray(region) ? region : []
+  const raw = values[1] || values[0] || ''
+  return String(raw).replace(/市$/, '').trim()
 }
 
 Page({
@@ -96,13 +86,12 @@ Page({
     familyOptions: [],
     customFamilies: [],
     selectedFamilyCount: 0,
-    cityOptions: cityOptionsOf(''),
+    selectedCities: [],
     salaryPresets: SALARY_PRESETS,
     inferredSeniority: '',
     inferredSeniorityText: '未判断',
     form: {
       yearsExperience: '',
-      targetCities: '',
       expectedSalary: '',
     },
     degreeLabels: DEGREES.map(item => item.label),
@@ -190,10 +179,12 @@ Page({
       selectedFamilyCount: familyOptions.filter(item => item.selected).length + customFamilies.length,
       inferredSeniority: inferred,
       inferredSeniorityText: seniorityText(inferred),
-      cityOptions: cityOptionsOf((profile.target_cities || []).join('、')),
+      selectedCities: (profile.target_cities || [])
+        .map(city => String(city).replace(/市$/, '').trim())
+        .filter(Boolean)
+        .slice(0, 5),
       form: {
         yearsExperience: yearsText,
-        targetCities: (profile.target_cities || []).join('、'),
         expectedSalary: profile.expected_salary || '',
       },
     })
@@ -220,7 +211,6 @@ Page({
     const value = event.detail.value
     this.setData({ [`form.${field}`]: value }, () => {
       if (field === 'yearsExperience') this.refreshSeniority()
-      if (field === 'targetCities') this.setData({ cityOptions: cityOptionsOf(value) })
     })
   },
 
@@ -236,24 +226,24 @@ Page({
     this.setData({ degreeIndex: Number(event.detail.value) })
   },
 
-  toggleCity(event) {
-    const name = event.currentTarget.dataset.city
-    if (!name) return
-    const selected = this.data.cityOptions.filter(item => item.selected).map(item => item.name)
-    let next
-    if (selected.includes(name)) {
-      next = selected.filter(item => item !== name)
-    } else {
-      if (selected.length >= 5) {
-        wx.showToast({ title: '目标城市最多选 5 个', icon: 'none' })
-        return
-      }
-      next = selected.concat(name)
+  onCityRegionChange(event) {
+    const city = cityNameOfRegion(event.detail.value)
+    if (!city) return
+    if (this.data.selectedCities.includes(city)) {
+      wx.showToast({ title: '这个城市已经添加了', icon: 'none' })
+      return
     }
-    const text = next.join('、')
+    if (this.data.selectedCities.length >= 5) {
+      wx.showToast({ title: '目标城市最多选 5 个', icon: 'none' })
+      return
+    }
+    this.setData({ selectedCities: this.data.selectedCities.concat(city) })
+  },
+
+  removeCity(event) {
+    const city = event.currentTarget.dataset.city
     this.setData({
-      'form.targetCities': text,
-      cityOptions: cityOptionsOf(text),
+      selectedCities: this.data.selectedCities.filter(item => item !== city),
     })
   },
 
@@ -324,7 +314,7 @@ Page({
       data: {
         years_experience: years,
         highest_degree: DEGREES[this.data.degreeIndex].key || null,
-        target_cities: splitList(form.targetCities),
+        target_cities: this.data.selectedCities,
         expected_salary: (form.expectedSalary || '').trim(),
         target_families: targetFamilies,
         seniority,

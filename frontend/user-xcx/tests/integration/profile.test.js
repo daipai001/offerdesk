@@ -23,7 +23,9 @@ test('目标岗位族展示职业大类，不再要求手动输入', async () =>
   assert.ok(data.familyOptions.length >= 9)
   assert.equal(data.form.targetFamilies, undefined)
   assert.ok(data.inferredSeniorityText)
+  assert.ok(Array.isArray(data.selectedCities))
   assert.ok((await page.$$('.family-option')).length >= 9)
+  assert.equal((await page.$$('.region-add')).length, 1)
 })
 
 test('点击岗位大类可以选中和取消，且不会超过上限', async () => {

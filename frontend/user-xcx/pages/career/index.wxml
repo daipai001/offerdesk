@@ -28,7 +28,7 @@
       <view class="section-head direction-section-head">
         <text class="section-kicker">System suggestion</text>
         <text class="section-title">系统建议先看这 3 个方向</text>
-        <text class="section-sub">主线由系统判断，另外两个是能力最接近的方向。方向只是建议，具体投哪个岗位由你在下面选。</text>
+        <text class="section-sub">上面是方向级的大众岗位分，下面再选具体岗位看岗位级匹配分。方向只是建议，投哪个岗位由你决定。</text>
       </view>
 
       <view class="featured-grid">
@@ -43,68 +43,28 @@
           <text class="featured-name">{{item.name}}</text>
           <view class="featured-foot">
             <text class="featured-score">{{item.score}}</text>
-            <text class="featured-label">匹配分</text>
+            <text class="featured-label">大众岗位分</text>
           </view>
         </view>
       </view>
 
-      <view class="section-head job-section-head">
-        <text class="section-kicker">Pick a job</text>
-        <text class="section-title">选一个想投的岗位</text>
-        <text class="section-sub">这里选中的岗位才会用于生成报告和定制优化；选中后下面直接告诉你差什么。</text>
-      </view>
-
-      <state-card wx:if="{{jobsLoading}}" loading="{{true}}" title="正在整理这个方向的岗位…" />
-      <view wx:elif="{{!activeJobs.length}}" class="empty-panel job-empty-panel">
-        <text class="empty-title">这个方向还没有你的岗位</text>
-        <text class="empty-text">先导入一份 JD，系统会自动归类到方向；也可以点上面的其他建议方向看看。</text>
-        <button class="btn small" bindtap="goImportJobs">＋ 导入岗位</button>
-      </view>
-      <block wx:else>
-        <view class="card job-select-card">
-          <view class="between job-select-head">
-            <text class="job-select-label">目标岗位</text>
-            <text class="job-select-count">{{activeJobs.length}} 个可选</text>
-          </view>
-
-          <picker mode="selector" range="{{jobLabels}}" value="{{jobIndex}}" bindchange="onJobPickerChange">
-            <view class="job-select-field">
-              <view class="job-select-main">
-                <text class="job-select-title">{{selectedJob.title}}</text>
-                <text class="job-select-meta">{{selectedJob.meta}}</text>
-              </view>
-              <text class="job-select-arrow">⌄</text>
-            </view>
-          </picker>
-        </view>
-
-        <view class="job-match-host">
-          <job-match-card
-            wx:if="{{selectedJob}}"
-            job="{{selectedJob}}"
-            matched="{{matchedCaps}}"
-            gaps="{{gapCaps}}"
-            gap-more-count="{{gapMoreCount}}"
-            score="{{selectedJobScore}}"
-            loading="{{jobGapLoading}}"
-            error="{{jobGapError}}"
-            busy="{{submitting}}"
-            busy-action="{{submittingAction}}"
-            bind:action="handleSelectedJobAction"
-            bind:view="openSelectedJob"
-          />
-        </view>
-      </block>
-
-      <view wx:if="{{activeDirection}}" class="card direction-summary">
+      <view wx:if="{{activeDirection}}" class="card direction-summary broad-card">
         <view class="between direction-summary-head">
           <view class="direction-summary-main">
-            <text class="summary-kicker">为什么推荐 · {{activeDirection.categoryText}} · {{activeDirection.familyName}}</text>
-            <text class="summary-title">{{activeDirection.name}}</text>
+            <text class="summary-kicker">大众岗位 · 选择方向</text>
+            <picker mode="selector" range="{{directionPickerLabels}}" value="{{directionPickerIndex}}" bindchange="onDirectionPickerChange">
+              <view class="broad-picker">
+                <view class="broad-picker-main">
+                  <text class="broad-picker-name">{{activeDirection.name}}</text>
+                  <text class="broad-picker-meta">{{activeDirection.familyName}} · {{activeDirection.categoryText}}</text>
+                </view>
+                <text class="broad-picker-arrow">⌄</text>
+              </view>
+            </picker>
           </view>
           <view class="summary-score">
             <text class="summary-score-num">{{activeDirection.score}}</text>
-            <text class="summary-score-label">匹配分</text>
+            <text class="summary-score-label">大众岗位分</text>
           </view>
         </view>
 
@@ -151,11 +111,59 @@
           >已投递</text>
         </view>
 
-        <view class="direction-actions">
-          <button class="btn secondary small" catchtap="openCapabilities">常见能力</button>
-          <button class="btn small direction-cta" catchtap="openDirectionJobs">浏览全部岗位</button>
+        <view class="summary-links">
+          <text class="inline-action" bindtap="openCapabilities">查看这个方向的常见能力 →</text>
         </view>
       </view>
+
+      <view class="section-head job-section-head">
+        <text class="section-kicker">Specific job</text>
+        <text class="section-title">再选一个具体岗位</text>
+        <text class="section-sub">这里选中的岗位才会生成报告和定制优化；下面显示这个岗位的具体匹配分和能力缺口。</text>
+      </view>
+
+      <state-card wx:if="{{jobsLoading}}" loading="{{true}}" title="正在整理这个方向的岗位…" />
+      <state-card wx:elif="{{jobsError}}" title="{{jobsError}}" action-text="重试" bind:action="retryJobs" />
+      <view wx:elif="{{!activeJobs.length}}" class="empty-panel job-empty-panel">
+        <text class="empty-title">这个方向还没有你的岗位</text>
+        <text class="empty-text">先导入一份 JD，系统会自动归类到方向；也可以点上面的方向选择框换一个大方向。</text>
+        <button class="btn small" bindtap="goImportJobs">＋ 导入岗位</button>
+      </view>
+      <block wx:else>
+        <view class="card job-select-card">
+          <view class="between job-select-head">
+            <text class="job-select-label">具体岗位</text>
+            <text class="job-select-count">{{activeJobs.length}} 个可选</text>
+          </view>
+
+          <picker mode="selector" range="{{jobLabels}}" value="{{jobIndex}}" bindchange="onJobPickerChange">
+            <view class="job-select-field">
+              <view class="job-select-main">
+                <text class="job-select-title">{{selectedJob.title}}</text>
+                <text class="job-select-meta">{{selectedJob.meta}}</text>
+              </view>
+              <text class="job-select-arrow">⌄</text>
+            </view>
+          </picker>
+        </view>
+
+        <view class="job-match-host">
+          <job-match-card
+            wx:if="{{selectedJob}}"
+            job="{{selectedJob}}"
+            matched="{{matchedCaps}}"
+            gaps="{{gapCaps}}"
+            gap-more-count="{{gapMoreCount}}"
+            score="{{selectedJobScore}}"
+            loading="{{jobGapLoading}}"
+            error="{{jobGapError}}"
+            busy="{{submitting}}"
+            busy-action="{{submittingAction}}"
+            bind:action="handleSelectedJobAction"
+            bind:view="openSelectedJob"
+          />
+        </view>
+      </block>
 
       <view wx:if="{{weeklyActions.length}}" class="card weekly-card">
         <view class="between">
@@ -202,13 +210,9 @@
         </view>
       </view>
 
-      <view class="more-row">
-        <text class="more-link" bindtap="goAllDirections">浏览全部 {{items.length}} 个方向 / 岗位 →</text>
-      </view>
-
       <view class="helper-box">
         <text class="checkmark">✓</text>
-        <text>主线是系统建议，不是你的投递决定；只有下面选中的岗位才会进入报告和定制优化。</text>
+        <text>上面是系统建议和大众岗位分；下面是选中的具体岗位分。方向只是建议，投递由你决定。</text>
       </view>
     </block>
   </view>

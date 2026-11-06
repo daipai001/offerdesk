@@ -552,6 +552,6 @@ Page({
   },
 
   goPicker() {
-    wx.navigateTo({ url: '/pages/job-picker/index' })
+    wx.navigateTo({ url: '/pages/career/index' })
   },
 })

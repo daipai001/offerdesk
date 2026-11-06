@@ -43,10 +43,13 @@ Page({
     profileChips: [],
     items: [],
     featuredItems: [],
+    directionPickerLabels: [],
+    directionPickerIndex: 0,
     activeDirectionCode: '',
     activeDirection: null,
     jobsByDirection: {},
     jobsLoading: false,
+    jobsError: '',
     activeJobs: [],
     jobLabels: [],
     jobIndex: 0,
@@ -147,6 +150,8 @@ Page({
           profileChips,
           items,
           featuredItems: featured,
+          directionPickerLabels: items.map(item => `${item.familyName} · ${item.name}（${item.score}）`),
+          directionPickerIndex: 0,
           weeklyActions,
           evidenceReady,
           headline,
@@ -164,6 +169,8 @@ Page({
           selectedJobScore: '',
           jobGapLoading: false,
           jobGapError: '',
+          jobsError: '',
+          jobsLoading: false,
         })
         return this.loadFeaturedJobs(featured, keepCode, keepJobId)
       })
@@ -193,27 +200,75 @@ Page({
       results.forEach(entry => {
         jobsByDirection[entry[0]] = entry[1]
       })
-      const preferred = featured.find(item => item.directionCode === preferredCode)
+      const preferred = this.data.items.find(item => item.directionCode === preferredCode)
       const withJobs = featured.find(item => (jobsByDirection[item.directionCode] || []).length > 0)
       const active = preferred || withJobs || featured[0]
       this.setData({ jobsByDirection, jobsLoading: false })
+      if (!this.pickerTracked) {
+        track('JOB_PICKER_VIEW', { source: 'CAREER' })
+        this.pickerTracked = true
+      }
       if (active) this.activateDirection(active.directionCode, preferredJobId)
     })
   },
 
-  /** 切换方向时重新绑定岗位选择器，并默认选第一个可投岗位。 */
+  /** 切换方向时重新绑定岗位选择器；非前三个方向按需拉取岗位。 */
   activateDirection(directionCode, preferredJobId) {
-    const direction = this.data.featuredItems.find(item => item.directionCode === directionCode)
-      || this.data.items.find(item => item.directionCode === directionCode)
+    const direction = this.data.items.find(item => item.directionCode === directionCode)
+      || this.data.featuredItems.find(item => item.directionCode === directionCode)
     if (!direction) return
-    const rawJobs = this.data.jobsByDirection[directionCode] || []
+    const cached = this.data.jobsByDirection[directionCode]
+    if (cached) {
+      this.bindDirection(direction, cached, preferredJobId)
+      return
+    }
+    this.setData({
+      activeDirectionCode: directionCode,
+      activeDirection: direction,
+      directionPickerIndex: this.directionIndex(directionCode),
+      activeJobs: [],
+      jobLabels: [],
+      jobIndex: 0,
+      selectedJob: null,
+      selectedJobDetail: null,
+      matchedCaps: [],
+      gapCaps: [],
+      gapMoreCount: 0,
+      selectedJobScore: '',
+      jobGapLoading: false,
+      jobGapError: '',
+      jobsLoading: true,
+      jobsError: '',
+    })
+    request(`/career/job-options?direction=${encodeURIComponent(directionCode)}`)
+      .then(data => {
+        if (this.data.activeDirectionCode !== directionCode) return
+        const jobs = (data.jobs || []).map(mapJobOption)
+        const jobsByDirection = { ...this.data.jobsByDirection, [directionCode]: jobs }
+        this.setData({ jobsByDirection })
+        this.bindDirection(direction, jobs, preferredJobId)
+      })
+      .catch(err => {
+        if (this.data.activeDirectionCode !== directionCode) return
+        this.setData({
+          jobsLoading: false,
+          jobsError: err.message || '这个方向的岗位加载失败',
+        })
+      })
+  },
+
+  /** 绑定方向与岗位列表；没有岗位时保留方向分，下面显示导入入口。 */
+  bindDirection(direction, rawJobs, preferredJobId) {
     const jobs = rawJobs.map(job => ({ ...job, directionName: direction.name }))
     let index = preferredJobId ? jobs.findIndex(job => job.id === preferredJobId) : 0
     if (index < 0) index = 0
     const selected = jobs[index] || null
     this.setData({
-      activeDirectionCode: directionCode,
+      activeDirectionCode: direction.directionCode,
       activeDirection: direction,
+      directionPickerIndex: this.directionIndex(direction.directionCode),
+      jobsLoading: false,
+      jobsError: '',
       activeJobs: jobs,
       jobLabels: jobs.map(job => job.label),
       jobIndex: index,
@@ -226,6 +281,23 @@ Page({
       jobGapError: '',
     })
     if (selected) this.loadJobGap(selected)
+  },
+
+  directionIndex(directionCode) {
+    const index = this.data.items.findIndex(item => item.directionCode === directionCode)
+    return index < 0 ? 0 : index
+  },
+
+  onDirectionPickerChange(event) {
+    const index = Number(event.detail.value)
+    const item = this.data.items[index]
+    if (!item || item.directionCode === this.data.activeDirectionCode) return
+    track('JOB_PICKER_DIRECTION_SELECT', { directionCode: item.directionCode, source: 'CAREER' })
+    this.activateDirection(item.directionCode)
+  },
+
+  retryJobs() {
+    if (this.data.activeDirectionCode) this.activateDirection(this.data.activeDirectionCode)
   },
 
   selectFeaturedDirection(event) {
@@ -402,20 +474,6 @@ Page({
       source: 'CAREER',
     })
     wx.navigateTo({ url: `/pages/job-detail/index?id=${job.id}` })
-  },
-
-  openDirectionJobs() {
-    const item = this.data.activeDirection
-    if (!item) return
-    track('DIRECTION_JOB_CLICK', { directionCode: item.directionCode, source: 'CAREER' })
-    wx.navigateTo({
-      url: `/pages/job-picker/index?family=${encodeURIComponent(item.familyCode)}`
-        + `&direction=${encodeURIComponent(item.directionCode)}`,
-    })
-  },
-
-  goAllDirections() {
-    wx.navigateTo({ url: '/pages/job-picker/index' })
   },
 
   goImportJobs() {

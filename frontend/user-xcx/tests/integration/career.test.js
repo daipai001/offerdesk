@@ -1,4 +1,4 @@
-// 职业方向页：方向结论、常见能力弹层、按方向进入三级岗位选择器。
+// 职业方向页：方向结论、大众岗位分、同页具体岗位选择和岗位级缺口。
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { api, close, open, reLaunch, waitForData } = require('./helpers')
@@ -11,7 +11,8 @@ test.before(async () => {
   recommendation = await api('/career/recommendations')
   miniProgram = await open()
   page = await reLaunch(miniProgram, '/pages/career/index')
-  await waitForData(page, data => !data.loading && (data.items || []).length > 0, {
+  await waitForData(page, data => !data.loading && !data.jobsLoading
+    && data.activeDirection && (data.items || []).length > 0, {
     message: '职业方向页没有加载完成',
   })
 })
@@ -25,6 +26,8 @@ test('首屏展示方向结论和前三个方向，不把全部方向铺开', as
   assert.equal(data.error, '')
   assert.equal(data.items.length, recommendation.items.length)
   assert.equal(data.featuredItems.length, Math.min(3, recommendation.items.length))
+  assert.equal(data.directionPickerLabels.length, recommendation.items.length)
+  assert.ok((await page.$$('.broad-picker')).length === 1, '没有大众岗位选择框')
   assert.ok(data.headline)
   assert.ok(data.weeklyActions.length > 0, '没有生成本周行动')
   assert.ok((await page.$$('.direction-card')).length >= 1)
@@ -63,7 +66,7 @@ test('能力修正弹层可以打开并展示可确认/排除的能力', async (
 })
 
 test('常见能力弹层只展示标签和基础参考说明', async () => {
-  const capButtons = await page.$$('.direction-actions .btn')
+  const capButtons = await page.$$('.summary-links .inline-action')
   assert.ok(capButtons.length > 0)
   await capButtons[0].tap()
   await waitForData(page, data => data.sheetVisible && !data.sheetLoading, {
@@ -81,22 +84,31 @@ test('常见能力弹层只展示标签和基础参考说明', async () => {
   await sleep(500)
 })
 
-test('从方向页进入岗位选择器时自动带入大类与方向', async () => {
+test('切换方向后大众岗位分和具体岗位选择仍在同一页', async () => {
   page = await reLaunch(miniProgram, '/pages/career/index')
-  await waitForData(page, data => !data.loading && (data.items || []).length > 0, {
+  await waitForData(page, data => !data.loading && !data.jobsLoading
+    && data.selectedJob && !data.jobGapLoading, {
     message: '职业方向页没有重新加载完成',
   })
-  const ctas = await page.$$('.direction-cta')
-  assert.ok(ctas.length > 0)
-  const target = recommendation.items[0]
-  await ctas[0].tap()
-  await sleep(1800)
-  const picker = await miniProgram.currentPage()
-  assert.equal(picker.path, 'pages/job-picker/index')
-  const data = await picker.data()
-  assert.equal(data.familyCode, target.family_code)
-  assert.equal(data.directionCode, target.direction_code)
-  assert.equal(data.step, 3)
+  const before = await page.data()
+  const targetIndex = before.featuredItems.findIndex(item =>
+    item.directionCode !== before.activeDirectionCode && item.userJobCount > 0)
+  if (targetIndex < 0) return
+  const target = before.featuredItems[targetIndex]
+  const cards = await page.$$('.featured-card')
+  await cards[targetIndex].tap()
+  const after = await waitForData(page, current =>
+    current.activeDirectionCode === target.directionCode
+    && !current.jobsLoading
+    && current.activeDirection, {
+    message: '切换方向后没有更新大众岗位分',
+  })
+  assert.equal(after.activeDirection.score, target.score)
+  assert.equal(after.directionPickerIndex,
+    before.items.findIndex(item => item.directionCode === target.directionCode))
+  assert.equal((await page.$$('.direction-summary')).length, 1)
+  assert.equal((await page.$$('.job-select-card')).length, after.activeJobs.length ? 1 : 0)
+  assert.equal((await miniProgram.currentPage()).path, 'pages/career/index')
 })
 
 function sleep(ms) {

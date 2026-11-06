@@ -20,7 +20,7 @@
     <view class="picker-entry" bindtap="goPicker">
       <view class="picker-entry-body">
         <text class="picker-entry-title">按方向选岗</text>
-        <text class="picker-entry-sub">职业大类 → 细分方向 → 具体岗位，不用在全部岗位里翻</text>
+        <text class="picker-entry-sub">系统建议方向 + 具体岗位选择，选完直接看能力缺口</text>
       </view>
       <text class="picker-entry-arrow">→</text>
     </view>

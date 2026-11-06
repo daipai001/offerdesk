@@ -67,24 +67,21 @@
         <view class="field field-column">
           <view class="field-line">
             <text class="field-label">目标城市</text>
-            <input
-              class="field-input"
-              value="{{form.targetCities}}"
-              data-field="targetCities"
-              bindinput="onFieldInput"
-              maxlength="160"
-              placeholder="如 上海、杭州"
-            />
+            <text class="field-value">{{selectedCities.length ? '已选 ' + selectedCities.length + ' 个' : '未选择'}}</text>
           </view>
-          <view class="quick-row">
+          <picker mode="region" bindchange="onCityRegionChange">
+            <view class="region-add">＋ 从省市列表选择</view>
+          </picker>
+          <view wx:if="{{selectedCities.length}}" class="quick-row">
             <text
-              wx:for="{{cityOptions}}"
-              wx:key="name"
-              class="quick-chip {{item.selected ? 'active' : ''}}"
-              data-city="{{item.name}}"
-              bindtap="toggleCity"
-            >{{item.name}}</text>
+              wx:for="{{selectedCities}}"
+              wx:key="*this"
+              class="quick-chip active"
+              data-city="{{item}}"
+              bindtap="removeCity"
+            >{{item}} ×</text>
           </view>
+          <text class="field-hint">按省 → 市选择，最多 5 个；保存后用于岗位城市匹配。</text>
         </view>
 
         <view class="field field-column">

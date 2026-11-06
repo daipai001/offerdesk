@@ -257,6 +257,17 @@ page {
   color: #fff;
 }
 
+.region-add {
+  display: inline-block;
+  padding: 12rpx 18rpx;
+  border: 1rpx dashed var(--line);
+  border-radius: 18rpx;
+  background: var(--paper);
+  color: var(--blue);
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
 .family-field {
   padding-bottom: 26rpx;
 }
