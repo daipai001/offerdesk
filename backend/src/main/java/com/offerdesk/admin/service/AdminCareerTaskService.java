@@ -1,5 +1,6 @@
 package com.offerdesk.admin.service;
 
+import com.offerdesk.admin.mapper.AdminCareerMapper;
 import com.offerdesk.admin.security.AdminContext;
 import com.offerdesk.admin.vo.CareerTaskVO;
 import com.offerdesk.user.service.CareerMarketService;
@@ -28,6 +29,7 @@ public class AdminCareerTaskService {
     private final ThreadPoolTaskExecutor taskExecutor;
     private final CareerMarketService careerMarketService;
     private final AdminCareerService adminCareerService;
+    private final AdminCareerMapper adminCareerMapper;
     private final AdminAuditService adminAuditService;
     private final ConcurrentHashMap<String, Task> tasks = new ConcurrentHashMap<>();
     private final AtomicLong sequence = new AtomicLong();
@@ -37,10 +39,12 @@ public class AdminCareerTaskService {
             @Qualifier("adminTaskExecutor") ThreadPoolTaskExecutor taskExecutor,
             CareerMarketService careerMarketService,
             AdminCareerService adminCareerService,
+            AdminCareerMapper adminCareerMapper,
             AdminAuditService adminAuditService) {
         this.taskExecutor = taskExecutor;
         this.careerMarketService = careerMarketService;
         this.adminCareerService = adminCareerService;
+        this.adminCareerMapper = adminCareerMapper;
         this.adminAuditService = adminAuditService;
     }
 
@@ -91,6 +95,7 @@ public class AdminCareerTaskService {
         // 异步线程没有请求上下文；显式恢复操作者，保证完成审计仍能追溯到人。
         AdminContext.set(adminId, 0, null, roles, Set.of("career.manage"));
         try {
+            task.total(adminCareerMapper.listParsedJobOwners().size());
             if ("MARKET".equals(task.type)) {
                 CareerMarketService.RebuildResult result = careerMarketService.rebuildAll(
                         processed -> task.processed(processed));
@@ -147,6 +152,12 @@ public class AdminCareerTaskService {
 
         private boolean isRunning() {
             return "RUNNING".equals(status);
+        }
+
+        private synchronized void total(int value) {
+            if (value > total) {
+                total = value;
+            }
         }
 
         private synchronized void processed(int value) {

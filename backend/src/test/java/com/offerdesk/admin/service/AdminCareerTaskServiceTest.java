@@ -7,8 +7,10 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.offerdesk.admin.mapper.AdminCareerMapper;
 import com.offerdesk.admin.security.AdminContext;
 import com.offerdesk.admin.vo.CareerTaskVO;
+import com.offerdesk.user.entity.JobEntity;
 import com.offerdesk.user.service.CareerMarketService;
 import java.util.List;
 import java.util.Set;
@@ -31,6 +33,8 @@ class AdminCareerTaskServiceTest {
     @Mock
     private AdminCareerService adminCareerService;
     @Mock
+    private AdminCareerMapper adminCareerMapper;
+    @Mock
     private AdminAuditService adminAuditService;
 
     private AdminCareerTaskService service;
@@ -39,7 +43,8 @@ class AdminCareerTaskServiceTest {
     void setUp() {
         setAdminContext();
         service = new AdminCareerTaskService(taskExecutor, careerMarketService,
-                adminCareerService, adminAuditService);
+                adminCareerService, adminCareerMapper, adminAuditService);
+        when(adminCareerMapper.listParsedJobOwners()).thenReturn(List.of(new JobEntity(), new JobEntity()));
         doAnswer(invocation -> {
             invocation.<Runnable>getArgument(0).run();
             return null;
