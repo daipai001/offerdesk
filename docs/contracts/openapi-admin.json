@@ -420,6 +420,26 @@
         }
       }
     },
+    "/admin/career/rebuild-async": {
+      "post": {
+        "tags": [
+          "admin-career-controller"
+        ],
+        "operationId": "rebuildAsync",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerTaskVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/career/job-clusters/{sourceId}/merge-into/{targetId}": {
       "post": {
         "tags": [
@@ -514,6 +534,26 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseCareerExtractionRebuildVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/career/extractions/rebuild-async": {
+      "post": {
+        "tags": [
+          "admin-career-controller"
+        ],
+        "operationId": "rebuildExtractionsAsync",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerTaskVO"
                 }
               }
             }
@@ -1800,6 +1840,36 @@
         }
       }
     },
+    "/admin/career/tasks/{id}": {
+      "get": {
+        "tags": [
+          "admin-career-controller"
+        ],
+        "operationId": "task",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCareerTaskVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/career/metrics": {
       "get": {
         "tags": [
@@ -1881,6 +1951,15 @@
           },
           {
             "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "offset",
             "in": "query",
             "required": false,
             "schema": {
@@ -2608,6 +2687,65 @@
           "samples": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ApiResponseCareerTaskVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CareerTaskVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "CareerTaskVO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "processed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "succeeded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

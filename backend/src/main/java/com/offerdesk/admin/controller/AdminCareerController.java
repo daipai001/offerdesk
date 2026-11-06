@@ -7,6 +7,7 @@ import com.offerdesk.admin.dto.CareerSampleUpdateRequest;
 import com.offerdesk.admin.security.AdminPermission;
 import com.offerdesk.admin.service.AdminCareerService;
 import com.offerdesk.admin.service.AdminCareerMetricsService;
+import com.offerdesk.admin.service.AdminCareerTaskService;
 import com.offerdesk.admin.vo.CareerAliasVO;
 import com.offerdesk.admin.vo.CareerCapabilityOptionVO;
 import com.offerdesk.admin.vo.CareerClusterDetailVO;
@@ -14,6 +15,7 @@ import com.offerdesk.admin.vo.CareerClusterPageVO;
 import com.offerdesk.admin.vo.CareerExtractionRebuildVO;
 import com.offerdesk.admin.vo.CareerMetricsVO;
 import com.offerdesk.admin.vo.CareerRebuildVO;
+import com.offerdesk.admin.vo.CareerTaskVO;
 import com.offerdesk.common.api.ApiResponse;
 import com.offerdesk.user.vo.CareerDirectionTreeVO;
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,11 +40,14 @@ public class AdminCareerController {
 
     private final AdminCareerService adminCareerService;
     private final AdminCareerMetricsService adminCareerMetricsService;
+    private final AdminCareerTaskService adminCareerTaskService;
 
     public AdminCareerController(AdminCareerService adminCareerService,
-            AdminCareerMetricsService adminCareerMetricsService) {
+            AdminCareerMetricsService adminCareerMetricsService,
+            AdminCareerTaskService adminCareerTaskService) {
         this.adminCareerService = adminCareerService;
         this.adminCareerMetricsService = adminCareerMetricsService;
+        this.adminCareerTaskService = adminCareerTaskService;
     }
 
     @GetMapping("/directions")
@@ -80,9 +85,10 @@ public class AdminCareerController {
             @RequestParam(value = "direction", required = false) String direction,
             @RequestParam(value = "min_samples", required = false) Integer minSamples,
             @RequestParam(value = "unclassified", required = false) Boolean unclassified,
-            @RequestParam(value = "limit", required = false) Integer limit) {
+            @RequestParam(value = "limit", required = false) Integer limit,
+            @RequestParam(value = "offset", required = false) Integer offset) {
         return ApiResponse.ok(adminCareerService.list(q, family, direction, minSamples,
-                unclassified, limit));
+                unclassified, limit, offset));
     }
 
     @GetMapping("/job-clusters/{id}")
@@ -139,5 +145,28 @@ public class AdminCareerController {
     public ApiResponse<CareerExtractionRebuildVO> rebuildExtractions(
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminCareerService.rebuildExtractions(httpRequest.getRemoteAddr()));
+    }
+
+    @PostMapping("/rebuild-async")
+    @AdminPermission("career.manage")
+    public ApiResponse<CareerTaskVO> rebuildAsync(HttpServletRequest httpRequest) {
+        return ApiResponse.ok(adminCareerTaskService.startMarketRebuild(httpRequest.getRemoteAddr()));
+    }
+
+    @PostMapping("/extractions/rebuild-async")
+    @AdminPermission("career.manage")
+    public ApiResponse<CareerTaskVO> rebuildExtractionsAsync(HttpServletRequest httpRequest) {
+        return ApiResponse.ok(adminCareerTaskService.startExtractionRebuild(httpRequest.getRemoteAddr()));
+    }
+
+    @GetMapping("/tasks/{id}")
+    @AdminPermission("career.manage")
+    public ApiResponse<CareerTaskVO> task(@PathVariable("id") String id) {
+        CareerTaskVO task = adminCareerTaskService.status(id);
+        if (task == null) {
+            throw new com.offerdesk.common.api.BizException(
+                    com.offerdesk.common.api.ErrorCode.NOT_FOUND, "任务不存在或已过期");
+        }
+        return ApiResponse.ok(task);
     }
 }

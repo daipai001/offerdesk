@@ -3,7 +3,7 @@
 本文件由 `docs/tools/export-api-contract.ps1` 从运行中的 SpringDoc 导出，是当前实现的机器可校验视图。
 接口或字段变更后重新运行脚本即可刷新；面向人的逐接口说明见 `docs/OfferDesk-接口文档-*.docx`。
 
-## 接口清单（57 个路径）
+## 接口清单（60 个路径）
 
 | 方法 | 路径 | 模块 | operationId |
 | --- | --- | --- | --- |
@@ -29,6 +29,7 @@
 | POST | /admin/career/capability-aliases/merge | admin-career-controller | mergeAlias |
 | GET | /admin/career/directions | admin-career-controller | directions |
 | POST | /admin/career/extractions/rebuild | admin-career-controller | rebuildExtractions |
+| POST | /admin/career/extractions/rebuild-async | admin-career-controller | rebuildExtractionsAsync |
 | GET | /admin/career/job-clusters | admin-career-controller | clusters |
 | GET | /admin/career/job-clusters/{id} | admin-career-controller | cluster |
 | PATCH | /admin/career/job-clusters/{id} | admin-career-controller | updateCluster |
@@ -36,7 +37,9 @@
 | POST | /admin/career/job-clusters/{sourceId}/merge-into/{targetId} | admin-career-controller | mergeCluster |
 | GET | /admin/career/metrics | admin-career-controller | metrics |
 | POST | /admin/career/rebuild | admin-career-controller | rebuild |
+| POST | /admin/career/rebuild-async | admin-career-controller | rebuildAsync |
 | PATCH | /admin/career/samples/{id} | admin-career-controller | updateSample |
+| GET | /admin/career/tasks/{id} | admin-career-controller | task |
 | GET | /admin/matches | admin-match-controller | list_4 |
 | GET | /admin/matches/{id} | admin-match-controller | detail_3 |
 | PATCH | /admin/matches/{id}/review | admin-match-controller | review |
@@ -70,7 +73,7 @@
 | POST | /admin/users/{id}/exports | admin-users-controller | createExport |
 | PATCH | /admin/users/{id}/status | admin-users-controller | updateStatus |
 
-## 数据结构（114 个）
+## 数据结构（116 个）
 
-AdminCaptchaVO、AdminCreateRequest、AdminLoginRequest、AdminLoginVO、AdminMfaCodeRequest、AdminMfaDisableRequest、AdminMfaSetupVO、AdminMfaVerifyRequest、AdminPasswordResetRequest、AdminProfileVO、AdminRefreshRequest、AdminSettingsPatch、AdminSettingsVO、AdminUpdateRequest、AdminUserListVO、AdminUserVO、Alert、ApiResponseAdminCaptchaVO、ApiResponseAdminLoginVO、ApiResponseAdminMfaSetupVO、ApiResponseAdminProfileVO、ApiResponseAdminSettingsVO、ApiResponseAdminUserListVO、ApiResponseAdminUserVO、ApiResponseAuditLogPageVO、ApiResponseAuditLogVO、ApiResponseCareerAliasVO、ApiResponseCareerClusterDetailVO、ApiResponseCareerClusterPageVO、ApiResponseCareerDirectionTreeVO、ApiResponseCareerExtractionRebuildVO、ApiResponseCareerMetricsVO、ApiResponseCareerRebuildVO、ApiResponseDeletionPageVO、ApiResponseDeletionRequestVO、ApiResponseExportPageVO、ApiResponseExportRequestVO、ApiResponseListCareerCapabilityOptionVO、ApiResponseMatchReportDetailVO、ApiResponseMatchReportPageVO、ApiResponseMatchReportVO、ApiResponseOkVO、ApiResponseOverviewVO、ApiResponseParseTaskDetailVO、ApiResponseParseTaskPageVO、ApiResponseRoleListVO、ApiResponseRuleDiffVO、ApiResponseRuleVersionDetailVO、ApiResponseRuleVersionPageVO、ApiResponseRuleVersionVO、ApiResponseUserDetailVO、ApiResponseUserPageVO、ApiResponseUserSummaryVO、AuditLogPageVO、AuditLogVO、CareerAliasMergeRequest、CareerAliasVO、CareerCapabilityOptionVO、CareerCapabilitySet、CareerCapabilityStat、CareerClusterDetailVO、CareerClusterPageVO、CareerClusterSplitRequest、CareerClusterUpdateRequest、CareerClusterVO、CareerDirectionTreeVO、CareerDirectionVO、CareerExtractionRebuildVO、CareerFamilyVO、CareerMetricDailyVO、CareerMetricDirectionVO、CareerMetricsVO、CareerRebuildVO、CareerSampleUpdateRequest、CareerSampleVO、DeletionCreateRequest、DeletionPageVO、DeletionRequestVO、ErrorBucket、ExportCreateRequest、ExportPageVO、ExportRequestVO、FeatureFlags、Flags、Kpis、MatchReportDetailVO、MatchReportPageVO、MatchReportVO、MatchReviewEventVO、MatchReviewRequest、Model、ModelConfig、OkVO、OverviewVO、ParseTaskDetailVO、ParseTaskPageVO、ParseTaskVO、Retention、RetentionPolicy、RoleListVO、RoleVO、RuleDiffVO、RuleDraftCreateRequest、RuleDraftUpdateRequest、RuleVersionDetailVO、RuleVersionPageVO、RuleVersionVO、SettingsActionRequest、TrendPoint、UserDataRequestVO、UserDetailVO、UserPageVO、UserStatusUpdateRequest、UserSummaryVO
+AdminCaptchaVO、AdminCreateRequest、AdminLoginRequest、AdminLoginVO、AdminMfaCodeRequest、AdminMfaDisableRequest、AdminMfaSetupVO、AdminMfaVerifyRequest、AdminPasswordResetRequest、AdminProfileVO、AdminRefreshRequest、AdminSettingsPatch、AdminSettingsVO、AdminUpdateRequest、AdminUserListVO、AdminUserVO、Alert、ApiResponseAdminCaptchaVO、ApiResponseAdminLoginVO、ApiResponseAdminMfaSetupVO、ApiResponseAdminProfileVO、ApiResponseAdminSettingsVO、ApiResponseAdminUserListVO、ApiResponseAdminUserVO、ApiResponseAuditLogPageVO、ApiResponseAuditLogVO、ApiResponseCareerAliasVO、ApiResponseCareerClusterDetailVO、ApiResponseCareerClusterPageVO、ApiResponseCareerDirectionTreeVO、ApiResponseCareerExtractionRebuildVO、ApiResponseCareerMetricsVO、ApiResponseCareerRebuildVO、ApiResponseCareerTaskVO、ApiResponseDeletionPageVO、ApiResponseDeletionRequestVO、ApiResponseExportPageVO、ApiResponseExportRequestVO、ApiResponseListCareerCapabilityOptionVO、ApiResponseMatchReportDetailVO、ApiResponseMatchReportPageVO、ApiResponseMatchReportVO、ApiResponseOkVO、ApiResponseOverviewVO、ApiResponseParseTaskDetailVO、ApiResponseParseTaskPageVO、ApiResponseRoleListVO、ApiResponseRuleDiffVO、ApiResponseRuleVersionDetailVO、ApiResponseRuleVersionPageVO、ApiResponseRuleVersionVO、ApiResponseUserDetailVO、ApiResponseUserPageVO、ApiResponseUserSummaryVO、AuditLogPageVO、AuditLogVO、CareerAliasMergeRequest、CareerAliasVO、CareerCapabilityOptionVO、CareerCapabilitySet、CareerCapabilityStat、CareerClusterDetailVO、CareerClusterPageVO、CareerClusterSplitRequest、CareerClusterUpdateRequest、CareerClusterVO、CareerDirectionTreeVO、CareerDirectionVO、CareerExtractionRebuildVO、CareerFamilyVO、CareerMetricDailyVO、CareerMetricDirectionVO、CareerMetricsVO、CareerRebuildVO、CareerSampleUpdateRequest、CareerSampleVO、CareerTaskVO、DeletionCreateRequest、DeletionPageVO、DeletionRequestVO、ErrorBucket、ExportCreateRequest、ExportPageVO、ExportRequestVO、FeatureFlags、Flags、Kpis、MatchReportDetailVO、MatchReportPageVO、MatchReportVO、MatchReviewEventVO、MatchReviewRequest、Model、ModelConfig、OkVO、OverviewVO、ParseTaskDetailVO、ParseTaskPageVO、ParseTaskVO、Retention、RetentionPolicy、RoleListVO、RoleVO、RuleDiffVO、RuleDraftCreateRequest、RuleDraftUpdateRequest、RuleVersionDetailVO、RuleVersionPageVO、RuleVersionVO、SettingsActionRequest、TrendPoint、UserDataRequestVO、UserDetailVO、UserPageVO、UserStatusUpdateRequest、UserSummaryVO
 

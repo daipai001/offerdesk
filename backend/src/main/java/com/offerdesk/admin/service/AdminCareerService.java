@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntConsumer;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -86,19 +87,30 @@ public class AdminCareerService {
     /** 回填所有已解析岗位的私人能力抽取。 */
     public CareerExtractionRebuildVO rebuildExtractions(String ip) {
         AdminContext.requirePermission("career.manage");
+        CareerExtractionRebuildVO result = runExtractionRebuild(null);
+        adminAuditService.log(null, "CAREER_EXTRACTION_REBUILD", "JOB_CAPABILITY", null, "SUCCESS",
+                Map.of("scanned", result.scanned(), "succeeded", result.succeeded(),
+                        "failed", result.failed()), ip);
+        return result;
+    }
+
+    /** 供异步任务调用；权限由任务启动时校验，进度按已处理岗位数回调。 */
+    CareerExtractionRebuildVO runExtractionRebuild(IntConsumer progress) {
         List<JobEntity> jobs = adminCareerMapper.listParsedJobOwners();
         int succeeded = 0;
         int failed = 0;
-        for (JobEntity job : jobs) {
+        for (int index = 0; index < jobs.size(); index++) {
+            JobEntity job = jobs.get(index);
             try {
                 jobCapabilityExtractionService.extract(job.userId, job.id);
                 succeeded++;
             } catch (RuntimeException ex) {
                 failed++;
             }
+            if (progress != null) {
+                progress.accept(index + 1);
+            }
         }
-        adminAuditService.log(null, "CAREER_EXTRACTION_REBUILD", "JOB_CAPABILITY", null, "SUCCESS",
-                Map.of("scanned", jobs.size(), "succeeded", succeeded, "failed", failed), ip);
         return new CareerExtractionRebuildVO(jobs.size(), succeeded, failed);
     }
 
@@ -125,11 +137,12 @@ public class AdminCareerService {
 
     /** 岗位标题簇列表：标题、职业大类、方向、最小样本量筛选。 */
     public CareerClusterPageVO list(String q, String familyCode, String directionCode,
-            Integer minSamples, Boolean unclassified, Integer limit) {
+            Integer minSamples, Boolean unclassified, Integer limit, Integer offset) {
         AdminContext.requirePermission("career.read");
         int pageSize = limit == null || limit <= 0 ? 50 : Math.min(limit, MAX_LIST_SIZE);
+        int pageOffset = offset == null || offset < 0 ? 0 : offset;
         List<CareerClusterVO> items = adminCareerMapper.list(blankToNull(q), blankToNull(familyCode),
-                        blankToNull(directionCode), minSamples, unclassified, pageSize)
+                        blankToNull(directionCode), minSamples, unclassified, pageSize, pageOffset)
                 .stream().map(AdminCareerService::toVO).toList();
         long total = adminCareerMapper.count(blankToNull(q), blankToNull(familyCode),
                 blankToNull(directionCode), minSamples, unclassified);

@@ -8,7 +8,6 @@ import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
@@ -41,13 +40,15 @@ public interface AdminCareerMapper {
             + "AND c.direction_code IS NULL </if>";
 
     @Select("<script>" + COLUMNS + FILTERS
-            + "ORDER BY c.sample_count DESC, c.updated_at DESC, c.id ASC LIMIT #{limit}</script>")
+            + "ORDER BY c.sample_count DESC, c.updated_at DESC, c.id ASC "
+            + "LIMIT #{limit} OFFSET #{offset}</script>")
     List<CareerClusterRow> list(@Param("q") String q,
             @Param("familyCode") String familyCode,
             @Param("directionCode") String directionCode,
             @Param("minSamples") Integer minSamples,
             @Param("unclassified") Boolean unclassified,
-            @Param("limit") int limit);
+            @Param("limit") int limit,
+            @Param("offset") int offset);
 
     @Select("<script>SELECT COUNT(*) FROM job_title_clusters c " + FILTERS + "</script>")
     long count(@Param("q") String q,

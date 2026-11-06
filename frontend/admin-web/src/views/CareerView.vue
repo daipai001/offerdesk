@@ -1,17 +1,18 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { can } from '../stores/auth'
 import {
   getCareerCapabilities,
   getCareerDirections,
   getCareerMetrics,
+  getCareerTask,
   getJobCluster,
   listJobClusters,
   mergeCareerAlias,
   mergeJobCluster,
-  rebuildCareerMarket,
-  rebuildJobExtractions,
   splitJobCluster,
+  startCareerExtractionRebuild,
+  startCareerRebuild,
   updateCareerSample,
   updateJobCluster
 } from '../api/career'
@@ -42,6 +43,10 @@ const directions = ref([])
 const capabilities = ref([])
 const rows = ref([])
 const total = ref(0)
+const pageSize = 50
+const offset = ref(0)
+const currentPage = computed(() => Math.floor(offset.value / pageSize) + 1)
+const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 const loading = ref(false)
 const error = ref('')
 const message = ref('')
@@ -53,6 +58,9 @@ const detailError = ref('')
 const classification = reactive({ family: '', direction: '' })
 const classificationSaving = ref(false)
 const mergeTargetId = ref('')
+const mergeTargetQuery = ref('')
+const mergeTargetRows = ref([])
+const mergeTargetLoading = ref(false)
 const merging = ref(false)
 const sampleSaving = ref('')
 const selectedSampleIds = ref([])
@@ -74,9 +82,10 @@ const editDirectionOptions = computed(() => {
   const family = familyOptions.value.find((item) => item.code === classification.family)
   return family ? family.directions || [] : []
 })
-const mergeTargets = computed(() => rows.value.filter((row) =>
-  detail.value && row.id !== detail.value.cluster.id
-))
+const mergeTargets = computed(() => {
+  const source = mergeTargetQuery.value.trim() ? mergeTargetRows.value : rows.value
+  return source.filter((row) => detail.value && row.id !== detail.value.cluster.id)
+})
 const metricDaily = computed(() => {
   const rows = metrics.value?.daily || []
   const max = Math.max(1, ...rows.map(row => Number(row.page_views) || 0))
@@ -93,18 +102,18 @@ watch(
   () => filters.family,
   () => {
     filters.direction = ''
-    load()
+    reloadFirstPage()
   }
 )
 
 watch(
   () => filters.direction,
-  () => load()
+  () => reloadFirstPage()
 )
 
 watch(
   () => filters.unclassified,
-  () => load()
+  () => reloadFirstPage()
 )
 
 watch(
@@ -166,15 +175,38 @@ async function load(options = {}) {
       family: filters.family,
       direction: filters.direction,
       minSamples: Number(filters.minSamples) || 0,
-      unclassified: filters.unclassified
+      unclassified: filters.unclassified,
+      limit: pageSize,
+      offset: offset.value
     })
     rows.value = data.items || []
     total.value = data.total || 0
+    if (!rows.value.length && offset.value > 0) {
+      offset.value = Math.max(0, Math.floor((total.value - 1) / pageSize) * pageSize)
+      return load({ keepDetail })
+    }
   } catch (err) {
     error.value = err.message || '岗位能力库加载失败'
   } finally {
     loading.value = false
   }
+}
+
+function reloadFirstPage() {
+  offset.value = 0
+  load()
+}
+
+function prevPage() {
+  if (offset.value <= 0) return
+  offset.value = Math.max(0, offset.value - pageSize)
+  load()
+}
+
+function nextPage() {
+  if (offset.value + pageSize >= total.value) return
+  offset.value += pageSize
+  load()
 }
 
 async function openDetail(row) {
@@ -186,6 +218,8 @@ async function openDetail(row) {
     classification.family = detail.value.cluster.family_code || ''
     classification.direction = detail.value.cluster.direction_code || ''
     mergeTargetId.value = ''
+    mergeTargetQuery.value = ''
+    mergeTargetRows.value = []
     selectedSampleIds.value = []
     splitTitle.value = ''
   } catch (err) {
@@ -199,17 +233,17 @@ async function rebuild() {
   if (!canManage.value || rebuilding.value) return
   const confirmed = window.confirm(
     '重建会回填所有已解析岗位，并重新计算标题簇统计。\n' +
-    '该操作可重复执行，同一岗位不会重复计数。确定继续？'
+    '后台执行，不会阻塞当前页面；同一岗位不会重复计数。确定继续？'
   )
   if (!confirmed) return
   rebuilding.value = true
   message.value = ''
   try {
-    const result = await rebuildCareerMarket()
-    message.value =
-      `回填完成：扫描 ${result.scanned} 个岗位，写入 ${result.ingested} 个，` +
-      `失败 ${result.failed} 个；当前 ${result.clusters} 个标题簇、${result.samples} 个去重样本。`
+    const task = await startCareerRebuild()
+    message.value = `重建任务已开始（${task.id}）…`
+    await pollTask(task.id, '公共岗位库')
     await load()
+    await loadMetrics()
   } catch (err) {
     error.value = err.message || '重建失败'
   } finally {
@@ -223,7 +257,7 @@ function resetFilters() {
   filters.direction = ''
   filters.minSamples = 0
   filters.unclassified = false
-  load()
+  reloadFirstPage()
 }
 
 async function rebuildExtractions() {
@@ -231,13 +265,31 @@ async function rebuildExtractions() {
   rebuildingExtractions.value = true
   message.value = ''
   try {
-    const result = await rebuildJobExtractions()
-    message.value = `岗位能力抽取已重算：扫描 ${result.scanned} 个岗位，成功 ${result.succeeded} 个，失败 ${result.failed} 个。`
+    const task = await startCareerExtractionRebuild()
+    message.value = `能力抽取重算已开始（${task.id}）…`
+    await pollTask(task.id, '能力抽取')
   } catch (err) {
     error.value = err.message || '岗位能力抽取重算失败'
   } finally {
     rebuildingExtractions.value = false
   }
+}
+
+async function pollTask(taskId, label) {
+  for (let attempt = 0; attempt < 600; attempt++) {
+    const task = await getCareerTask(taskId)
+    if (task.status === 'SUCCESS') {
+      message.value = `${label}完成：${task.message}（${task.processed}/${task.total}）`
+      return task
+    }
+    if (task.status === 'FAILED') {
+      throw new Error(task.message || `${label}失败`)
+    }
+    const progress = task.total > 0 ? ` ${task.processed}/${task.total}` : ''
+    message.value = `${label}执行中${progress}…`
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+  }
+  throw new Error(`${label}执行超时，请稍后在任务状态中确认`)
 }
 
 async function saveClassification() {
@@ -280,13 +332,46 @@ async function toggleSample(sample) {
   }
 }
 
+let mergeSearchTimer = null
+
+function onMergeTargetInput() {
+  mergeTargetId.value = ''
+  if (mergeSearchTimer) clearTimeout(mergeSearchTimer)
+  const q = mergeTargetQuery.value.trim()
+  if (!q) {
+    mergeTargetRows.value = []
+    return
+  }
+  mergeSearchTimer = setTimeout(searchMergeTargets, 260)
+}
+
+async function searchMergeTargets() {
+  const q = mergeTargetQuery.value.trim()
+  if (!q) return
+  mergeTargetLoading.value = true
+  try {
+    const data = await listJobClusters({ q, limit: 20, offset: 0 })
+    mergeTargetRows.value = (data.items || []).filter((row) =>
+      !detail.value || row.id !== detail.value.cluster.id
+    )
+  } catch (err) {
+    error.value = err.message || '目标标题簇搜索失败'
+  } finally {
+    mergeTargetLoading.value = false
+  }
+}
+
+onBeforeUnmount(() => {
+  if (mergeSearchTimer) clearTimeout(mergeSearchTimer)
+})
+
 async function mergeCluster() {
   if (!canManage.value || !detail.value || merging.value) return
   if (!mergeTargetId.value) {
     error.value = '请选择要合并到的目标标题簇'
     return
   }
-  const target = rows.value.find((row) => row.id === mergeTargetId.value)
+  const target = mergeTargets.value.find((row) => String(row.id) === String(mergeTargetId.value))
   const confirmed = window.confirm(
     `确定把「${detail.value.cluster.canonical_title}」合并到「${target ? target.canonical_title : mergeTargetId.value}」？\n` +
     '来源标题簇会被删除，样本和统计会并入目标标题簇。'
@@ -297,6 +382,8 @@ async function mergeCluster() {
   try {
     detail.value = await mergeJobCluster(detail.value.cluster.id, mergeTargetId.value)
     mergeTargetId.value = ''
+    mergeTargetQuery.value = ''
+    mergeTargetRows.value = []
     message.value = '标题簇已合并，样本和统计已并入目标标题簇。'
     await load({ keepDetail: true })
   } catch (err) {
@@ -464,7 +551,7 @@ function capabilitySource(capability) {
         <span>只看方向待确认</span>
       </label>
       <div class="filter-actions">
-        <button class="btn btn--primary" type="button" @click="load">查询</button>
+        <button class="btn btn--primary" type="button" @click="reloadFirstPage">查询</button>
         <button class="btn" type="button" @click="resetFilters">重置</button>
       </div>
     </section>
@@ -517,6 +604,14 @@ function capabilitySource(capability) {
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="pager">
+          <span class="muted small">共 {{ total }} 个标题簇 · 第 {{ currentPage }} / {{ pageCount }} 页</span>
+          <div class="pager-actions">
+            <button class="btn btn--small" type="button" :disabled="offset === 0" @click="prevPage">上一页</button>
+            <button class="btn btn--small" type="button"
+              :disabled="offset + pageSize >= total" @click="nextPage">下一页</button>
+          </div>
         </div>
       </section>
 
@@ -571,6 +666,13 @@ function capabilitySource(capability) {
 
           <div class="merge-box">
             <p class="block-title">合并标题簇</p>
+            <input
+              v-model="mergeTargetQuery"
+              class="merge-search"
+              placeholder="先搜索目标标题簇，例如：Java 后端"
+              @input="onMergeTargetInput"
+            />
+            <p v-if="mergeTargetLoading" class="muted small">正在搜索目标标题簇…</p>
             <div class="merge-row">
               <select v-model="mergeTargetId">
                 <option value="">选择目标标题簇</option>
@@ -1408,5 +1510,30 @@ td.num {
   .hero {
     flex-direction: column;
   }
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.pager-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.merge-search {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  font-size: 12px;
 }
 </style>

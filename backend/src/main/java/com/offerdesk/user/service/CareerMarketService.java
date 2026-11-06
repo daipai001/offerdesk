@@ -95,11 +95,20 @@ public class CareerMarketService {
      * 回填所有已解析岗位。单个岗位失败不影响其他岗位，返回实际写入与失败数量。
      */
     public RebuildResult rebuildAll() {
+        return rebuildAll(null);
+    }
+
+    /**
+     * 带进度回调的全量回填；progress 每处理完一个岗位回调一次已处理数量。
+     * 供管理端异步重建任务使用，避免长请求超时。
+     */
+    public RebuildResult rebuildAll(java.util.function.IntConsumer progress) {
         List<JobEntity> jobs = careerMarketMapper.listParsedJobs();
         int ingested = 0;
         int skipped = 0;
         int failed = 0;
-        for (JobEntity job : jobs) {
+        for (int index = 0; index < jobs.size(); index++) {
+            JobEntity job = jobs.get(index);
             try {
                 IngestResult result = ingestParsedJob(job.id);
                 if (result.ingested()) {
@@ -110,6 +119,9 @@ public class CareerMarketService {
             } catch (RuntimeException ex) {
                 failed++;
                 log.warn("career market ingest failed, job_id={}: {}", job.id, ex.getMessage());
+            }
+            if (progress != null) {
+                progress.accept(index + 1);
             }
         }
         // 全量回填时同步清理没有样本的旧标题簇，并重算所有簇的统计。
