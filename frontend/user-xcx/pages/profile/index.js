@@ -2,6 +2,7 @@
 // 目标岗位族从职业大类里选，职级由经验年限自动判断，避免用户手填难对齐的口径。
 const { request, getTokens, clearTokens } = require('../../utils/request')
 const { getContentTop } = require('../../utils/layout')
+const { cityNameOfRegion } = require('../../utils/region')
 
 const DEGREES = [
   { key: '', label: '未填写' },
@@ -45,12 +46,6 @@ function inferSeniority(years) {
 
 function seniorityText(value) {
   return SENIORITY_LABELS[value] || '未判断'
-}
-
-function cityNameOfRegion(region) {
-  const values = Array.isArray(region) ? region : []
-  const raw = values[1] || values[0] || ''
-  return String(raw).replace(/市$/, '').trim()
 }
 
 Page({

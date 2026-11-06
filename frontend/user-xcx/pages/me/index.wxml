@@ -50,13 +50,12 @@
         </view>
         <view class="profile-field">
           <text class="profile-field-label">城市</text>
-          <input
-            class="profile-field-input"
-            value="{{editCity}}"
-            maxlength="64"
-            placeholder="如 北京，用于城市硬门槛"
-            bindinput="onCityInput"
-          />
+          <view class="profile-city-picker">
+            <picker mode="region" bindchange="onCityRegionChange">
+              <view class="profile-city-value {{editCity ? '' : 'placeholder'}}">{{editCity || '从省市列表选择'}}</view>
+            </picker>
+          </view>
+          <text class="profile-city-arrow">›</text>
         </view>
         <button
           class="profile-save-btn"

@@ -4,6 +4,7 @@ const { request, upload, getTokens, clearTokens, assetUrl } = require('../../uti
 const profileCache = require('../../utils/profile-cache')
 const { getContentTop } = require('../../utils/layout')
 const { syncTabBar } = require('../../utils/tabbar')
+const { cityNameOfRegion } = require('../../utils/region')
 
 const WECHAT_TEXT = { GRANTED: '已授权', DENIED: '已拒绝', NOT_AUTHORIZED: '未授权' }
 // 提醒开关关闭后再打开时，恢复 PRD 约定的默认阈值。
@@ -482,8 +483,10 @@ Page({
     this.setData({ editNickname: event.detail.value })
   },
 
-  onCityInput(event) {
-    this.setData({ editCity: event.detail.value })
+  onCityRegionChange(event) {
+    const city = cityNameOfRegion(event.detail.value)
+    if (!city) return
+    this.setData({ editCity: city })
   },
 
   saveProfile() {

@@ -136,6 +136,27 @@ page {
   font-size: 25rpx;
 }
 
+.profile-city-picker {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-city-value {
+  color: var(--ink);
+  font-size: 25rpx;
+  line-height: 1.5;
+}
+
+.profile-city-value.placeholder {
+  color: var(--faint);
+}
+
+.profile-city-arrow {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 30rpx;
+}
+
 .profile-save-btn {
   display: flex;
   align-items: center;
