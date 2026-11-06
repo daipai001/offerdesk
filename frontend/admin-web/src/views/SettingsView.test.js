@@ -1,0 +1,59 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../api/settings', () => ({
+  getSettings: vi.fn().mockResolvedValue({
+    flags: {
+      externalParse: true,
+      wechatPush: true,
+      autoRetry: true,
+      purgeJob: true,
+      manualReview: true
+    },
+    model: { provider: 'demo', region: 'cn', dailyBudgetCny: 200, timeoutSeconds: 120, fallback: 'RULE' },
+    retention: { auditDays: 730, analyzerDays: 30, backupDays: 30 }
+  }),
+  patchSettings: vi.fn().mockResolvedValue({
+    flags: {},
+    model: {},
+    retention: {}
+  }),
+  runSettingsAction: vi.fn(),
+  listAdmins: vi.fn().mockResolvedValue({ items: [] }),
+  listRoles: vi.fn().mockResolvedValue({ items: [] }),
+  createAdmin: vi.fn(),
+  updateAdmin: vi.fn(),
+  resetAdminPassword: vi.fn(),
+  deleteAdmin: vi.fn()
+}))
+
+import SettingsView from './SettingsView.vue'
+import { setProfile } from '../stores/auth'
+
+describe('SettingsView', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('keeps save disabled for a read-only settings viewer', async () => {
+    setProfile({ id: '1', permissions: ['settings.read', 'admin.read'] })
+    const wrapper = mount(SettingsView)
+    await flushPromises()
+
+    const save = wrapper.find('.save-row button')
+    expect(save.exists()).toBe(true)
+    expect(save.attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('enables save for settings.update and shows admin section', async () => {
+    setProfile({ id: '1', permissions: ['settings.read', 'settings.update', 'admin.read'] })
+    const wrapper = mount(SettingsView)
+    await flushPromises()
+
+    const save = wrapper.find('.save-row button')
+    expect(save.attributes('disabled')).toBeUndefined()
+    expect(wrapper.text()).toContain('管理员')
+    wrapper.unmount()
+  })
+})

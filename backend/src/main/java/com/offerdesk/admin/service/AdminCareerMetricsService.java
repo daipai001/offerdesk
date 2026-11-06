@@ -38,7 +38,7 @@ public class AdminCareerMetricsService {
 
     public CareerMetricsVO metrics(Integer days) {
         AdminContext.requirePermission("career.read");
-        int window = days == null ? 30 : Math.max(1, Math.min(365, days));
+        int window = days == null ? 30 : Math.max(1, Math.min(180, days));
         LocalDateTime since = LocalDateTime.now(ZoneOffset.UTC).minusDays(window);
 
         Map<String, CareerEventCountRow> totals = new HashMap<>();

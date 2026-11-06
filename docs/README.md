@@ -41,6 +41,8 @@ java -jar docs/tools/docx-patcher/target/docx-patcher-1.0.0-shaded.jar `
 - 小程序前端集成：`cd frontend/user-xcx && npm run automation:start && npm run test:integration`
   - 说明与测试数据要求见 `frontend/user-xcx/tests/integration/README.md`
   - 覆盖简历版本切换、快捷删除确认、岗位详情解析来源、AI 使用说明、登录资料回显
+- 管理端前端：`cd frontend/admin-web && npm test`
+  - 覆盖岗位能力库分页、异步重建任务、设置页权限门禁
 
 ## 数据库迁移
 
@@ -49,6 +51,8 @@ java -jar docs/tools/docx-patcher/target/docx-patcher-1.0.0-shaded.jar `
 - `2026-10-28-ai-consent-default-on.sql`：新账号默认开启外部 AI
 - `2026-10-28-resume-version-archive.sql`：`resume_versions.archived_at`，最多 3 个可见版本
 - `2026-10-28-resume-import-parse-engine.sql`：`resume_imports.parse_engine`，记录导入实际使用 AI 还是规则
+- `2026-11-03-career-events.sql`：职业方向漏斗事件；固定保留 180 天
+- `2026-11-06-admin-career-tasks.sql`：管理端异步重建任务状态表
 
 ## 旧版本
 

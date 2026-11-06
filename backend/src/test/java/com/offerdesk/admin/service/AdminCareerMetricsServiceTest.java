@@ -88,6 +88,7 @@ class AdminCareerMetricsServiceTest {
         assertEquals(3, result.directions().get(0).directionSelects());
         assertEquals(1, result.directions().get(0).feedbacks());
         assertEquals(1, result.daily().size());
+        assertEquals(180, service.metrics(365).days());
     }
 
     private static CareerEventCountRow count(String type, long total, long users) {
