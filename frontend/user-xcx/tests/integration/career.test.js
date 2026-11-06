@@ -26,8 +26,11 @@ test('首屏展示方向结论和前三个方向，不把全部方向铺开', as
   assert.equal(data.error, '')
   assert.equal(data.items.length, recommendation.items.length)
   assert.equal(data.featuredItems.length, Math.min(3, recommendation.items.length))
-  assert.equal(data.directionPickerLabels.length, recommendation.items.length)
-  assert.ok((await page.$$('.broad-picker')).length === 1, '没有大众岗位选择框')
+  assert.ok(data.familyOptions.length >= 1)
+  assert.equal(data.familyPickerLabels.length, data.familyOptions.length)
+  assert.equal(data.directionPickerLabels.length,
+    data.familyOptions[data.familyPickerIndex].directions.length)
+  assert.ok((await page.$$('.broad-picker-group')).length === 1, '没有大众岗位选择框')
   assert.ok(data.headline)
   assert.ok(data.weeklyActions.length > 0, '没有生成本周行动')
   assert.ok((await page.$$('.direction-card')).length >= 1)
@@ -104,8 +107,12 @@ test('切换方向后大众岗位分和具体岗位选择仍在同一页', async
     message: '切换方向后没有更新大众岗位分',
   })
   assert.equal(after.activeDirection.score, target.score)
-  assert.equal(after.directionPickerIndex,
-    before.items.findIndex(item => item.directionCode === target.directionCode))
+  const familyIndex = before.familyOptions.findIndex(family => family.code === target.familyCode)
+  const family = before.familyOptions[familyIndex]
+  const directionIndex = family.directions.findIndex(item => item.directionCode === target.directionCode)
+  assert.equal(after.familyPickerIndex, familyIndex)
+  assert.equal(after.directionPickerIndex, directionIndex)
+  assert.equal(after.directionPickerLabels.length, family.directions.length)
   assert.equal((await page.$$('.direction-summary')).length, 1)
   assert.equal((await page.$$('.job-select-card')).length, after.activeJobs.length ? 1 : 0)
   assert.equal((await miniProgram.currentPage()).path, 'pages/career/index')

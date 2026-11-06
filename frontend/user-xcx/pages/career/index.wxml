@@ -51,16 +51,27 @@
       <view wx:if="{{activeDirection}}" class="card direction-summary broad-card">
         <view class="between direction-summary-head">
           <view class="direction-summary-main">
-            <text class="summary-kicker">大众岗位 · 选择方向</text>
-            <picker mode="selector" range="{{directionPickerLabels}}" value="{{directionPickerIndex}}" bindchange="onDirectionPickerChange">
-              <view class="broad-picker">
-                <view class="broad-picker-main">
-                  <text class="broad-picker-name">{{activeDirection.name}}</text>
-                  <text class="broad-picker-meta">{{activeDirection.familyName}} · {{activeDirection.categoryText}}</text>
+            <text class="summary-kicker">大众岗位 · 先选大类再选方向</text>
+            <view class="broad-picker-group">
+              <picker mode="selector" range="{{familyPickerLabels}}" value="{{familyPickerIndex}}" bindchange="onFamilyPickerChange">
+                <view class="broad-picker-row">
+                  <text class="broad-picker-label">职业大类</text>
+                  <view class="broad-picker-value-wrap">
+                    <text class="broad-picker-value">{{activeFamilyName}}</text>
+                    <text class="broad-picker-arrow">⌄</text>
+                  </view>
                 </view>
-                <text class="broad-picker-arrow">⌄</text>
-              </view>
-            </picker>
+              </picker>
+              <picker mode="selector" range="{{directionPickerLabels}}" value="{{directionPickerIndex}}" bindchange="onDirectionPickerChange">
+                <view class="broad-picker-row second">
+                  <text class="broad-picker-label">细分方向</text>
+                  <view class="broad-picker-value-wrap">
+                    <text class="broad-picker-value">{{activeDirection.name}}</text>
+                    <text class="broad-picker-arrow">⌄</text>
+                  </view>
+                </view>
+              </picker>
+            </view>
           </view>
           <view class="summary-score">
             <text class="summary-score-num">{{activeDirection.score}}</text>

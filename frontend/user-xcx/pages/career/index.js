@@ -43,6 +43,10 @@ Page({
     profileChips: [],
     items: [],
     featuredItems: [],
+    familyOptions: [],
+    familyPickerLabels: [],
+    familyPickerIndex: 0,
+    activeFamilyName: '',
     directionPickerLabels: [],
     directionPickerIndex: 0,
     activeDirectionCode: '',
@@ -119,6 +123,7 @@ Page({
       .then(([profile, recommendation]) => {
         const items = (recommendation.items || []).map(mapDirection)
         const featured = pickFeatured(items)
+        const familyOptions = buildFamilyOptions(items)
         const weeklyActions = (recommendation.weekly_actions || []).map((action, index) => ({
           index: index + 1,
           text: action.text,
@@ -150,7 +155,11 @@ Page({
           profileChips,
           items,
           featuredItems: featured,
-          directionPickerLabels: items.map(item => `${item.familyName} · ${item.name}（${item.score}）`),
+          familyOptions,
+          familyPickerLabels: familyOptions.map(family => family.name),
+          familyPickerIndex: 0,
+          activeFamilyName: familyOptions.length ? familyOptions[0].name : '',
+          directionPickerLabels: [],
           directionPickerIndex: 0,
           weeklyActions,
           evidenceReady,
@@ -225,7 +234,7 @@ Page({
     this.setData({
       activeDirectionCode: directionCode,
       activeDirection: direction,
-      directionPickerIndex: this.directionIndex(directionCode),
+      ...this.pickerState(direction),
       activeJobs: [],
       jobLabels: [],
       jobIndex: 0,
@@ -266,7 +275,7 @@ Page({
     this.setData({
       activeDirectionCode: direction.directionCode,
       activeDirection: direction,
-      directionPickerIndex: this.directionIndex(direction.directionCode),
+      ...this.pickerState(direction),
       jobsLoading: false,
       jobsError: '',
       activeJobs: jobs,
@@ -283,14 +292,38 @@ Page({
     if (selected) this.loadJobGap(selected)
   },
 
-  directionIndex(directionCode) {
-    const index = this.data.items.findIndex(item => item.directionCode === directionCode)
-    return index < 0 ? 0 : index
+  pickerState(direction) {
+    let familyIndex = this.data.familyOptions.findIndex(family => family.code === direction.familyCode)
+    if (familyIndex < 0) familyIndex = 0
+    const family = this.data.familyOptions[familyIndex]
+    const directions = family ? family.directions : [direction]
+    let directionIndex = directions.findIndex(item => item.directionCode === direction.directionCode)
+    if (directionIndex < 0) directionIndex = 0
+    return {
+      familyPickerIndex: familyIndex,
+      activeFamilyName: family ? family.name : direction.familyName,
+      directionPickerLabels: directions.map(item => `${item.name}（${item.score}）`),
+      directionPickerIndex: directionIndex,
+    }
+  },
+
+  onFamilyPickerChange(event) {
+    const index = Number(event.detail.value)
+    const family = this.data.familyOptions[index]
+    if (!family || !family.directions.length) return
+    if (family.code === (this.data.activeDirection && this.data.activeDirection.familyCode)) return
+    track('JOB_PICKER_FAMILY_SELECT', { source: 'CAREER' })
+    const current = this.data.activeDirection
+    const target = family.directions.find(item => item.directionCode === (current && current.directionCode))
+      || family.directions[0]
+    if (target) this.activateDirection(target.directionCode)
   },
 
   onDirectionPickerChange(event) {
+    const family = this.data.familyOptions[this.data.familyPickerIndex]
+    if (!family) return
     const index = Number(event.detail.value)
-    const item = this.data.items[index]
+    const item = family.directions[index]
     if (!item || item.directionCode === this.data.activeDirectionCode) return
     track('JOB_PICKER_DIRECTION_SELECT', { directionCode: item.directionCode, source: 'CAREER' })
     this.activateDirection(item.directionCode)
@@ -606,6 +639,22 @@ Page({
 
   noop() {},
 })
+
+/** 按职业大类分组，组内方向保持推荐分排序。 */
+function buildFamilyOptions(items) {
+  const byCode = new Map()
+  items.forEach(item => {
+    if (!byCode.has(item.familyCode)) {
+      byCode.set(item.familyCode, {
+        code: item.familyCode,
+        name: item.familyName,
+        directions: [],
+      })
+    }
+    byCode.get(item.familyCode).directions.push(item)
+  })
+  return Array.from(byCode.values())
+}
 
 /** 前三个方向：主线优先，再补两个最接近的探索/冲刺方向。 */
 function pickFeatured(items) {
