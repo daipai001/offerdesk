@@ -194,7 +194,7 @@ const chart = computed(() => {
   const series = daySeries.value
   const n = series.length
   if (!n) {
-    return { W, H, pad, plotW, plotH, bars: [], grid: [], lines: [], xTicks: [], hasData: false }
+    return { W, H, pad, plotW, plotH, bars: [], grid: [], lines: [], bridges: [], xTicks: [], hasData: false, hasGap: false }
   }
 
   const maxCount = Math.max(0, ...series.map((point) => point.count))
@@ -250,6 +250,24 @@ const chart = computed(() => {
     .filter((segment) => segment.length > 1)
     .map((segment) => segment.map((point) => `${point.x},${point.y}`).join(' '))
 
+  // 真正有解析的日期点；相邻两个点之间如果隔着空白天，用虚线桥接，
+  // 既保持折线连续，也不把无数据日期伪装成真实采样。
+  const dataPoints = series
+    .map((point, index) =>
+      point.hasData && point.rate !== null
+        ? { index, x: xOf(index), y: yRate(point.rate) }
+        : null
+    )
+    .filter(Boolean)
+  const bridges = []
+  for (let index = 1; index < dataPoints.length; index += 1) {
+    const previous = dataPoints[index - 1]
+    const current = dataPoints[index]
+    if (current.index - previous.index > 1) {
+      bridges.push(`${previous.x},${previous.y} ${current.x},${current.y}`)
+    }
+  }
+
   const tickStep = n <= 12 ? 1 : Math.ceil(n / 7)
   const xTicks = series
     .map((point, index) => ({ ...point, xPct: (xOf(index) / W) * 100 }))
@@ -264,8 +282,10 @@ const chart = computed(() => {
     bars,
     grid,
     lines,
+    bridges,
     xTicks,
-    hasData: trend.value.length > 0
+    hasData: trend.value.length > 0,
+    hasGap: bridges.length > 0
   }
 })
 
@@ -417,6 +437,7 @@ onMounted(load)
           <div class="legend">
             <span><i class="legend-bar"></i>解析量</span>
             <span><i class="legend-line"></i>成功率</span>
+            <span v-if="chart.hasGap"><i class="legend-dash"></i>无数据日期</span>
           </div>
         </header>
 
@@ -461,6 +482,12 @@ onMounted(load)
             </g>
 
             <g class="chart-lines">
+              <polyline
+                v-for="(bridge, index) in chart.bridges"
+                :key="`bridge-${index}-${data?.generated_at || ''}`"
+                class="chart-bridge"
+                :points="bridge"
+              />
               <polyline
                 v-for="(line, index) in chart.lines"
                 :key="`line-${index}-${data?.generated_at || ''}`"
@@ -1118,6 +1145,12 @@ onMounted(load)
   background: var(--accent);
 }
 
+.legend-dash {
+  width: 14px;
+  height: 0;
+  border-top: 2px dashed rgba(15, 157, 88, 0.5);
+}
+
 .chart-shell {
   position: relative;
   flex: 1;
@@ -1165,6 +1198,23 @@ onMounted(load)
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   animation: line-draw 0.9s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.chart-lines .chart-bridge {
+  stroke-width: 2;
+  stroke-dasharray: 5 5;
+  stroke-dashoffset: 0;
+  opacity: 0.42;
+  animation: bridge-in 0.5s ease 0.35s both;
+}
+
+@keyframes bridge-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.42;
+  }
 }
 
 @keyframes line-draw {
