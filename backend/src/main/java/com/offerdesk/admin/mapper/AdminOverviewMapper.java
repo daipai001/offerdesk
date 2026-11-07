@@ -66,11 +66,11 @@ public interface AdminOverviewMapper {
     List<Map<String, Object>> parseTrend(@Param("fromTime") LocalDateTime fromTime,
             @Param("toTime") LocalDateTime toTime);
 
-    /** 失败解析按错误类型分布（前 5）。 */
+    /** 失败解析按错误类型分布（按次数排序，前端负责滚动展示）。 */
     @Select("SELECT COALESCE(error_type, 'UNKNOWN') AS label, COUNT(*) AS total FROM analyzer_logs "
             + "WHERE target_type = 'JOB' AND success = 0 "
             + "AND created_at >= #{fromTime} AND created_at < #{toTime} "
-            + "GROUP BY label ORDER BY total DESC LIMIT 5")
+            + "GROUP BY label ORDER BY total DESC LIMIT 50")
     List<Map<String, Object>> errorDistribution(@Param("fromTime") LocalDateTime fromTime,
             @Param("toTime") LocalDateTime toTime);
 }

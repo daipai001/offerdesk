@@ -112,10 +112,13 @@ const okParses = computed(() =>
   )
 )
 const failParses = computed(() => Math.max(0, totalParses.value - okParses.value))
-const failRateText = computed(() => {
-  if (totalParses.value <= 0) return '—'
-  return `${((failParses.value / totalParses.value) * 100).toFixed(1)}%`
-})
+const failRateValue = computed(() =>
+  totalParses.value > 0 ? (failParses.value / totalParses.value) * 100 : null
+)
+const failRateText = computed(() =>
+  failRateValue.value === null ? '—' : `${failRateValue.value.toFixed(1)}%`
+)
+const activeDayCount = computed(() => daySeries.value.filter((point) => point.hasData).length)
 const failureTrend = computed(() =>
   daySeries.value.map((point) => ({
     date: point.date,
@@ -337,7 +340,7 @@ onMounted(load)
             :disabled="loading"
             @click="setPreset(days)"
           >
-            {{ days }}D
+            {{ days }}天
           </button>
         </div>
         <div class="date-range">
@@ -421,8 +424,8 @@ onMounted(load)
           <svg class="chart" :viewBox="`0 0 ${chart.W} ${chart.H}`" preserveAspectRatio="none" role="img" aria-label="解析趋势图">
             <defs>
               <linearGradient id="barFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#45e68d" stop-opacity="0.8" />
-                <stop offset="100%" stop-color="#45e68d" stop-opacity="0.18" />
+                <stop offset="0%" stop-color="#0f9d58" stop-opacity="0.88" />
+                <stop offset="100%" stop-color="#0f9d58" stop-opacity="0.42" />
               </linearGradient>
               <filter id="lineGlow" x="-20%" y="-20%" width="140%" height="140%">
                 <feGaussianBlur stdDeviation="3" result="blur" />
@@ -458,7 +461,13 @@ onMounted(load)
             </g>
 
             <g class="chart-lines">
-              <polyline v-for="(line, index) in chart.lines" :key="`line-${index}`" :points="line" />
+              <polyline
+                v-for="(line, index) in chart.lines"
+                :key="`line-${index}-${data?.generated_at || ''}`"
+                :points="line"
+                pathLength="1"
+                :style="{ animationDelay: `${index * 120}ms` }"
+              />
             </g>
 
             <g class="chart-hits">
@@ -494,7 +503,7 @@ onMounted(load)
             v-for="point in chart.bars.filter((bar) => bar.ratePct !== null)"
             :key="`point-${point.date}`"
             class="chart-point"
-            :style="{ left: `${point.xPct}%`, top: `${point.ratePct}%` }"
+            :style="{ left: `${point.xPct}%`, top: `${point.ratePct}%`, animationDelay: `${420 + point.delay}ms` }"
             @mouseenter="hovered = point"
           ></span>
 
@@ -585,10 +594,13 @@ onMounted(load)
               主要错误为「{{ failureLabel(failures[0].label) }}」，建议检查对应调用配置。
             </li>
             <li v-else>当前区间没有失败记录。</li>
+            <li v-if="failRateValue !== null && failRateValue < 10">失败率低于 10% 警戒线，整体质量稳定。</li>
+            <li v-else-if="failRateValue !== null">失败率高于 10% 警戒线，建议优先排查。</li>
+            <li>区间内 {{ activeDayCount }} 天有解析，{{ daySeries.length }} 天无记录。</li>
           </ul>
         </div>
 
-        <p class="fail-note">失败率 = 失败次数 / 区间解析总数；最多展示 5 类错误。</p>
+        <p class="fail-note">失败率 = 失败次数 / 区间解析总数；失败原因按次数排序，超出面板高度可滚动查看。</p>
       </aside>
     </section>
   </div>
@@ -596,28 +608,30 @@ onMounted(load)
 
 <style scoped>
 .wall {
-  --hairline: rgba(255, 255, 255, 0.11);
-  --ink: #f0f5f2;
-  --ink-dim: rgba(240, 245, 242, 0.72);
-  --ink-faint: rgba(240, 245, 242, 0.5);
-  --accent: #45e68d;
+  --hairline: #e3e8e5;
+  --ink: #16181d;
+  --ink-dim: #5f6874;
+  --ink-faint: #8b94a1;
+  --accent: #0f9d58;
 
   display: flex;
   flex-direction: column;
   gap: 12px;
   width: 100%;
-  max-width: 1760px;
+  max-width: none;
   min-height: calc(100vh - 112px);
-  margin: 0 auto;
+  margin: 0;
   padding: 16px 20px;
+  border: 1px solid var(--border);
   border-radius: 14px;
   background:
-    radial-gradient(720px 360px at 8% -18%, rgba(69, 230, 141, 0.1), transparent 60%),
-    radial-gradient(560px 280px at 100% 0%, rgba(69, 230, 141, 0.04), transparent 55%),
-    linear-gradient(rgba(255, 255, 255, 0.016) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.016) 1px, transparent 1px),
-    #080b0a;
+    radial-gradient(720px 360px at 8% -18%, rgba(15, 157, 88, 0.07), transparent 60%),
+    radial-gradient(560px 280px at 100% 0%, rgba(15, 157, 88, 0.03), transparent 55%),
+    linear-gradient(rgba(15, 157, 88, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 157, 88, 0.025) 1px, transparent 1px),
+    #ffffff;
   background-size: auto, auto, 56px 56px, 56px 56px, auto;
+  box-shadow: var(--shadow-card);
   color: var(--ink);
 }
 
@@ -643,7 +657,7 @@ onMounted(load)
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 4px rgba(69, 230, 141, 0.12);
+  box-shadow: 0 0 0 4px rgba(15, 157, 88, 0.12);
 }
 
 .live--warn {
@@ -652,13 +666,13 @@ onMounted(load)
 }
 
 .live--bad {
-  background: #ff5c5c;
+  background: #f04438;
   box-shadow: 0 0 0 4px rgba(255, 92, 92, 0.12);
 }
 
 .live--muted {
   background: var(--ink-faint);
-  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.04);
+  box-shadow: 0 0 0 4px rgba(16, 18, 22, 0.04);
 }
 
 .eyebrow {
@@ -687,21 +701,21 @@ onMounted(load)
 }
 
 .status-pill--ok {
-  border-color: rgba(69, 230, 141, 0.25);
-  background: rgba(69, 230, 141, 0.07);
-  color: #6fe3a1;
+  border-color: rgba(15, 157, 88, 0.25);
+  background: rgba(15, 157, 88, 0.07);
+  color: #0f9d58;
 }
 
 .status-pill--warn {
   border-color: rgba(245, 181, 68, 0.25);
   background: rgba(245, 181, 68, 0.07);
-  color: #f5c36f;
+  color: #b45309;
 }
 
 .status-pill--bad {
   border-color: rgba(255, 92, 92, 0.25);
   background: rgba(255, 92, 92, 0.07);
-  color: #ff8f8f;
+  color: #c0392b;
 }
 
 .status-pill--muted {
@@ -725,7 +739,7 @@ onMounted(load)
   padding: 2px;
   border: 1px solid var(--hairline);
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.02);
+  background: #f4f6f5;
 }
 
 .range-chip {
@@ -735,8 +749,9 @@ onMounted(load)
   border-radius: 5px;
   background: transparent;
   color: var(--ink-faint);
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-family: inherit;
   font-size: 12px;
+  letter-spacing: 0;
 }
 
 .range-chip:hover {
@@ -744,7 +759,7 @@ onMounted(load)
 }
 
 .range-chip--active {
-  background: rgba(69, 230, 141, 0.12);
+  background: rgba(15, 157, 88, 0.12);
   color: var(--accent);
 }
 
@@ -764,15 +779,15 @@ onMounted(load)
   padding: 0 9px;
   border: 1px solid var(--hairline);
   border-radius: 6px;
-  background: transparent;
+  background: #ffffff;
   color: var(--ink);
   font-size: 12px;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 .date-input:focus {
   outline: none;
-  border-color: rgba(69, 230, 141, 0.5);
+  border-color: rgba(15, 157, 88, 0.5);
 }
 
 .range-arrow {
@@ -786,7 +801,7 @@ onMounted(load)
   border: 1px solid var(--accent);
   border-radius: 6px;
   background: var(--accent);
-  color: #052817;
+  color: #ffffff;
   font-size: 13px;
   font-weight: 600;
 }
@@ -799,9 +814,9 @@ onMounted(load)
 .wall-error {
   margin: 0;
   padding: 9px 12px;
-  border-left: 2px solid #ff5c5c;
-  background: rgba(255, 92, 92, 0.08);
-  color: #ff9b9b;
+  border-left: 2px solid #f04438;
+  background: #fff1f0;
+  color: #b42318;
   font-size: 12px;
 }
 
@@ -831,7 +846,7 @@ onMounted(load)
   flex: 0 0 auto;
   padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
+  background: #f2f4f3;
   color: var(--ink-dim);
   font-size: 10px;
 }
@@ -876,8 +891,8 @@ onMounted(load)
 .metric-card {
   border: 1px solid var(--hairline);
   border-radius: 11px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 18, 22, 0.04);
 }
 
 .hero-card {
@@ -903,7 +918,7 @@ onMounted(load)
 
 .ring-track {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.07);
+  stroke: #edf1ee;
   stroke-width: 8;
 }
 
@@ -912,7 +927,7 @@ onMounted(load)
   stroke: var(--accent);
   stroke-width: 8;
   stroke-linecap: round;
-  filter: drop-shadow(0 0 6px rgba(69, 230, 141, 0.28));
+  filter: drop-shadow(0 0 6px rgba(15, 157, 88, 0.28));
   transition: stroke-dasharray 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
@@ -1037,8 +1052,8 @@ onMounted(load)
 .panel {
   border: 1px solid var(--hairline);
   border-radius: 12px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.032), rgba(255, 255, 255, 0.01));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 18, 22, 0.04);
 }
 
 .chart-panel {
@@ -1093,7 +1108,7 @@ onMounted(load)
   width: 7px;
   height: 7px;
   border-radius: 2px;
-  background: rgba(69, 230, 141, 0.55);
+  background: rgba(15, 157, 88, 0.55);
 }
 
 .legend-line {
@@ -1117,7 +1132,7 @@ onMounted(load)
 }
 
 .chart-grid line {
-  stroke: rgba(255, 255, 255, 0.055);
+  stroke: #eef1f3;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
@@ -1147,16 +1162,14 @@ onMounted(load)
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
-  filter: url(#lineGlow);
-  animation: line-reveal 0.8s ease both;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: line-draw 0.9s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
-@keyframes line-reveal {
-  from {
-    opacity: 0;
-  }
+@keyframes line-draw {
   to {
-    opacity: 1;
+    stroke-dashoffset: 0;
   }
 }
 
@@ -1166,7 +1179,7 @@ onMounted(load)
 }
 
 .chart-hits rect:hover {
-  fill: rgba(255, 255, 255, 0.025);
+  fill: rgba(15, 157, 88, 0.05);
 }
 
 .chart-point {
@@ -1175,11 +1188,23 @@ onMounted(load)
   width: 8px;
   height: 8px;
   margin: -4px 0 0 -4px;
-  border: 2px solid #0b1410;
+  border: 2px solid #ffffff;
   border-radius: 50%;
-  background: #9af3bb;
-  box-shadow: 0 0 10px rgba(69, 230, 141, 0.45);
+  background: var(--accent);
+  box-shadow: 0 1px 5px rgba(15, 157, 88, 0.35);
   cursor: crosshair;
+  animation: point-in 0.3s ease both;
+}
+
+@keyframes point-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .y-axis {
@@ -1241,15 +1266,16 @@ onMounted(load)
   gap: 2px;
   min-width: 112px;
   padding: 8px 10px;
-  border: 1px solid rgba(69, 230, 141, 0.22);
+  border: 1px solid #cfe7da;
   border-radius: 8px;
-  background: rgba(7, 12, 9, 0.94);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(16, 18, 22, 0.12);
   pointer-events: none;
   transform: translate(-50%, -112%);
 }
 
 .chart-tip strong {
+  color: var(--ink);
   font-size: 11px;
   font-weight: 600;
 }
@@ -1263,9 +1289,26 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   gap: 14px;
+  max-height: 220px;
   margin: 8px 0 0;
-  padding: 0;
+  padding: 0 4px 0 0;
+  overflow-y: auto;
   list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: #c9d4ce transparent;
+}
+
+.fail-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.fail-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #c9d4ce;
+}
+
+.fail-list::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .fail-summary {
@@ -1287,7 +1330,7 @@ onMounted(load)
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
+  background: #eef1f3;
 }
 
 .quality-ok {
@@ -1295,7 +1338,7 @@ onMounted(load)
 }
 
 .quality-bad {
-  background: #ff6b6b;
+  background: #f04438;
 }
 
 .quality-labels {
@@ -1373,12 +1416,12 @@ onMounted(load)
   width: 100%;
   min-height: 2px;
   border-radius: 2px 2px 0 0;
-  background: linear-gradient(180deg, #ffb08f, #ff6b6b);
+  background: linear-gradient(180deg, #ffb08f, #f04438);
   opacity: 0.9;
 }
 
 .fail-day i.is-zero {
-  background: rgba(255, 255, 255, 0.08);
+  background: #eef1f3;
   opacity: 1;
 }
 
@@ -1426,7 +1469,7 @@ onMounted(load)
 .fail-track {
   height: 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
+  background: #eef1f3;
   overflow: hidden;
 }
 
@@ -1434,7 +1477,7 @@ onMounted(load)
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #ff8f6b, #ff5c5c);
+  background: linear-gradient(90deg, #ff9b6b, #f04438);
   transform-origin: left;
   animation: bar-grow 0.5s ease both;
 }
@@ -1456,9 +1499,9 @@ onMounted(load)
   gap: 6px;
   margin-top: 8px;
   padding: 20px;
-  border: 1px dashed rgba(69, 230, 141, 0.18);
+  border: 1px dashed #cfe7da;
   border-radius: 10px;
-  background: rgba(69, 230, 141, 0.03);
+  background: rgba(15, 157, 88, 0.04);
   text-align: center;
 }
 
@@ -1468,7 +1511,7 @@ onMounted(load)
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: rgba(69, 230, 141, 0.12);
+  background: rgba(15, 157, 88, 0.12);
   color: var(--accent);
   font-size: 18px;
 }
@@ -1534,8 +1577,13 @@ onMounted(load)
 @media (prefers-reduced-motion: reduce) {
   .chart-bars rect,
   .chart-lines polyline,
+  .chart-point,
   .fail-track i {
     animation: none;
+  }
+
+  .chart-lines polyline {
+    stroke-dashoffset: 0;
   }
 
   .ring-value {
