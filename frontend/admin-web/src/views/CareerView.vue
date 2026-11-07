@@ -45,6 +45,7 @@ const directions = ref([])
 const capabilities = ref([])
 const rows = ref([])
 const total = ref(0)
+const listCollapsed = ref(false)
 const pageSize = 50
 const offset = ref(0)
 const currentPage = computed(() => Math.floor(offset.value / pageSize) + 1)
@@ -555,11 +556,16 @@ function capabilitySource(capability) {
       </div>
     </section>
 
-    <div class="layout">
-      <section class="card list-card">
+    <div class="layout" :class="{ 'layout--collapsed': listCollapsed }">
+      <section v-if="!listCollapsed" class="card list-card">
         <div class="list-head">
-          <h3>岗位标题簇</h3>
-          <p class="muted">小于 10 个去重样本时，详情会标记为「数据积累中」并使用层级兜底。</p>
+          <div class="list-head-copy">
+            <h3>岗位标题簇</h3>
+            <p class="muted">小于 10 个去重样本时，详情会标记为「数据积累中」并使用层级兜底。</p>
+          </div>
+          <button class="btn btn--small" type="button" @click="listCollapsed = true">
+            收起列表 →
+          </button>
         </div>
 
         <div v-if="loading" class="empty">正在读取岗位能力库…</div>
@@ -617,6 +623,11 @@ function capabilitySource(capability) {
       </section>
 
       <aside class="card detail-card">
+        <div v-if="listCollapsed" class="detail-toolbar">
+          <button class="btn btn--small" type="button" @click="listCollapsed = false">
+            ← 展开岗位列表
+          </button>
+        </div>
         <div v-if="detailLoading" class="empty">正在读取详情…</div>
         <p v-else-if="detailError" class="alert">{{ detailError }}</p>
         <div v-else-if="!detail" class="empty detail-empty">
@@ -1011,6 +1022,26 @@ h3 {
   align-items: stretch;
 }
 
+.layout--collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.layout--collapsed > .detail-card {
+  position: static;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+
+.layout--collapsed .detail-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: -4px 0 12px;
+  padding: 4px 0 8px;
+  background: var(--surface);
+}
+
 .layout > * {
   min-width: 0;
   height: clamp(540px, calc(100vh - 190px), 780px);
@@ -1024,13 +1055,25 @@ h3 {
 }
 
 .list-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
   padding: 20px 24px 16px;
   border-bottom: 1px solid var(--border);
+}
+
+.list-head-copy {
+  min-width: 0;
 }
 
 .list-head p {
   margin: 6px 0 0;
   font-size: 12px;
+}
+
+.detail-toolbar {
+  margin-bottom: 12px;
 }
 
 .table-wrap {
