@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.offerdesk.common.security.SettingsSecretCipher;
 import com.offerdesk.user.config.AiProperties;
 import com.offerdesk.user.mapper.SystemSettingsMapper;
 import java.math.BigDecimal;
@@ -25,11 +26,13 @@ class SystemSettingsServiceTest {
 
     private SystemSettingsService service() {
         AiProperties aiProperties = new AiProperties();
+        aiProperties.setEnabled(true);
         aiProperties.setTimeoutMs(20000);
         aiProperties.setModel("env-model");
         aiProperties.setBaseUrl("https://env.example/v1");
         aiProperties.setApiKey("env-key");
-        return new SystemSettingsService(systemSettingsMapper, new ObjectMapper(), aiProperties);
+        return new SystemSettingsService(systemSettingsMapper, new ObjectMapper(), aiProperties,
+                new SettingsSecretCipher("test-admin-secret"));
     }
 
     @Test
@@ -103,14 +106,17 @@ class SystemSettingsServiceTest {
         assertEquals("https://env.example/v1", runtime.baseUrl());
         assertEquals("env-key", runtime.apiKey());
         assertEquals("ENVIRONMENT", runtime.apiKeySource());
+        assertTrue(runtime.enabled());
         assertTrue(runtime.callable());
     }
 
     @Test
     void modelRuntimeReadsConfiguredValues() {
+        SettingsSecretCipher cipher = new SettingsSecretCipher("test-admin-secret");
+        String encryptedKey = cipher.encrypt("db-key");
         when(systemSettingsMapper.findValue("model.config"))
-                .thenReturn("{\"modelName\":\"db-model\",\"baseUrl\":\"https://db.example/v1\","
-                        + "\"apiKey\":\"db-key\",\"timeoutSeconds\":45,\"fallback\":\"RETRY\","
+                .thenReturn("{\"enabled\":true,\"modelName\":\"db-model\",\"baseUrl\":\"https://db.example/v1\","
+                        + "\"apiKey\":\"" + encryptedKey + "\",\"timeoutSeconds\":45,\"fallback\":\"RETRY\","
                         + "\"dailyBudgetCny\":123.5}");
         SystemSettingsService.ModelRuntime runtime = service().modelRuntime();
         assertEquals(45, runtime.timeoutSeconds());
@@ -120,6 +126,7 @@ class SystemSettingsServiceTest {
         assertEquals("https://db.example/v1", runtime.baseUrl());
         assertEquals("db-key", runtime.apiKey());
         assertEquals("DATABASE", runtime.apiKeySource());
+        assertTrue(runtime.enabled());
         assertTrue(runtime.callable());
     }
 
@@ -150,15 +157,33 @@ class SystemSettingsServiceTest {
     @Test
     void modelRuntimeIsNotCallableWithoutAnyKey() {
         AiProperties aiProperties = new AiProperties();
+        aiProperties.setEnabled(true);
         aiProperties.setTimeoutMs(20000);
         aiProperties.setModel("env-model");
         aiProperties.setBaseUrl("https://env.example/v1");
         aiProperties.setApiKey("");
         when(systemSettingsMapper.findValue("model.config")).thenReturn(null);
         SystemSettingsService service = new SystemSettingsService(systemSettingsMapper,
-                new ObjectMapper(), aiProperties);
+                new ObjectMapper(), aiProperties, new SettingsSecretCipher("test-admin-secret"));
         SystemSettingsService.ModelRuntime runtime = service.modelRuntime();
         assertFalse(runtime.callable());
         assertEquals("NONE", runtime.apiKeySource());
+    }
+
+    @Test
+    void modelRuntimeHonorsDatabaseEnabledToggle() {
+        when(systemSettingsMapper.findValue("model.config")).thenReturn("{\"enabled\":false}");
+        SystemSettingsService.ModelRuntime runtime = service().modelRuntime();
+        assertFalse(runtime.enabled());
+        assertFalse(runtime.callable());
+    }
+
+    @Test
+    void modelRuntimeFallsBackToEnvironmentWhenStoredKeyCannotDecrypt() {
+        when(systemSettingsMapper.findValue("model.config"))
+                .thenReturn("{\"apiKey\":\"enc:v1:broken\"}");
+        SystemSettingsService.ModelRuntime runtime = service().modelRuntime();
+        assertEquals("env-key", runtime.apiKey());
+        assertEquals("ENVIRONMENT", runtime.apiKeySource());
     }
 }

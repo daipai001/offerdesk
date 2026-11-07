@@ -40,6 +40,7 @@ const form = reactive({
     manualReview: true
   },
   model: {
+    enabled: true,
     modelName: '',
     baseUrl: '',
     dailyBudgetCny: 200,
@@ -275,6 +276,7 @@ async function save() {
   message.value = ''
   try {
     const model = {
+      enabled: Boolean(form.model.enabled),
       modelName: form.model.modelName,
       baseUrl: form.model.baseUrl,
       dailyBudgetCny: Number(form.model.dailyBudgetCny),
@@ -332,7 +334,7 @@ async function runAction(action, label) {
 
 const canUpdate = computed(() => can('settings.update'))
 const runtimeStatus = computed(() => {
-  if (!runtime.aiEnabled) return { text: '未启用', tone: 'muted' }
+  if (!runtime.aiEnabled) return { text: '已停用', tone: 'muted' }
   if (!runtime.aiAvailable) return { text: '配置不完整', tone: 'warn' }
   return { text: '已配置', tone: 'ok' }
 })
@@ -406,6 +408,14 @@ onMounted(load)
           {{ runtimeStatus.text }}
         </span>
       </header>
+
+      <div class="switch-row">
+        <div>
+          <strong>启用 AI</strong>
+          <p class="hint">关闭后所有 AI 调用立即失效，解析走规则引擎；未保存过时使用部署环境 AI_ENABLED。</p>
+        </div>
+        <el-switch v-model="form.model.enabled" :disabled="!canUpdate" />
+      </div>
 
       <div class="grid-form">
         <label class="field">
@@ -708,6 +718,26 @@ h2 {
   margin-top: 12px;
   color: var(--text-muted);
   font-size: 13px;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+}
+
+.switch-row strong {
+  font-size: 13px;
+}
+
+.switch-row .hint {
+  margin-top: 4px;
 }
 
 .runtime-note {

@@ -44,6 +44,7 @@ public record AdminSettingsVO(
     /** 页面可编辑的模型参数；模型名 / 地址留空表示使用部署环境默认值。 */
     @JsonNaming(PropertyNamingStrategies.LowerCamelCaseStrategy.class)
     public record ModelConfig(
+            boolean enabled,
             String modelName,
             String baseUrl,
             BigDecimal dailyBudgetCny,

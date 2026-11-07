@@ -3,6 +3,7 @@ package com.offerdesk.user.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.offerdesk.common.security.SettingsSecretCipher;
 import com.offerdesk.user.config.AiProperties;
 import com.offerdesk.user.mapper.SystemSettingsMapper;
 import java.math.BigDecimal;
@@ -44,12 +45,14 @@ public class SystemSettingsService {
     private final SystemSettingsMapper systemSettingsMapper;
     private final ObjectMapper objectMapper;
     private final AiProperties aiProperties;
+    private final SettingsSecretCipher settingsSecretCipher;
 
     public SystemSettingsService(SystemSettingsMapper systemSettingsMapper, ObjectMapper objectMapper,
-            AiProperties aiProperties) {
+            AiProperties aiProperties, SettingsSecretCipher settingsSecretCipher) {
         this.systemSettingsMapper = systemSettingsMapper;
         this.objectMapper = objectMapper;
         this.aiProperties = aiProperties;
+        this.settingsSecretCipher = settingsSecretCipher;
     }
 
     /** 全局外部解析开关；关闭后解析一律走规则引擎。 */
@@ -95,6 +98,11 @@ public class SystemSettingsService {
      */
     public ModelRuntime modelRuntime() {
         Map<String, Object> config = modelConfig();
+        boolean enabled = aiProperties.isEnabled();
+        Object enabledValue = config.get("enabled");
+        if (enabledValue instanceof Boolean flag) {
+            enabled = flag;
+        }
         int timeoutSeconds = defaultModelTimeoutSeconds();
         Object timeout = config.get("timeoutSeconds");
         if (timeout instanceof Number number) {
@@ -121,10 +129,16 @@ public class SystemSettingsService {
         String storedBaseUrl = storedText(config.get("baseUrl"));
         String baseUrl = storedBaseUrl != null ? storedBaseUrl : nullToEmpty(aiProperties.getBaseUrl());
         String storedApiKey = storedText(config.get("apiKey"));
-        String apiKey = storedApiKey != null ? storedApiKey : nullToEmpty(aiProperties.getApiKey());
-        String apiKeySource = storedApiKey != null ? "DATABASE"
+        String databaseApiKey = storedApiKey == null ? null : settingsSecretCipher.decrypt(storedApiKey);
+        if (storedApiKey != null && (databaseApiKey == null || databaseApiKey.isBlank())) {
+            log.warn("model api key decrypt failed, fallback to environment");
+            databaseApiKey = null;
+        }
+        String apiKey = databaseApiKey != null ? databaseApiKey : nullToEmpty(aiProperties.getApiKey());
+        String apiKeySource = databaseApiKey != null ? "DATABASE"
                 : (!apiKey.isBlank() ? "ENVIRONMENT" : "NONE");
-        return new ModelRuntime(timeoutSeconds, fallback, dailyBudget, model, baseUrl, apiKey, apiKeySource);
+        return new ModelRuntime(enabled, timeoutSeconds, fallback, dailyBudget, model, baseUrl, apiKey,
+                apiKeySource);
     }
 
     public int modelTimeoutSeconds() {
@@ -171,6 +185,7 @@ public class SystemSettingsService {
 
     /** 模型配置的运行时快照：超时、降级与预算保证在合法范围内；模型三件套按数据库覆盖 / 环境变量解析。 */
     public record ModelRuntime(
+            boolean enabled,
             int timeoutSeconds,
             String fallback,
             BigDecimal dailyBudgetCny,
@@ -181,7 +196,7 @@ public class SystemSettingsService {
 
         /** 是否具备发起模型调用的最低配置。 */
         public boolean callable() {
-            return !model.isBlank() && !baseUrl.isBlank() && !apiKey.isBlank();
+            return enabled && !model.isBlank() && !baseUrl.isBlank() && !apiKey.isBlank();
         }
 
         public boolean apiKeyConfigured() {

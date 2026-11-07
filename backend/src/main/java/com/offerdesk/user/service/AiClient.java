@@ -42,12 +42,12 @@ public class AiClient {
 
     /** AI 是否具备实际调用条件。 */
     public boolean available() {
-        return properties.isEnabled() && systemSettingsService.modelRuntime().callable();
+        return systemSettingsService.modelRuntime().callable();
     }
 
-    /** 部署环境是否打开了 AI 总开关。 */
+    /** 当前是否启用 AI（数据库覆盖优先，其次部署环境 AI_ENABLED）。 */
     public boolean enabled() {
-        return properties.isEnabled();
+        return systemSettingsService.modelRuntime().enabled();
     }
 
     /** 当前是否配置了接口密钥（数据库覆盖或部署环境，只返回布尔值）。 */
@@ -76,7 +76,7 @@ public class AiClient {
      */
     public String complete(String systemPrompt, String userPrompt, int maxTokens) {
         SystemSettingsService.ModelRuntime runtime = systemSettingsService.modelRuntime();
-        if (!properties.isEnabled() || !runtime.callable()) {
+        if (!runtime.callable()) {
             throw new AiUnavailableException("AI 未启用或缺少模型 / 接口地址 / api-key 配置");
         }
         int timeoutMs = Math.max(1000, runtime.timeoutSeconds() * 1000);

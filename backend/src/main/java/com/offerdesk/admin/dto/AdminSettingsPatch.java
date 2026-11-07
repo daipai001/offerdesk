@@ -26,6 +26,7 @@ public record AdminSettingsPatch(
 
     @JsonNaming(PropertyNamingStrategies.LowerCamelCaseStrategy.class)
     public record Model(
+            Boolean enabled,
             String modelName,
             String baseUrl,
             String apiKey,

@@ -5,9 +5,11 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 /**
- * 系统设置读取。写入在管理端（admin/mapper/AdminSettingsMapper），这里只读。
+ * 系统设置读取。写入主要在管理端（admin/mapper/AdminSettingsMapper）；
+ * 这里只保留启动时把历史明文密钥迁移为密文的单行更新。
  */
 @Mapper
 public interface SystemSettingsMapper {
@@ -17,6 +19,10 @@ public interface SystemSettingsMapper {
 
     @Select("SELECT setting_value FROM system_settings WHERE setting_key = #{key} LIMIT 1")
     String findValue(@Param("key") String key);
+
+    /** 仅用于启动迁移：把历史明文配置原地替换为密文，不改 updated_by_admin_id。 */
+    @Update("UPDATE system_settings SET setting_value = #{value} WHERE setting_key = #{key}")
+    int updateValue(@Param("key") String key, @Param("value") String value);
 
     /**
      * 加锁读取全部设置行。设置按节整段 JSON 覆盖保存（读改写），

@@ -12,9 +12,9 @@ import com.offerdesk.admin.vo.AdminUserVO;
 import com.offerdesk.admin.vo.AdminUserListVO;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
+import com.offerdesk.common.security.SettingsSecretCipher;
 import com.offerdesk.user.entity.SystemSettingEntity;
 import com.offerdesk.user.mapper.SystemSettingsMapper;
-import com.offerdesk.user.service.AiClient;
 import com.offerdesk.user.service.SystemSettingsService;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -66,17 +66,18 @@ public class AdminSettingsService {
     private final AdminAuditService adminAuditService;
     private final ObjectMapper objectMapper;
     private final SystemSettingsService systemSettingsService;
-    private final AiClient aiClient;
+    private final SettingsSecretCipher settingsSecretCipher;
 
     public AdminSettingsService(SystemSettingsMapper systemSettingsMapper,
             AdminSettingsMapper adminSettingsMapper, AdminAuditService adminAuditService,
-            ObjectMapper objectMapper, SystemSettingsService systemSettingsService, AiClient aiClient) {
+            ObjectMapper objectMapper, SystemSettingsService systemSettingsService,
+            SettingsSecretCipher settingsSecretCipher) {
         this.systemSettingsMapper = systemSettingsMapper;
         this.adminSettingsMapper = adminSettingsMapper;
         this.adminAuditService = adminAuditService;
         this.objectMapper = objectMapper;
         this.systemSettingsService = systemSettingsService;
-        this.aiClient = aiClient;
+        this.settingsSecretCipher = settingsSecretCipher;
     }
 
     /** 读取设置：缺字段用默认值补全，updated_at 取最近一次修改时间。 */
@@ -235,6 +236,12 @@ public class AdminSettingsService {
         // 旧版本的 provider/region 只是展示字段，已从契约移除；保存时顺手清掉。
         target.remove("provider");
         target.remove("region");
+        if (patch.enabled() != null) {
+            if (!patch.enabled().equals(target.get("enabled"))) {
+                changed.add(MODEL_CONFIG_KEY + ".enabled");
+            }
+            target.put("enabled", patch.enabled());
+        }
         if (patch.modelName() != null) {
             applyOptionalText(target, "modelName", patch.modelName(), MAX_MODEL_NAME_LENGTH, changed);
         }
@@ -344,10 +351,13 @@ public class AdminSettingsService {
         if (key.length() > MAX_API_KEY_LENGTH) {
             throw new BizException(ErrorCode.INVALID_PARAM, "api_key 不能超过 " + MAX_API_KEY_LENGTH + " 个字符");
         }
-        if (!key.equals(target.get("apiKey"))) {
+        Object stored = target.get("apiKey");
+        String current = stored instanceof String text ? settingsSecretCipher.decrypt(text) : null;
+        boolean alreadyEncrypted = stored instanceof String text && settingsSecretCipher.isEncrypted(text);
+        if (!key.equals(current) || !alreadyEncrypted) {
             changed.add(MODEL_CONFIG_KEY + ".apiKey");
+            target.put("apiKey", settingsSecretCipher.encrypt(key));
         }
-        target.put("apiKey", key);
     }
 
     private void applyRetention(Map<String, Object> target, AdminSettingsPatch.Retention patch,
@@ -389,10 +399,11 @@ public class AdminSettingsService {
     private AdminSettingsVO toVO(Map<String, Map<String, Object>> sections, OffsetDateTime updatedAt) {
         Map<String, Object> modelSection = sections.get(MODEL_CONFIG_KEY);
         SystemSettingsService.ModelRuntime runtime = systemSettingsService.modelRuntime();
-        boolean enabled = aiClient.enabled();
+        boolean enabled = runtime.enabled();
         return new AdminSettingsVO(
                 AdminSettingsVO.FeatureFlags.from(sections.get(FEATURE_FLAGS_KEY)),
                 new AdminSettingsVO.ModelConfig(
+                        runtime.enabled(),
                         storedText(modelSection, "modelName"),
                         storedText(modelSection, "baseUrl"),
                         runtime.dailyBudgetCny(),

@@ -2502,6 +2502,9 @@
       "ModelConfig": {
         "type": "object",
         "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
           "model_name": {
             "type": "string"
           },
@@ -3552,6 +3555,9 @@
       "Model": {
         "type": "object",
         "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
           "model_name": {
             "type": "string"
           },

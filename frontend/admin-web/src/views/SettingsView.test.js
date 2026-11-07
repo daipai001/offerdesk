@@ -19,7 +19,7 @@ vi.mock('../api/settings', () => ({
       purgeJob: true,
       manualReview: true
     },
-    model: { modelName: '', baseUrl: '', dailyBudgetCny: 200, timeoutSeconds: 20, fallback: 'RULE' },
+    model: { enabled: true, modelName: '', baseUrl: '', dailyBudgetCny: 200, timeoutSeconds: 20, fallback: 'RULE' },
     runtime: {
       aiEnabled: false,
       aiAvailable: false,
