@@ -74,8 +74,8 @@ offerdesk:
     # 新建岗位的默认解析引擎：RULE / AUTO / LLM。AUTO 在 AI 可用时优先 AI。
     mode: ${ANALYZER_MODE:AUTO}
   ai:
-    # AI 只做 JD 抽取和报告解读，不参与匹配打分；未配置密钥时自动走规则引擎
-    enabled: ${AI_ENABLED:false}
+    # AI 只做 JD 抽取和报告解读，不参与匹配打分；默认开启，缺少密钥时自动走规则引擎
+    enabled: ${AI_ENABLED:true}
     # OpenAI 兼容接口地址，DeepSeek 为 https://api.deepseek.com/v1
     base-url: ${AI_BASE_URL:https://api.deepseek.com/v1}
     api-key: ${AI_API_KEY:}

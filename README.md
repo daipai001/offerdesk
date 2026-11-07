@@ -147,11 +147,12 @@ npm run dev
 - `WECHAT_APP_ID`、`WECHAT_APP_SECRET`
 - `WECHAT_MOCK_LOGIN=false`
 - `CORS_ALLOWED_ORIGINS`（浏览器跨域来源，逗号分隔，支持 `https://*.example.com`；生产只填实际域名，不要用 `*`）
-- `AI_API_KEY`、`AI_VISION_API_KEY`（按需）
+- `AI_API_KEY`、`AI_VISION_API_KEY`（按需；AI 默认开启，缺少密钥时自动走规则引擎）
 
 注意：
 
 - `application-local.yml` 是本地文件，不要提交；如果密钥曾经出现在共享目录或构建产物中，请立即轮换。
+- 新部署环境如需复用当前模型密钥，把本地 `backend/config/application-local.yml` 里的 `offerdesk.ai.api-key` 配置到目标环境的 `AI_API_KEY`，不要把真实密钥写进仓库。
 - `mvn package` 已排除 `application-local.yml`，不要把旧 `target` 目录直接分发。
 - 生产必须使用 HTTPS，并在微信后台配置合法域名。
 

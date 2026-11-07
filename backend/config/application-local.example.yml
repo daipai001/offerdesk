@@ -19,7 +19,7 @@ offerdesk:
       # 仅本地调试/自动化验证时打开（会把验证码答案一并返回）；生产必须 false
       debug-code: false
   ai:
-    enabled: false
+    enabled: true
     base-url: https://api.deepseek.com/v1
     api-key: ""
     model: deepseek-chat
