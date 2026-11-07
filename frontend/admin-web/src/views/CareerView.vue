@@ -1020,21 +1020,24 @@ h3 {
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 390px;
-  gap: 16px;
-  align-items: start;
+  gap: 20px;
+  align-items: stretch;
 }
 
 .layout > * {
   min-width: 0;
+  height: clamp(540px, calc(100vh - 190px), 780px);
 }
 
 .list-card {
   padding: 0;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .list-head {
-  padding: 18px 20px 14px;
+  padding: 20px 24px 16px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1044,7 +1047,9 @@ h3 {
 }
 
 .table-wrap {
-  overflow-x: auto;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 table {
@@ -1055,7 +1060,7 @@ table {
 
 th,
 td {
-  padding: 12px 14px;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: middle;
@@ -1130,8 +1135,8 @@ td.num {
 .detail-card {
   position: sticky;
   top: 16px;
-  min-height: 220px;
-  max-height: calc(100vh - 32px);
+  min-height: 0;
+  max-height: none;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
