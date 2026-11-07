@@ -1,165 +1,295 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { Coin, Tickets, Timer, TrendCharts, User, UserFilled } from '@element-plus/icons-vue'
 import { getOverview } from '../api/overview'
 
 /**
  * 运营总览 —— 数据大屏。
  *
- * 数据来自 GET /admin/overview（六个 KPI、告警、按天解析趋势、失败分布）。
- * 版面按「一块画布 + 三条区域」组织：指标带、趋势区、状态栏整行；
- * 面板全部去掉卡片外框，只用发丝线和留白分隔，图表用内联 SVG 绘制。
+ * 版面只保留能形成判断的内容：核心指标、解析趋势、失败原因。
+ * 后端按天返回的解析趋势在缺失日期上补 0，成功率只在有解析的日期连线，
+ * 避免像旧版一样把 11-02 和 11-06 挤在一起。
  */
-const TILES = [
-  { key: 'active_users', label: '活跃用户', note: '区间内有过更新' },
-  { key: 'new_users', label: '新增用户', note: '区间内新注册' },
-  { key: 'p95_latency_seconds', label: 'P95 延迟', unit: 's', note: '解析耗时' },
-  { key: 'model_cost_cny', label: '模型成本', unit: '元', note: '区间内合计' },
-  { key: 'pending_requests', label: '待处理工单', note: '导出 + 删除' }
-]
+const DAY_MS = 86400000
+const RANGE_PRESETS = [7, 30, 90]
 const ALERT_TEXT = { info: '提示', warn: '注意', bad: '严重' }
+const ERROR_LABELS = {
+  RATE_LIMIT: '请求限流',
+  TIMEOUT: '解析超时',
+  TIMEOUT_ERROR: '解析超时',
+  PARSE_ERROR: '解析失败',
+  MODEL_ERROR: '模型异常',
+  NETWORK: '网络异常',
+  UNKNOWN: '未知错误'
+}
+
+const TILES = [
+  { key: 'active_users', label: '活跃用户', note: '区间内有过更新', icon: User },
+  { key: 'new_users', label: '新增用户', note: '区间内新注册', icon: UserFilled },
+  { key: 'p95_latency_seconds', label: 'P95 延迟', note: '解析耗时分位', icon: Timer },
+  { key: 'model_cost_cny', label: '模型成本', note: '区间内合计', icon: Coin },
+  { key: 'pending_requests', label: '待处理工单', note: '导出 + 删除', icon: Tickets }
+]
+
+const RING_RADIUS = 52
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS
 
 function isoDate(date) {
   const pad = (value) => String(value).padStart(2, '0')
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`
 }
 
+function parseIso(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '')
+  if (!match) return null
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+function fmtClock(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleTimeString('zh-CN', { hour12: false })
+}
+
+function niceMax(value) {
+  if (value <= 4) return 4
+  const power = 10 ** Math.floor(Math.log10(value))
+  const ratio = value / power
+  const nice = ratio <= 1 ? 1 : ratio <= 2 ? 2 : ratio <= 5 ? 5 : 10
+  return nice * power
+}
+
 const today = new Date()
 const defaultTo = isoDate(today)
-const defaultFrom = isoDate(new Date(today.getTime() - 6 * 24 * 3600 * 1000))
+const defaultFrom = isoDate(new Date(today.getTime() - 6 * DAY_MS))
 
 const filters = reactive({ from: defaultFrom, to: defaultTo })
+const applied = reactive({ from: defaultFrom, to: defaultTo })
+const activePreset = ref(7)
 const data = ref(null)
 const loading = ref(false)
 const error = ref('')
+const hovered = ref(null)
 
+const kpis = computed(() => data.value?.kpis || {})
 const trend = computed(() => data.value?.parse_trend || [])
-const alerts = computed(() => data.value?.alerts || [])
 const failures = computed(() => data.value?.error_distribution || [])
-const maxFailure = computed(() =>
-  Math.max(1, ...failures.value.map((bucket) => Number(bucket.count) || 0))
+const alerts = computed(() => data.value?.alerts || [])
+const meaningfulAlerts = computed(() =>
+  alerts.value.filter((alert) => !(alert.level === 'info' && alert.title === '运行正常'))
 )
-/** 区间内有解析记录时，成功率与 P95 才成立；否则后端给 0，展示成 0% 会误导。 */
 const hasParseData = computed(() => trend.value.length > 0)
 
-const totalParses = computed(() =>
-  trend.value.reduce((sum, point) => sum + (Number(point.count) || 0), 0)
-)
+/** 把后端稀疏的按天数据补齐成连续日期，图表才能保持真实时间间隔。 */
+const daySeries = computed(() => {
+  const from = parseIso(applied.from)
+  const to = parseIso(applied.to)
+  if (!from || !to || from > to) return []
+  const days = Math.min(90, Math.round((to - from) / DAY_MS) + 1)
+  const byDate = new Map(trend.value.map((point) => [point.date, point]))
+  return Array.from({ length: days }, (_, index) => {
+    const date = new Date(from.getTime() + index * DAY_MS)
+    const key = isoDate(date)
+    const point = byDate.get(key)
+    return {
+      date: key,
+      label: key.slice(5),
+      count: point ? Number(point.count) || 0 : 0,
+      rate: point ? Number(point.success_rate) : null,
+      hasData: Boolean(point)
+    }
+  })
+})
+
+const totalParses = computed(() => daySeries.value.reduce((sum, point) => sum + point.count, 0))
 const okParses = computed(() =>
-  Math.round(trend.value.reduce((sum, point) => sum + (Number(point.success_rate) || 0) * (Number(point.count) || 0), 0))
+  Math.round(
+    trend.value.reduce(
+      (sum, point) => sum + (Number(point.success_rate) || 0) * (Number(point.count) || 0),
+      0
+    )
+  )
 )
 const failParses = computed(() => Math.max(0, totalParses.value - okParses.value))
+const failRateText = computed(() => {
+  if (totalParses.value <= 0) return '—'
+  return `${((failParses.value / totalParses.value) * 100).toFixed(1)}%`
+})
 const ratePercent = computed(() => {
-  const rate = data.value?.kpis?.parse_success_rate
+  const rate = kpis.value.parse_success_rate
   if (!hasParseData.value || rate === null || rate === undefined) return null
   return Number(rate) * 100
 })
-const heroRateText = computed(() => (ratePercent.value === null ? '—' : `${ratePercent.value.toFixed(1)}%`))
+const rateText = computed(() => (ratePercent.value === null ? '—' : `${ratePercent.value.toFixed(1)}%`))
+const ringDash = computed(() => {
+  const percent = ratePercent.value === null ? 0 : Math.min(100, Math.max(0, ratePercent.value))
+  return `${(RING_LENGTH * percent) / 100} ${RING_LENGTH}`
+})
 
-function fmtTime(value) {
-  if (!value) return ''
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
-}
-
-function shortDate(value) {
-  return String(value || '').slice(5)
-}
+const status = computed(() => {
+  if (loading.value) return { text: '统计中', tone: 'muted' }
+  if (!data.value) return { text: '待统计', tone: 'muted' }
+  if (meaningfulAlerts.value.length) {
+    const bad = meaningfulAlerts.value.some((alert) => alert.level === 'bad')
+    return { text: `${meaningfulAlerts.value.length} 项异常`, tone: bad ? 'bad' : 'warn' }
+  }
+  return { text: '运行正常', tone: 'ok' }
+})
+const generatedText = computed(() => (data.value?.generated_at ? fmtClock(data.value.generated_at) : '—'))
 
 function kpiValue(card) {
-  const kpis = data.value?.kpis
-  if (!kpis) return '—'
-  const raw = kpis[card.key]
+  const raw = kpis.value[card.key]
   if (raw === null || raw === undefined) return '—'
   if (card.key === 'p95_latency_seconds' && !hasParseData.value) return '—'
   if (card.key === 'model_cost_cny') return `¥${Number(raw).toFixed(2)}`
-  if (card.key === 'p95_latency_seconds') return `${Number(raw).toFixed(2)}${card.unit || ''}`
-  return `${Number(raw)}${card.unit || ''}`
+  if (card.key === 'p95_latency_seconds') return `${Number(raw).toFixed(2)}s`
+  return Number(raw).toLocaleString('zh-CN')
 }
 
 function kpiNote(card) {
   if (card.key === 'p95_latency_seconds' && !hasParseData.value) return '区间内无解析'
+  if (card.key === 'pending_requests' && Number(kpis.value.pending_requests || 0) === 0) return '当前无积压'
   return card.note
 }
 
-/**
- * 趋势图几何：逻辑宽 720，分上下两条带 —— 上带画成功率折线（自适应区间），
- * 下带画次数柱。两条带分开，避免两条序列在同一条基线上互相压住。
- */
-const chart = computed(() => {
-  const W = 720
-  const H = 260
-  const rateTop = 12
-  const rateBottom = 76
-  const barTop = 100
-  const barBottom = 244
-  const points = trend.value
+function failureLabel(label) {
+  return ERROR_LABELS[label] || label || '未知错误'
+}
 
-  if (!points.length) {
-    return {
-      W,
-      H,
-      barBottom,
-      gridLines: [0.33, 0.66].map((ratio) => barTop + (barBottom - barTop) * ratio),
-      bars: [],
-      rateLine: '',
-      areaPath: '',
-      hasData: false
-    }
+function failurePercent(count) {
+  if (failParses.value <= 0) return 0
+  return Math.max(4, Math.round((Number(count) / failParses.value) * 100))
+}
+
+/** 图表几何：柱状图看解析量，折线看成功率；缺失日期不连线。 */
+const chart = computed(() => {
+  const W = 960
+  const H = 340
+  const pad = { top: 24, right: 52, bottom: 34, left: 48 }
+  const plotW = W - pad.left - pad.right
+  const plotH = H - pad.top - pad.bottom
+  const series = daySeries.value
+  const n = series.length
+  if (!n) {
+    return { W, H, pad, plotW, plotH, bars: [], grid: [], lines: [], xTicks: [], hasData: false }
   }
 
-  const n = points.length
-  const barW = Math.max(7, Math.min(26, (W / n) * 0.42))
-  const xOf = (i) => (n === 1 ? W / 2 : ((W - barW) * i) / (n - 1) + barW / 2)
+  const maxCount = Math.max(0, ...series.map((point) => point.count))
+  const yMax = niceMax(maxCount)
+  const xOf = (index) => (n === 1 ? pad.left + plotW / 2 : pad.left + (plotW * index) / (n - 1))
+  const yCount = (value) => pad.top + plotH - (value / yMax) * plotH
+  const yRate = (value) => pad.top + plotH - value * plotH
+  const slot = n === 1 ? plotW : plotW / n
+  const barW = Math.max(3, Math.min(26, slot * 0.42))
 
-  const maxCount = Math.max(1, ...points.map((point) => Number(point.count) || 0))
-  const bars = points.map((point, i) => {
-    const h = ((Number(point.count) || 0) / maxCount) * (barBottom - barTop)
+  const bars = series.map((point, index) => {
+    const cx = xOf(index)
+    const top = yCount(point.count)
+    const rateY = point.rate === null || !point.hasData ? null : yRate(point.rate)
     return {
-      key: point.date,
-      x: xOf(i) - barW / 2,
-      y: barBottom - h,
+      ...point,
+      x: cx - barW / 2,
+      y: top,
       w: barW,
-      h,
-      delay: i * 40
+      h: Math.max(0, pad.top + plotH - top),
+      cx,
+      rateY,
+      ratePct: rateY === null ? null : (rateY / H) * 100,
+      hitX: cx - slot / 2,
+      hitW: slot,
+      xPct: (cx / W) * 100,
+      tipY: (Math.max(72, Math.min(top, rateY ?? top)) / H) * 100,
+      delay: Math.min(index * 12, 280)
     }
   })
 
-  const rates = points.map((point) => Number(point.success_rate) || 0)
-  const lo = Math.max(0, Math.min(...rates) - 0.04)
-  const hi = 1
-  const yRate = (rate) => rateBottom - ((rate - lo) / (hi - lo || 1)) * (rateBottom - rateTop)
-  const ratePoints = points.map((point, i) => ({ x: xOf(i), y: yRate(Number(point.success_rate) || 0) }))
-  const rateLine = ratePoints.map((point) => `${point.x},${point.y}`).join(' ')
-  const areaPath = `M ${ratePoints[0].x},${rateBottom} L ${ratePoints.map((p) => `${p.x},${p.y}`).join(' L ')} L ${ratePoints[ratePoints.length - 1].x},${rateBottom} Z`
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((ratio) => ({
+    y: pad.top + plotH * ratio,
+    count: Math.round(yMax * (1 - ratio)),
+    rate: `${Math.round((1 - ratio) * 100)}%`
+  }))
+
+  const segments = []
+  let current = []
+  series.forEach((point, index) => {
+    if (point.rate === null || !point.hasData) {
+      if (current.length) {
+        segments.push(current)
+        current = []
+      }
+    } else {
+      current.push({ x: xOf(index), y: yRate(point.rate) })
+    }
+  })
+  if (current.length) segments.push(current)
+
+  const lines = segments
+    .filter((segment) => segment.length > 1)
+    .map((segment) => segment.map((point) => `${point.x},${point.y}`).join(' '))
+
+  const tickStep = n <= 12 ? 1 : Math.ceil(n / 7)
+  const xTicks = series
+    .map((point, index) => ({ ...point, xPct: (xOf(index) / W) * 100 }))
+    .filter((_, index) => index % tickStep === 0 || index === n - 1)
 
   return {
     W,
     H,
-    barBottom,
-    gridLines: [0.33, 0.66].map((ratio) => barTop + (barBottom - barTop) * ratio),
+    pad,
+    plotW,
+    plotH,
     bars,
-    rateLine,
-    areaPath,
-    hasData: true
+    grid,
+    lines,
+    xTicks,
+    hasData: trend.value.length > 0
   }
 })
 
+function setPreset(days) {
+  const to = new Date()
+  const from = new Date(to.getTime() - (days - 1) * DAY_MS)
+  filters.from = isoDate(from)
+  filters.to = isoDate(to)
+  activePreset.value = days
+  load()
+}
+
+function applyCustom() {
+  activePreset.value = 0
+  load()
+}
+
 async function load() {
+  const from = parseIso(filters.from)
+  const to = parseIso(filters.to)
+  if (!from || !to) {
+    error.value = '请选择有效的日期范围'
+    return
+  }
+  if (from > to) {
+    error.value = '开始日期不能晚于结束日期'
+    return
+  }
+  const days = Math.round((to - from) / DAY_MS) + 1
+  if (days > 90) {
+    error.value = '单次最多查询 90 天'
+    return
+  }
+
   loading.value = true
   error.value = ''
+  hovered.value = null
   try {
-    data.value = await getOverview({ ...filters })
+    data.value = await getOverview({ from: filters.from, to: filters.to })
+    applied.from = filters.from
+    applied.to = filters.to
   } catch (err) {
     error.value = err.message
   } finally {
     loading.value = false
   }
-}
-
-function resetRange() {
-  filters.from = defaultFrom
-  filters.to = defaultTo
-  load()
 }
 
 onMounted(load)
@@ -169,174 +299,271 @@ onMounted(load)
   <div class="wall">
     <header class="wall-bar">
       <div class="wall-id">
-        <span class="live"></span>
-        <span class="mono">OPERATIONS WALL</span>
-        <span class="wall-sep">/</span>
-        <span class="wall-range mono">{{ filters.from }} → {{ filters.to }}</span>
+        <span class="live" :class="`live--${status.tone}`"></span>
+        <span class="eyebrow mono">OPERATIONS / OVERVIEW</span>
+        <span class="status-pill" :class="`status-pill--${status.tone}`">
+          <i></i>{{ status.text }}
+        </span>
       </div>
-      <form class="wall-actions" @submit.prevent="load">
-        <input v-model="filters.from" class="ctl" type="date" />
-        <input v-model="filters.to" class="ctl" type="date" />
-        <button class="ctl ctl--solid" type="submit" :disabled="loading">
-          {{ loading ? '统计中' : '查询' }}
+
+      <div class="wall-actions">
+        <span class="updated mono">更新于 {{ generatedText }}</span>
+        <div class="range-group" role="group" aria-label="快捷时间范围">
+          <button
+            v-for="days in RANGE_PRESETS"
+            :key="days"
+            class="range-chip"
+            :class="{ 'range-chip--active': activePreset === days }"
+            type="button"
+            :disabled="loading"
+            @click="setPreset(days)"
+          >
+            {{ days }}D
+          </button>
+        </div>
+        <div class="date-range">
+          <input v-model="filters.from" class="date-input mono" type="date" aria-label="开始日期" />
+          <span class="range-arrow">→</span>
+          <input v-model="filters.to" class="date-input mono" type="date" aria-label="结束日期" />
+        </div>
+        <button class="apply-btn" type="button" :disabled="loading" @click="applyCustom">
+          {{ loading ? '统计中' : '应用' }}
         </button>
-        <button class="ctl ctl--ghost" type="button" :disabled="loading" @click="resetRange">
-          最近 7 天
-        </button>
-      </form>
+      </div>
     </header>
 
     <p v-if="error" class="wall-error">{{ error }}</p>
 
+    <section v-if="meaningfulAlerts.length" class="alert-strip">
+      <article
+        v-for="(alert, index) in meaningfulAlerts"
+        :key="index"
+        class="alert-item"
+        :class="`alert-item--${alert.level}`"
+      >
+        <span class="alert-level">{{ ALERT_TEXT[alert.level] || alert.level }}</span>
+        <div class="alert-copy">
+          <strong>{{ alert.title }}</strong>
+          <small>{{ alert.detail }}</small>
+        </div>
+        <router-link v-if="alert.target" class="alert-link" :to="alert.target">处理 →</router-link>
+      </article>
+    </section>
+
     <section class="metrics">
-      <article class="hero">
-        <span class="kicker">解析成功率</span>
-        <div class="hero-line">
-          <strong class="hero-value">{{ heroRateText }}</strong>
-          <span class="hero-scope">区间内</span>
+      <article class="hero-card">
+        <div class="hero-ring">
+          <svg viewBox="0 0 132 132" aria-hidden="true">
+            <circle class="ring-track" cx="66" cy="66" :r="RING_RADIUS" />
+            <circle class="ring-value" cx="66" cy="66" :r="RING_RADIUS" :stroke-dasharray="ringDash" />
+          </svg>
+          <div class="ring-center">
+            <strong>{{ rateText }}</strong>
+            <span>成功率</span>
+          </div>
         </div>
-        <div class="hero-rail">
-          <i :style="{ width: `${ratePercent === null ? 0 : Math.min(100, ratePercent)}%` }"></i>
-        </div>
-        <div class="hero-split">
-          <span>成功 <b class="mono">{{ hasParseData ? okParses : '—' }}</b></span>
-          <span>失败 <b class="mono">{{ hasParseData ? failParses : '—' }}</b></span>
-          <span class="hero-total mono">共 {{ totalParses }} 次</span>
+        <div class="hero-copy">
+          <span class="kicker"><el-icon><TrendCharts /></el-icon> 解析成功率</span>
+          <div class="hero-stats">
+            <div><b class="mono">{{ hasParseData ? okParses : '—' }}</b><small>成功</small></div>
+            <div><b class="mono">{{ hasParseData ? failParses : '—' }}</b><small>失败</small></div>
+            <div><b class="mono">{{ hasParseData ? totalParses : '—' }}</b><small>总计</small></div>
+          </div>
+          <span class="hero-note">
+            {{ hasParseData ? `区间内共 ${totalParses} 次解析` : '区间内无解析记录' }}
+          </span>
         </div>
       </article>
 
-      <article v-for="card in TILES" :key="card.key" class="metric">
-        <span class="kicker">{{ card.label }}</span>
+      <article v-for="card in TILES" :key="card.key" class="metric-card">
+        <div class="metric-top">
+          <span class="kicker">{{ card.label }}</span>
+          <el-icon class="metric-icon"><component :is="card.icon" /></el-icon>
+        </div>
         <strong class="metric-value">{{ kpiValue(card) }}</strong>
         <span class="metric-note">{{ kpiNote(card) }}</span>
       </article>
     </section>
 
-    <section class="stage">
-      <div class="plot">
-        <header class="plot-head">
-          <h2>解析趋势</h2>
+    <section class="dashboard">
+      <article class="panel chart-panel">
+        <header class="panel-head">
+          <div>
+            <span class="kicker">PARSE VOLUME / SUCCESS RATE</span>
+            <h2>解析趋势</h2>
+          </div>
           <div class="legend">
-            <span class="legend-item"><i class="legend-bar"></i>次数</span>
-            <span class="legend-item"><i class="legend-line"></i>成功率</span>
+            <span><i class="legend-bar"></i>解析量</span>
+            <span><i class="legend-line"></i>成功率</span>
           </div>
         </header>
-        <div class="chart-wrap">
-          <svg class="chart" :viewBox="`0 0 ${chart.W} ${chart.H}`" preserveAspectRatio="none">
+
+        <div class="chart-shell" @mouseleave="hovered = null">
+          <svg class="chart" :viewBox="`0 0 ${chart.W} ${chart.H}`" preserveAspectRatio="none" role="img" aria-label="解析趋势图">
             <defs>
-              <linearGradient id="rateFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#3ddc84" stop-opacity="0.28" />
-                <stop offset="100%" stop-color="#3ddc84" stop-opacity="0" />
+              <linearGradient id="barFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#3ddc84" stop-opacity="0.72" />
+                <stop offset="100%" stop-color="#3ddc84" stop-opacity="0.1" />
               </linearGradient>
+              <filter id="lineGlow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="3" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
             </defs>
-            <line
-              v-for="(y, index) in chart.gridLines"
-              :key="`g${index}`"
-              class="chart-grid"
-              x1="0"
-              :y1="y"
-              :x2="chart.W"
-              :y2="y"
-            />
-            <line class="chart-base" x1="0" :y1="chart.barBottom" :x2="chart.W" :y2="chart.barBottom" />
-            <rect
-              v-for="bar in chart.bars"
-              :key="bar.key"
-              class="chart-bar"
-              :x="bar.x"
-              :y="bar.y"
-              :width="bar.w"
-              :height="bar.h"
-              rx="2"
-              :style="{ animationDelay: `${bar.delay}ms` }"
-            />
-            <path v-if="chart.hasData" class="chart-area" :d="chart.areaPath" />
-            <polyline v-if="chart.hasData" class="chart-rate" :points="chart.rateLine" />
+
+            <g class="chart-grid">
+              <line
+                v-for="(line, index) in chart.grid"
+                :key="`grid-${index}`"
+                :x1="chart.pad.left"
+                :y1="line.y"
+                :x2="chart.W - chart.pad.right"
+                :y2="line.y"
+              />
+            </g>
+
+            <g class="chart-bars">
+              <rect
+                v-for="bar in chart.bars"
+                :key="`bar-${bar.date}`"
+                :x="bar.x"
+                :y="bar.y"
+                :width="bar.w"
+                :height="bar.h"
+                rx="3"
+                :style="{ animationDelay: `${bar.delay}ms` }"
+              />
+            </g>
+
+            <g class="chart-lines">
+              <polyline v-for="(line, index) in chart.lines" :key="`line-${index}`" :points="line" />
+            </g>
+
+            <g class="chart-hits">
+              <rect
+                v-for="bar in chart.bars"
+                :key="`hit-${bar.date}`"
+                :x="bar.hitX"
+                :y="chart.pad.top"
+                :width="bar.hitW"
+                :height="chart.plotH"
+                @mouseenter="hovered = bar"
+              />
+            </g>
           </svg>
+
+          <div class="y-axis y-axis--left">
+            <span v-for="(line, index) in chart.grid" :key="`yl-${index}`" :style="{ top: `${(line.y / chart.H) * 100}%` }">
+              {{ line.count }}
+            </span>
+          </div>
+          <div class="y-axis y-axis--right">
+            <span v-for="(line, index) in chart.grid" :key="`yr-${index}`" :style="{ top: `${(line.y / chart.H) * 100}%` }">
+              {{ line.rate }}
+            </span>
+          </div>
+          <div class="x-axis">
+            <span v-for="tick in chart.xTicks" :key="tick.date" :style="{ left: `${tick.xPct}%` }">
+              {{ tick.label }}
+            </span>
+          </div>
+
+          <span
+            v-for="point in chart.bars.filter((bar) => bar.ratePct !== null)"
+            :key="`point-${point.date}`"
+            class="chart-point"
+            :style="{ left: `${point.xPct}%`, top: `${point.ratePct}%` }"
+            @mouseenter="hovered = point"
+          ></span>
+
+          <div
+            v-if="hovered"
+            class="chart-tip"
+            :style="{ left: `${hovered.xPct}%`, top: `${hovered.tipY}%` }"
+          >
+            <strong>{{ hovered.date }}</strong>
+            <span>{{ hovered.count }} 次解析</span>
+            <span v-if="hovered.rate !== null">成功率 {{ (hovered.rate * 100).toFixed(1) }}%</span>
+            <span v-else>当日无解析</span>
+          </div>
+
           <p v-if="!chart.hasData" class="chart-empty">区间内没有解析记录</p>
         </div>
-        <div class="axis">
-          <span v-for="point in trend" :key="point.date" class="mono">{{ shortDate(point.date) }}</span>
+      </article>
+
+      <aside class="panel fail-panel">
+        <header class="panel-head">
+          <div>
+            <span class="kicker">ERROR MIX</span>
+            <h2>失败原因</h2>
+          </div>
+          <span class="panel-count mono">{{ failParses }} 次</span>
+        </header>
+
+        <div class="fail-summary">
+          <div><strong>{{ failRateText }}</strong><span>失败率</span></div>
+          <div><strong>{{ failParses }}</strong><span>失败次数</span></div>
+          <div><strong>{{ failures.length }}</strong><span>错误类型</span></div>
         </div>
-      </div>
 
-      <aside class="rail">
-        <section class="rail-block">
-          <header class="rail-head">
-            <h3>告警</h3>
-            <span class="rail-count mono">{{ alerts.length }}</span>
-          </header>
-          <ul v-if="alerts.length" class="alerts">
-            <li v-for="(alert, index) in alerts" :key="index" class="alert-row" :class="`alert-row--${alert.level}`">
-              <span class="alert-dot"></span>
-              <div class="alert-body">
-                <div class="alert-top">
-                  <strong>{{ alert.title }}</strong>
-                  <em class="mono">{{ ALERT_TEXT[alert.level] || alert.level }}</em>
-                </div>
-                <small>{{ alert.detail }}</small>
-              </div>
-              <router-link v-if="alert.target" class="alert-link" :to="alert.target">处理 →</router-link>
-            </li>
-          </ul>
-          <p v-else class="empty">当前没有告警。</p>
-        </section>
+        <ul v-if="failures.length" class="fail-list">
+          <li v-for="bucket in failures" :key="bucket.label" class="fail-row">
+            <div class="fail-top">
+              <span>{{ failureLabel(bucket.label) }}</span>
+              <b class="mono">{{ bucket.count }}</b>
+            </div>
+            <span class="fail-track">
+              <i :style="{ width: `${failurePercent(bucket.count)}%` }"></i>
+            </span>
+          </li>
+        </ul>
 
-        <section class="rail-block rail-block--fail">
-          <header class="rail-head">
-            <h3>失败分布</h3>
-            <span class="rail-count mono">{{ failParses }} 次</span>
-          </header>
-          <ul v-if="failures.length" class="fails">
-            <li v-for="bucket in failures" :key="bucket.label" class="fail">
-              <span class="fail-label mono">{{ bucket.label }}</span>
-              <span class="fail-track">
-                <i :style="{ width: `${Math.max(5, Math.round((Number(bucket.count) / maxFailure) * 100))}%` }"></i>
-              </span>
-              <span class="fail-count mono">{{ bucket.count }}</span>
-            </li>
-          </ul>
-          <p v-else class="empty">区间内没有解析失败记录。</p>
-        </section>
+        <div v-else class="fail-empty">
+          <span class="ok-mark">✓</span>
+          <strong>没有失败记录</strong>
+          <small>{{ hasParseData ? '当前区间内解析全部成功' : '当前区间内没有解析记录' }}</small>
+        </div>
+
+        <p class="fail-note">失败率 = 失败次数 / 区间解析总数；最多展示 5 类错误。</p>
       </aside>
     </section>
-
-    <footer class="wall-foot">
-      <span>{{ hasParseData ? `区间内共 ${totalParses} 次解析` : '区间内无解析记录' }}</span>
-      <span class="mono">生成于 {{ data ? fmtTime(data.generated_at) : '—' }}</span>
-    </footer>
   </div>
 </template>
 
 <style scoped>
 .wall {
-  --hairline: rgba(255, 255, 255, 0.09);
-  --ink: #e9eeec;
-  --ink-dim: rgba(233, 238, 236, 0.55);
-  --ink-faint: rgba(233, 238, 236, 0.34);
+  --hairline: rgba(255, 255, 255, 0.08);
+  --ink: #e9efec;
+  --ink-dim: rgba(233, 239, 236, 0.58);
+  --ink-faint: rgba(233, 239, 236, 0.34);
   --accent: #3ddc84;
 
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  /* 顶栏 64px + 内容区上下内边距 48px，让大屏铺满可视区域 */
+  gap: 12px;
   min-height: calc(100vh - 112px);
-  padding: 18px 20px 14px;
+  padding: 16px 18px;
   border-radius: 14px;
   background:
-    radial-gradient(900px 380px at 10% -18%, rgba(61, 220, 132, 0.07), transparent 60%),
-    linear-gradient(rgba(255, 255, 255, 0.016) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.016) 1px, transparent 1px),
-    #0a0d0c;
-  background-size: auto, 64px 64px, 64px 64px, auto;
+    radial-gradient(720px 360px at 8% -18%, rgba(61, 220, 132, 0.08), transparent 60%),
+    radial-gradient(560px 280px at 100% 0%, rgba(61, 220, 132, 0.035), transparent 55%),
+    linear-gradient(rgba(255, 255, 255, 0.014) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.014) 1px, transparent 1px),
+    #080b0a;
+  background-size: auto, auto, 56px 56px, 56px 56px, auto;
   color: var(--ink);
 }
+
+/* ---------------- 顶栏 ---------------- */
 
 .wall-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   flex-wrap: wrap;
 }
 
@@ -344,216 +571,455 @@ onMounted(load)
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  color: var(--ink-faint);
+  min-width: 0;
 }
 
 .live {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 3px rgba(61, 220, 132, 0.14);
+  box-shadow: 0 0 0 4px rgba(61, 220, 132, 0.12);
 }
 
-.wall-sep {
-  opacity: 0.35;
+.live--warn {
+  background: #f5b544;
+  box-shadow: 0 0 0 4px rgba(245, 181, 68, 0.12);
 }
 
-.wall-range {
-  letter-spacing: 0;
+.live--bad {
+  background: #ff5c5c;
+  box-shadow: 0 0 0 4px rgba(255, 92, 92, 0.12);
+}
+
+.live--muted {
+  background: var(--ink-faint);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.04);
+}
+
+.eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--ink-faint);
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  font-size: 11px;
   color: var(--ink-dim);
+}
+
+.status-pill i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-pill--ok {
+  border-color: rgba(61, 220, 132, 0.25);
+  background: rgba(61, 220, 132, 0.07);
+  color: #6fe3a1;
+}
+
+.status-pill--warn {
+  border-color: rgba(245, 181, 68, 0.25);
+  background: rgba(245, 181, 68, 0.07);
+  color: #f5c36f;
+}
+
+.status-pill--bad {
+  border-color: rgba(255, 92, 92, 0.25);
+  background: rgba(255, 92, 92, 0.07);
+  color: #ff8f8f;
+}
+
+.status-pill--muted {
+  color: var(--ink-faint);
 }
 
 .wall-actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
-.ctl {
+.updated {
+  font-size: 10px;
+  color: var(--ink-faint);
+}
+
+.range-group {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--hairline);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.range-chip {
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.range-chip:hover {
+  color: var(--ink-dim);
+}
+
+.range-chip--active {
+  background: rgba(61, 220, 132, 0.12);
+  color: var(--accent);
+}
+
+.range-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.date-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.date-input {
   height: 30px;
-  padding: 0 11px;
+  padding: 0 8px;
   border: 1px solid var(--hairline);
   border-radius: 6px;
   background: transparent;
   color: var(--ink);
-  font-size: 12px;
+  font-size: 11px;
   color-scheme: dark;
 }
 
-.ctl:focus {
+.date-input:focus {
   outline: none;
-  border-color: rgba(61, 220, 132, 0.6);
+  border-color: rgba(61, 220, 132, 0.5);
 }
 
-.ctl--solid {
+.range-arrow {
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+
+.apply-btn {
+  height: 30px;
+  padding: 0 13px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
   background: var(--accent);
-  border-color: var(--accent);
-  color: #06281a;
+  color: #052817;
+  font-size: 12px;
   font-weight: 600;
 }
 
-.ctl--ghost {
-  color: var(--ink-dim);
-}
-
-.ctl:disabled {
+.apply-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
 .wall-error {
   margin: 0;
-  padding: 10px 12px;
+  padding: 9px 12px;
   border-left: 2px solid #ff5c5c;
-  background: rgba(255, 92, 92, 0.09);
+  background: rgba(255, 92, 92, 0.08);
   color: #ff9b9b;
-  font-size: 13px;
+  font-size: 12px;
 }
 
-/* ---------------- 指标带 ---------------- */
+/* ---------------- 告警条 ---------------- */
 
-.metrics {
+.alert-strip {
   display: grid;
-  grid-template-columns: minmax(230px, 1fr) repeat(5, minmax(0, 0.86fr));
-  border-top: 1px solid var(--hairline);
-  border-bottom: 1px solid var(--hairline);
+  gap: 6px;
 }
 
-.hero,
-.metric {
-  padding: 14px 16px 12px;
-  border-left: 1px solid var(--hairline);
+.alert-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid rgba(245, 181, 68, 0.18);
+  border-radius: 9px;
+  background: rgba(245, 181, 68, 0.05);
 }
 
-.hero {
-  border-left: 0;
+.alert-item--bad {
+  border-color: rgba(255, 92, 92, 0.22);
+  background: rgba(255, 92, 92, 0.06);
 }
 
-.kicker {
-  display: block;
+.alert-level {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink-dim);
   font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
 }
 
-.hero-line {
+.alert-copy {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin-top: 2px;
+  min-width: 0;
 }
 
-.hero-value {
-  font-size: 40px;
-  line-height: 46px;
+.alert-copy strong {
+  font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.alert-copy small {
+  overflow: hidden;
+  color: var(--ink-dim);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alert-link {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* ---------------- 指标 ---------------- */
+
+.metrics {
+  display: grid;
+  grid-template-columns: minmax(280px, 2fr) repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hero-card,
+.metric-card {
+  border: 1px solid var(--hairline);
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+.hero-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+}
+
+.hero-ring {
+  position: relative;
+  flex: 0 0 104px;
+  width: 104px;
+  height: 104px;
+}
+
+.hero-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: 8;
+}
+
+.ring-value {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 8;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(61, 220, 132, 0.28));
+  transition: stroke-dasharray 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.ring-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+
+.ring-center strong {
+  font-size: 23px;
+  line-height: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
+}
+
+.ring-center span {
+  color: var(--ink-faint);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.hero-copy {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-faint);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hero-stats {
+  display: flex;
+  gap: 10px;
+}
+
+.hero-stats div {
+  display: grid;
+  gap: 1px;
+}
+
+.hero-stats b {
+  font-size: 17px;
+  line-height: 21px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.hero-scope {
-  font-size: 11px;
+.hero-stats small {
   color: var(--ink-faint);
+  font-size: 10px;
 }
 
-.hero-rail {
-  height: 3px;
-  margin: 8px 0 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
+.hero-note {
   overflow: hidden;
-}
-
-.hero-rail i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--accent);
-  transition: width 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-
-.hero-split {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  font-size: 11px;
   color: var(--ink-faint);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.hero-split b {
-  color: var(--ink-dim);
-  font-weight: 600;
-}
-
-.hero-total {
-  margin-left: auto;
-}
-
-.metric {
+.metric-card {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 13px;
+}
+
+.metric-top {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
 
+.metric-icon {
+  color: var(--ink-faint);
+  font-size: 15px;
+}
+
 .metric-value {
-  font-size: 22px;
-  line-height: 28px;
+  overflow: hidden;
+  font-size: 21px;
+  line-height: 26px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .metric-note {
-  font-size: 10px;
+  overflow: hidden;
   color: var(--ink-faint);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* ---------------- 趋势区 ---------------- */
+/* ---------------- 图表与失败原因 ---------------- */
 
-.stage {
+.dashboard {
   display: grid;
-  grid-template-columns: minmax(0, 2.2fr) minmax(300px, 1fr);
-  gap: 22px;
+  grid-template-columns: minmax(0, 2.1fr) minmax(280px, 1fr);
+  gap: 12px;
   flex: 1;
   min-height: 0;
+  align-items: stretch;
 }
 
-.plot {
+.panel {
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.032), rgba(255, 255, 255, 0.01));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.chart-panel {
   display: flex;
   flex-direction: column;
-  min-height: 300px;
+  min-height: 390px;
+  padding: 15px 18px 10px;
 }
 
-.plot-head {
+.fail-panel {
   display: flex;
-  align-items: baseline;
+  flex-direction: column;
+  min-height: 390px;
+  height: 100%;
+  padding: 15px 18px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
-.plot-head h2 {
-  margin: 0;
-  font-size: 12px;
+.panel-head h2 {
+  margin: 3px 0 0;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
+}
+
+.panel-count {
+  color: var(--ink-faint);
+  font-size: 11px;
 }
 
 .legend {
   display: flex;
   gap: 14px;
-  font-size: 11px;
+  padding-top: 4px;
   color: var(--ink-faint);
+  font-size: 10px;
 }
 
-.legend-item {
+.legend span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -563,50 +1029,46 @@ onMounted(load)
   width: 7px;
   height: 7px;
   border-radius: 2px;
-  background: rgba(61, 220, 132, 0.45);
+  background: rgba(61, 220, 132, 0.55);
 }
 
 .legend-line {
-  width: 12px;
+  width: 14px;
   height: 2px;
+  border-radius: 2px;
   background: var(--accent);
 }
 
-.chart-wrap {
+.chart-shell {
   position: relative;
   flex: 1;
-  min-height: 0;
+  min-height: 300px;
 }
 
 .chart {
+  display: block;
   width: 100%;
   height: 100%;
-  display: block;
+  overflow: visible;
 }
 
-.chart-grid {
+.chart-grid line {
   stroke: rgba(255, 255, 255, 0.055);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
 
-.chart-base {
-  stroke: rgba(255, 255, 255, 0.16);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.chart-bar {
-  fill: rgba(61, 220, 132, 0.3);
+.chart-bars rect {
+  fill: url(#barFill);
   transform-box: fill-box;
   transform-origin: bottom;
-  animation: bar-in 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  animation: bar-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 
-@keyframes bar-in {
+@keyframes bar-rise {
   from {
     opacity: 0;
-    transform: scaleY(0.04);
+    transform: scaleY(0.02);
   }
   to {
     opacity: 1;
@@ -614,31 +1076,88 @@ onMounted(load)
   }
 }
 
-.chart-area {
-  fill: url(#rateFill);
-  clip-path: inset(0 100% 0 0);
-  animation: reveal-x 0.7s cubic-bezier(0.4, 0, 0.2, 1) 0.45s both;
-}
-
-/* 从左往右揭示：clip-path 的百分比按元素包围盒计算，不受描边缩放影响 */
-@keyframes reveal-x {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-.chart-rate {
+.chart-lines polyline {
   fill: none;
   stroke: var(--accent);
   stroke-width: 2;
-  stroke-linejoin: round;
   stroke-linecap: round;
+  stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
-  clip-path: inset(0 100% 0 0);
-  animation: reveal-x 0.9s cubic-bezier(0.4, 0, 0.2, 1) 0.12s both;
+  filter: url(#lineGlow);
+  animation: line-reveal 0.8s ease both;
+}
+
+@keyframes line-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.chart-hits rect {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.chart-hits rect:hover {
+  fill: rgba(255, 255, 255, 0.025);
+}
+
+.chart-point {
+  position: absolute;
+  z-index: 2;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border: 2px solid #0b1410;
+  border-radius: 50%;
+  background: #9af3bb;
+  box-shadow: 0 0 10px rgba(61, 220, 132, 0.45);
+  cursor: crosshair;
+}
+
+.y-axis {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40px;
+  pointer-events: none;
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.y-axis span {
+  position: absolute;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.y-axis--left {
+  left: 0;
+  text-align: left;
+}
+
+.y-axis--right {
+  right: 0;
+  text-align: right;
+}
+
+.x-axis {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 18px;
+  color: var(--ink-faint);
+  font-size: 9px;
+}
+
+.x-axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
 
 .chart-empty {
@@ -648,165 +1167,99 @@ onMounted(load)
   place-content: center;
   margin: 0;
   color: var(--ink-faint);
-  font-size: 13px;
+  font-size: 12px;
 }
 
-.axis {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 8px;
-  padding-bottom: 2px;
+.chart-tip {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  min-width: 112px;
+  padding: 8px 10px;
+  border: 1px solid rgba(61, 220, 132, 0.22);
+  border-radius: 8px;
+  background: rgba(7, 12, 9, 0.94);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  transform: translate(-50%, -112%);
+}
+
+.chart-tip strong {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.chart-tip span {
+  color: var(--ink-dim);
   font-size: 10px;
-  color: var(--ink-faint);
 }
 
-/* ---------------- 右侧状态栏 ---------------- */
-
-.rail {
+.fail-list {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding-left: 20px;
-  border-left: 1px solid var(--hairline);
-  min-height: 0;
+  gap: 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.rail-block {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.rail-block--fail {
-  flex: 1;
-}
-
-.rail-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 8px;
+.fail-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 2px 0 4px;
+  padding: 10px 0;
+  border-top: 1px solid var(--hairline);
   border-bottom: 1px solid var(--hairline);
 }
 
-.rail-head h3 {
-  margin: 0;
-  font-size: 12px;
+.fail-summary div {
+  display: grid;
+  gap: 1px;
+}
+
+.fail-summary strong {
+  font-size: 19px;
+  line-height: 24px;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
 }
 
-.rail-count {
-  font-size: 11px;
+.fail-summary span {
   color: var(--ink-faint);
+  font-size: 10px;
 }
 
-.alerts {
+.fail-note {
+  margin: auto 0 0;
+  padding-top: 10px;
+  color: var(--ink-faint);
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.fail-row {
   display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow: auto;
+  gap: 6px;
 }
 
-.alert-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 11px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.alert-row:last-child {
-  border-bottom: 0;
-}
-
-.alert-dot {
-  flex: 0 0 auto;
-  width: 5px;
-  height: 5px;
-  margin-top: 7px;
-  border-radius: 50%;
-  background: var(--ink-faint);
-}
-
-.alert-row--warn .alert-dot {
-  background: #f5b544;
-}
-.alert-row--bad .alert-dot {
-  background: #ff5c5c;
-}
-.alert-row--info .alert-dot {
-  background: var(--accent);
-}
-
-.alert-body {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.alert-top {
+.fail-top {
   display: flex;
   align-items: baseline;
+  justify-content: space-between;
   gap: 8px;
+  color: var(--ink-dim);
+  font-size: 12px;
 }
 
-.alert-top strong {
-  font-size: 13px;
+.fail-top b {
+  color: var(--ink);
   font-weight: 600;
-}
-
-.alert-top em {
-  font-style: normal;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  color: var(--ink-faint);
-}
-
-.alert-body small {
-  font-size: 12px;
-  line-height: 17px;
-  color: var(--ink-dim);
-}
-
-.alert-link {
-  margin-left: auto;
-  flex: 0 0 auto;
-  font-size: 12px;
-  color: var(--accent);
-  white-space: nowrap;
-}
-
-.fails {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.fail {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) 26px;
-  align-items: center;
-  gap: 10px;
-}
-
-.fail-label {
-  font-size: 11px;
-  color: var(--ink-dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .fail-track {
-  height: 4px;
+  height: 5px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
   overflow: hidden;
@@ -816,12 +1269,12 @@ onMounted(load)
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: #ff8f6b;
+  background: linear-gradient(90deg, #ff8f6b, #ff5c5c);
   transform-origin: left;
-  animation: bar-in-x 0.5s ease both;
+  animation: bar-grow 0.5s ease both;
 }
 
-@keyframes bar-in-x {
+@keyframes bar-grow {
   from {
     transform: scaleX(0.02);
   }
@@ -830,26 +1283,38 @@ onMounted(load)
   }
 }
 
-.fail-count {
-  font-size: 11px;
-  text-align: right;
-  color: var(--ink-dim);
+.fail-empty {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 20px;
+  border: 1px dashed rgba(61, 220, 132, 0.18);
+  border-radius: 10px;
+  background: rgba(61, 220, 132, 0.03);
+  text-align: center;
 }
 
-.empty {
-  margin: 0;
-  padding: 16px 0;
-  color: var(--ink-faint);
-  font-size: 12px;
+.ok-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(61, 220, 132, 0.12);
+  color: var(--accent);
+  font-size: 18px;
 }
 
-.wall-foot {
-  display: flex;
-  justify-content: space-between;
-  padding-top: 10px;
-  border-top: 1px solid var(--hairline);
-  font-size: 11px;
+.fail-empty strong {
+  font-size: 13px;
+}
+
+.fail-empty small {
   color: var(--ink-faint);
+  font-size: 11px;
 }
 
 .mono {
@@ -858,45 +1323,57 @@ onMounted(load)
 
 @media (max-width: 1180px) {
   .metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .hero-card {
+    grid-column: 1 / -1;
+  }
+
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .wall {
+    padding: 12px;
+  }
+
+  .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* 两列时只在右列留分隔线（nth-child 偶数落在左列），避免容器左边缘多出一条线 */
-  .metric:nth-child(even) {
-    border-left: 0;
-  }
-
-  .hero {
+  .hero-card {
     grid-column: 1 / -1;
-    border-bottom: 1px solid var(--hairline);
   }
 
-  .stage {
-    grid-template-columns: minmax(0, 1fr);
+  .wall-actions {
+    width: 100%;
   }
 
-  .rail {
-    padding-left: 0;
-    padding-top: 18px;
-    border-left: 0;
-    border-top: 1px solid var(--hairline);
+  .updated {
+    display: none;
+  }
+
+  .date-range {
+    flex: 1;
+  }
+
+  .date-input {
+    flex: 1;
+    min-width: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chart-bar,
-  .chart-area,
-  .chart-rate,
+  .chart-bars rect,
+  .chart-lines polyline,
   .fail-track i {
     animation: none;
   }
 
-  .chart-area,
-  .chart-rate {
-    clip-path: none;
-  }
-
-  .hero-rail i {
+  .ring-value {
     transition: none;
   }
 }
