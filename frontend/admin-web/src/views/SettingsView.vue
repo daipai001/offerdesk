@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { authState, can } from '../stores/auth'
 import { confirmAction, notifySuccess, promptAction } from '../utils/feedback'
 import {
@@ -61,6 +61,46 @@ const runtime = reactive({
 })
 const apiKey = ref('')
 const clearApiKey = ref(false)
+const keyMasked = ref(false)
+const enabledSaving = ref(false)
+const keyInputEl = ref(null)
+const KEY_MASK = '************'
+
+/** 有已配置密钥时显示固定长度的 * 号；聚焦输入框后再清空，允许输入新密钥。 */
+function syncApiKeyField() {
+  if (runtime.apiKeyConfigured && !clearApiKey.value) {
+    apiKey.value = KEY_MASK
+    keyMasked.value = true
+  } else {
+    apiKey.value = ''
+    keyMasked.value = false
+  }
+}
+
+async function beginKeyEdit() {
+  if (keyMasked.value) {
+    apiKey.value = ''
+    keyMasked.value = false
+    await nextTick()
+    keyInputEl.value?.focus()
+  }
+}
+
+function onKeyBlur() {
+  if (runtime.apiKeyConfigured && !clearApiKey.value && !apiKey.value.trim()) {
+    apiKey.value = KEY_MASK
+    keyMasked.value = true
+  }
+}
+
+function onClearApiKeyChange() {
+  if (clearApiKey.value) {
+    apiKey.value = ''
+    keyMasked.value = false
+  } else {
+    syncApiKeyField()
+  }
+}
 
 const loading = ref(false)
 const saving = ref(false)
@@ -102,8 +142,8 @@ async function load() {
     Object.assign(form.model, data.model || {})
     Object.assign(runtime, data.runtime || {})
     Object.assign(form.retention, data.retention || {})
-    apiKey.value = ''
     clearApiKey.value = false
+    syncApiKeyField()
     if (can('admin.read')) {
       await loadAdmins()
       if (can('admin.manage')) {
@@ -285,7 +325,7 @@ async function save() {
     }
     if (clearApiKey.value) {
       model.clearApiKey = true
-    } else if (apiKey.value.trim()) {
+    } else if (!keyMasked.value && apiKey.value.trim()) {
       model.apiKey = apiKey.value.trim()
     }
     const data = await patchSettings({
@@ -301,8 +341,8 @@ async function save() {
     Object.assign(form.model, data.model || {})
     Object.assign(runtime, data.runtime || {})
     Object.assign(form.retention, data.retention || {})
-    apiKey.value = ''
     clearApiKey.value = false
+    syncApiKeyField()
     message.value = '设置已保存'
   } catch (err) {
     error.value = err.message
@@ -334,6 +374,7 @@ async function runAction(action, label) {
 
 const canUpdate = computed(() => can('settings.update'))
 const runtimeStatus = computed(() => {
+  if (enabledSaving.value) return { text: '保存中…', tone: 'muted' }
   if (!runtime.aiEnabled) return { text: '已停用', tone: 'muted' }
   if (!runtime.aiAvailable) return { text: '配置不完整', tone: 'warn' }
   return { text: '已配置', tone: 'ok' }
@@ -344,11 +385,30 @@ const keySourceText = computed(() => ({
   NONE: '未配置'
 }[runtime.apiKeySource] || '未配置'))
 const apiKeyPlaceholder = computed(() => {
+  if (keyMasked.value) return ''
   if (clearApiKey.value) return '将清除数据库密钥'
-  if (runtime.apiKeySource === 'DATABASE') return '已由数据库保存，留空不修改'
-  if (runtime.apiKeySource === 'ENVIRONMENT') return '当前来自部署环境，输入新值可覆盖'
+  if (runtime.apiKeyConfigured) return '输入新密钥；留空保留当前密钥'
   return '输入接口密钥'
 })
+
+/** AI 开关单独即时保存，避免出现“开关开了但状态没变”的错觉。 */
+async function onAiEnabledChange(value) {
+  if (!canUpdate.value || enabledSaving.value || saving.value) return
+  enabledSaving.value = true
+  error.value = ''
+  message.value = ''
+  try {
+    const data = await patchSettings({ model: { enabled: value } })
+    form.model.enabled = data.model?.enabled ?? value
+    Object.assign(runtime, data.runtime || {})
+    message.value = value ? 'AI 已启用' : 'AI 已停用'
+  } catch (err) {
+    form.model.enabled = !value
+    error.value = err.message
+  } finally {
+    enabledSaving.value = false
+  }
+}
 
 onMounted(load)
 </script>
@@ -412,9 +472,17 @@ onMounted(load)
       <div class="switch-row">
         <div>
           <strong>启用 AI</strong>
-          <p class="hint">关闭后所有 AI 调用立即失效，解析走规则引擎；未保存过时使用部署环境 AI_ENABLED。</p>
+          <p class="hint">
+            关闭后所有 AI 调用立即失效，解析走规则引擎；开关切换会立即保存。
+            未在页面保存过时使用部署环境 AI_ENABLED。
+          </p>
         </div>
-        <el-switch v-model="form.model.enabled" :disabled="!canUpdate" />
+        <el-switch
+          v-model="form.model.enabled"
+          :disabled="!canUpdate || saving"
+          :loading="enabledSaving"
+          @change="onAiEnabledChange"
+        />
       </div>
 
       <div class="grid-form">
@@ -442,15 +510,25 @@ onMounted(load)
         </label>
         <label class="field">
           <span>接口密钥</span>
-          <input
-            v-model="apiKey"
-            type="password"
-            maxlength="512"
-            autocomplete="new-password"
-            :placeholder="apiKeyPlaceholder"
-            :disabled="!canUpdate || clearApiKey"
-          />
-          <small>保存后不在页面回显；留空表示不修改。当前来源：{{ keySourceText }}</small>
+          <div class="key-row">
+            <input
+              ref="keyInputEl"
+              v-model="apiKey"
+              :type="keyMasked ? 'text' : 'password'"
+              :readonly="keyMasked"
+              maxlength="512"
+              autocomplete="new-password"
+              :placeholder="apiKeyPlaceholder"
+              :disabled="!canUpdate || clearApiKey"
+              @click="beginKeyEdit"
+              @focus="beginKeyEdit"
+              @blur="onKeyBlur"
+            />
+            <button v-if="keyMasked" class="btn btn--small" type="button" @click="beginKeyEdit">
+              修改
+            </button>
+          </div>
+          <small>已保存的密钥用 * 号隐式展示；点击「修改」输入新密钥，留空保留当前密钥。当前来源：{{ keySourceText }}</small>
         </label>
         <label class="field">
           <span>单次请求超时（秒）</span>
@@ -473,7 +551,7 @@ onMounted(load)
       </div>
 
       <label v-if="runtime.apiKeySource === 'DATABASE'" class="check-field">
-        <input v-model="clearApiKey" type="checkbox" :disabled="!canUpdate" />
+        <input v-model="clearApiKey" type="checkbox" :disabled="!canUpdate" @change="onClearApiKeyChange" />
         <span>清除数据库中的密钥，改用部署环境变量 AI_API_KEY</span>
       </label>
 
@@ -503,7 +581,7 @@ onMounted(load)
         </label>
       </div>
       <div class="save-row">
-        <button class="btn btn--primary" type="button" :disabled="saving || !canUpdate" @click="save">
+        <button class="btn btn--primary" type="button" :disabled="saving || enabledSaving || !canUpdate" @click="save">
           {{ saving ? '保存中…' : '保存设置' }}
         </button>
         <span class="hint">保存只提交本页的改动，后端按节合并写入并记审计。</span>
@@ -718,6 +796,21 @@ h2 {
   margin-top: 12px;
   color: var(--text-muted);
   font-size: 13px;
+}
+
+.key-row {
+  display: flex;
+  gap: 8px;
+}
+
+.key-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.key-row .btn {
+  height: 36px;
+  white-space: nowrap;
 }
 
 .switch-row {

@@ -45,6 +45,7 @@ vi.mock('../api/settings', () => ({
 }))
 
 import SettingsView from './SettingsView.vue'
+import { getSettings } from '../api/settings'
 import { setProfile } from '../stores/auth'
 
 describe('SettingsView', () => {
@@ -71,6 +72,30 @@ describe('SettingsView', () => {
     const save = wrapper.find('.save-row button')
     expect(save.attributes('disabled')).toBeUndefined()
     expect(wrapper.text()).toContain('管理员')
+    wrapper.unmount()
+  })
+
+  it('masks a configured api key and offers an edit action', async () => {
+    getSettings.mockResolvedValueOnce({
+      flags: {},
+      model: { enabled: true, modelName: '', baseUrl: '', dailyBudgetCny: 200, timeoutSeconds: 120, fallback: 'RULE' },
+      runtime: {
+        aiEnabled: true,
+        aiAvailable: true,
+        model: 'deepseek-chat',
+        baseUrl: 'https://api.deepseek.com/v1',
+        apiKeyConfigured: true,
+        apiKeySource: 'ENVIRONMENT'
+      },
+      retention: { auditDays: 730, analyzerDays: 30, backupDays: 30 }
+    })
+    setProfile({ id: '1', permissions: ['settings.read', 'settings.update'] })
+    const wrapper = mount(SettingsView, { global: { plugins: [ElementPlus] } })
+    await flushPromises()
+
+    const keyField = wrapper.findAll('.field').find((field) => field.find('span').text() === '接口密钥')
+    expect(keyField.find('input').element.value).toBe('************')
+    expect(keyField.find('button').text()).toContain('修改')
     wrapper.unmount()
   })
 })
