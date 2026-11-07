@@ -89,16 +89,20 @@ async function logout() {
 .shell {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
+  overflow: hidden;
 }
 
 .side {
   display: flex;
   flex-direction: column;
   gap: 24px;
+  min-height: 0;
   padding: 20px 16px;
   background: var(--sidebar);
   color: #fff;
+  overflow-y: auto;
 }
 
 .brand {
@@ -171,12 +175,15 @@ async function logout() {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex: 0 0 64px;
   gap: 16px;
   height: 64px;
   padding: 0 24px;
@@ -212,6 +219,7 @@ async function logout() {
   min-height: 0;
   padding: 24px;
   overflow: auto;
+  overscroll-behavior: contain;
   /* 切换动画期间页面会右移 38px，裁掉横向溢出以免闪出横向滚动条 */
   overflow-x: hidden;
 }
