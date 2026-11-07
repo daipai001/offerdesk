@@ -41,8 +41,9 @@ public class AdminAuditController {
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to,
             @RequestParam(value = "cursor", required = false) String cursor,
-            @RequestParam(value = "limit", required = false) Integer limit) {
-        return ApiResponse.ok(adminAuditQueryService.list(q, action, result, from, to, cursor, limit));
+            @RequestParam(value = "limit", required = false) Integer limit,
+            @RequestParam(value = "offset", required = false) Integer offset) {
+        return ApiResponse.ok(adminAuditQueryService.list(q, action, result, from, to, cursor, limit, offset));
     }
 
     @GetMapping("/{id}")

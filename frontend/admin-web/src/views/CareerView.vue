@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { can } from '../stores/auth'
+import { confirmAction } from '../utils/feedback'
+import AdminPagination from '../components/AdminPagination.vue'
 import {
   getCareerCapabilities,
   getCareerDirections,
@@ -209,6 +211,16 @@ function nextPage() {
   load()
 }
 
+function onPageChange(value) {
+  offset.value = (value - 1) * pageSize
+  load()
+}
+
+function onPageSizeChange() {
+  // 标题簇固定每页 50 条；Element 的分页大小选择保留在组件内，避免破坏统计口径。
+  reloadFirstPage()
+}
+
 async function openDetail(row) {
   detailLoading.value = true
   detailError.value = ''
@@ -231,7 +243,7 @@ async function openDetail(row) {
 
 async function rebuild() {
   if (!canManage.value || rebuilding.value) return
-  const confirmed = window.confirm(
+  const confirmed = await confirmAction(
     '重建会回填所有已解析岗位，并重新计算标题簇统计。\n' +
     '后台执行，不会阻塞当前页面；同一岗位不会重复计数。确定继续？'
   )
@@ -372,7 +384,7 @@ async function mergeCluster() {
     return
   }
   const target = mergeTargets.value.find((row) => String(row.id) === String(mergeTargetId.value))
-  const confirmed = window.confirm(
+  const confirmed = await confirmAction(
     `确定把「${detail.value.cluster.canonical_title}」合并到「${target ? target.canonical_title : mergeTargetId.value}」？\n` +
     '来源标题簇会被删除，样本和统计会并入目标标题簇。'
   )
@@ -411,9 +423,9 @@ async function splitCluster() {
     error.value = '请填写新标题'
     return
   }
-  if (!window.confirm(
+  if (!(await confirmAction(
     `确定把选中的 ${selectedSampleIds.value.length} 个样本拆到「${splitTitle.value.trim()}」？`
-  )) {
+  ))) {
     return
   }
   splitting.value = true
@@ -606,12 +618,14 @@ function capabilitySource(capability) {
           </table>
         </div>
         <div class="pager">
-          <span class="muted small">共 {{ total }} 个标题簇 · 第 {{ currentPage }} / {{ pageCount }} 页</span>
-          <div class="pager-actions">
-            <button class="btn btn--small" type="button" :disabled="offset === 0" @click="prevPage">上一页</button>
-            <button class="btn btn--small" type="button"
-              :disabled="offset + pageSize >= total" @click="nextPage">下一页</button>
-          </div>
+          <AdminPagination
+            :total="total"
+            :page="currentPage"
+            :page-size="pageSize"
+            :page-sizes="[50]"
+            @change="onPageChange"
+            @size-change="onPageSizeChange"
+          />
         </div>
       </section>
 
@@ -1010,6 +1024,10 @@ h3 {
   align-items: start;
 }
 
+.layout > * {
+  min-width: 0;
+}
+
 .list-card {
   padding: 0;
   overflow: hidden;
@@ -1113,6 +1131,9 @@ td.num {
   position: sticky;
   top: 16px;
   min-height: 220px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .detail-empty {

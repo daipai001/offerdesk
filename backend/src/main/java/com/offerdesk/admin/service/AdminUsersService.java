@@ -86,7 +86,8 @@ public class AdminUsersService {
     // ------------------------------------------------------------------
 
     /** 用户列表：q/status/consent 筛选 + created_at 倒序游标分页。 */
-    public UserPageVO list(String q, String status, String consent, String cursor, Integer limit) {
+    public UserPageVO list(String q, String status, String consent, String cursor, Integer limit,
+            Integer offset) {
         String statusFilter = blankToNull(status);
         if (statusFilter != null && !USER_STATUSES.contains(statusFilter)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "status 非法");
@@ -115,9 +116,14 @@ public class AdminUsersService {
         String qFilter = blankToNull(q);
         boolean consentExternal = "EXTERNAL".equals(consentFilter);
         boolean consentWechat = "WECHAT".equals(consentFilter);
+        int pageOffset = offset == null || offset < 0 ? 0 : offset;
+        if (offset != null) {
+            cursorCreatedAt = null;
+            cursorId = null;
+        }
 
         List<UserRowEntity> rows = adminUsersMapper.list(qFilter, statusFilter, consentExternal, consentWechat,
-                cursorCreatedAt, cursorId, pageSize + 1);
+                cursorCreatedAt, cursorId, pageSize + 1, pageOffset);
         boolean hasMore = rows.size() > pageSize;
         if (hasMore) {
             rows = rows.subList(0, pageSize);

@@ -55,7 +55,7 @@ public class AdminAuditQueryService {
 
     /** 审计列表：q/action/result/日期筛选 + created_at 倒序游标分页。 */
     public AuditLogPageVO list(String q, String action, String result, String from, String to,
-            String cursor, Integer limit) {
+            String cursor, Integer limit, Integer offset) {
         String resultFilter = validateResult(result);
         int pageSize = pageSize(limit);
         LocalDateTime fromTime = parseFrom(from);
@@ -75,8 +75,13 @@ public class AdminAuditQueryService {
 
         String qFilter = blankToNull(q);
         String actionFilter = blankToNull(action);
+        int pageOffset = offset == null || offset < 0 ? 0 : offset;
+        if (offset != null) {
+            cursorCreatedAt = null;
+            cursorId = null;
+        }
         List<AuditLogEntity> rows = adminAuditQueryMapper.list(qFilter, actionFilter, resultFilter,
-                fromTime, toTime, cursorCreatedAt, cursorId, pageSize + 1);
+                fromTime, toTime, cursorCreatedAt, cursorId, pageSize + 1, pageOffset);
         boolean hasMore = rows.size() > pageSize;
         if (hasMore) {
             rows = rows.subList(0, pageSize);

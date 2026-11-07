@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { can } from '../stores/auth'
+import { confirmAction } from '../utils/feedback'
+import AdminDrawer from '../components/AdminDrawer.vue'
 import {
   createRuleDraft,
   getRuleDiff,
@@ -244,7 +246,7 @@ async function saveDraft() {
 }
 
 async function runAction(action, confirmText, successText) {
-  if (confirmText && !window.confirm(confirmText)) return
+  if (confirmText && !(await confirmAction(confirmText, '确认操作'))) return
   actionBusy.value = true
   detailError.value = ''
   error.value = ''
@@ -372,15 +374,8 @@ onMounted(load)
       </table>
     </section>
 
-    <div v-if="createOpen" class="modal-mask" @click.self="createOpen = false">
-      <div class="modal card">
-        <header class="modal-head">
-          <div>
-            <h2>新建规则草稿</h2>
-            <small>{{ activeType === 'JOB_FAMILY' ? '岗位族规则' : '技能别名词典' }}</small>
-          </div>
-          <button class="btn" type="button" @click="createOpen = false">关闭</button>
-        </header>
+    <el-dialog v-model="createOpen" title="新建规则草稿" width="720px" destroy-on-close>
+        <p class="hint">{{ activeType === 'JOB_FAMILY' ? '岗位族规则' : '技能别名词典' }}</p>
         <div v-if="error" class="alert">{{ error }}</div>
         <label class="field">
           <span>版本号（最长 16 字，例如 v14）</span>
@@ -399,24 +394,18 @@ onMounted(load)
             @error="error = $event"
           />
         </div>
-        <div class="modal-actions">
-          <button class="btn btn--primary" type="button" :disabled="creating" @click="submitDraft">
-            {{ creating ? '创建中…' : '创建草稿' }}
-          </button>
-        </div>
-      </div>
-    </div>
+        <template #footer>
+          <el-button @click="createOpen = false">取消</el-button>
+          <el-button type="primary" :loading="creating" @click="submitDraft">创建草稿</el-button>
+        </template>
+    </el-dialog>
 
-    <div v-if="drawerOpen" class="drawer-mask" @click.self="drawerOpen = false">
-      <aside class="drawer">
-        <header class="drawer-head">
-          <div>
-            <h2>规则版本详情</h2>
-            <small v-if="detail" class="mono">{{ detail.version }} · #{{ detail.id }}</small>
-          </div>
-          <button class="btn" type="button" @click="drawerOpen = false">关闭</button>
-        </header>
-
+    <AdminDrawer
+      v-model="drawerOpen"
+      title="规则版本详情"
+      :subtitle="detail ? `${detail.version} · #${detail.id}` : ''"
+      @close="detail = null"
+    >
         <p v-if="detailLoading" class="hint">加载中…</p>
         <div v-if="detailError" class="alert">{{ detailError }}</div>
 
@@ -497,8 +486,7 @@ onMounted(load)
             <pre class="snapshot">{{ detail.snapshot ? JSON.stringify(detail.snapshot, null, 2) : '（无快照）' }}</pre>
           </section>
         </template>
-      </aside>
-    </div>
+    </AdminDrawer>
   </div>
 </template>
 

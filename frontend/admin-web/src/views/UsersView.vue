@@ -1,6 +1,9 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { can } from '../stores/auth'
+import AdminDrawer from '../components/AdminDrawer.vue'
+import AdminPagination from '../components/AdminPagination.vue'
+import { confirmAction, notifyInfo } from '../utils/feedback'
 import { createDeletion, createExport, getUser, listUsers, updateUserStatus } from '../api/users'
 
 /**
@@ -33,6 +36,8 @@ const PAGE_SIZE = 20
 const filters = reactive({ q: '', status: '', consent: '' })
 const items = ref([])
 const total = ref(0)
+const page = ref(1)
+const pageSize = ref(PAGE_SIZE)
 const nextCursor = ref(null)
 const listLoading = ref(false)
 const listError = ref('')
@@ -54,10 +59,14 @@ async function loadFirstPage() {
   listLoading.value = true
   listError.value = ''
   try {
-    const page = await listUsers({ ...filters, limit: PAGE_SIZE })
-    items.value = page.items || []
-    total.value = page.total ?? 0
-    nextCursor.value = page.next_cursor || null
+    const result = await listUsers({
+      ...filters,
+      limit: pageSize.value,
+      offset: (page.value - 1) * pageSize.value
+    })
+    items.value = result.items || []
+    total.value = result.total ?? 0
+    nextCursor.value = result.next_cursor || null
   } catch (error) {
     listError.value = error.message
   } finally {
@@ -69,9 +78,9 @@ async function loadMore() {
   if (!nextCursor.value || listLoading.value) return
   listLoading.value = true
   try {
-    const page = await listUsers({ ...filters, cursor: nextCursor.value, limit: PAGE_SIZE })
-    items.value = items.value.concat(page.items || [])
-    nextCursor.value = page.next_cursor || null
+    const result = await listUsers({ ...filters, cursor: nextCursor.value, limit: PAGE_SIZE })
+    items.value = items.value.concat(result.items || [])
+    nextCursor.value = result.next_cursor || null
   } catch (error) {
     listError.value = error.message
   } finally {
@@ -79,10 +88,22 @@ async function loadMore() {
   }
 }
 
+function onPageChange(value) {
+  page.value = value
+  loadFirstPage()
+}
+
+function onPageSizeChange(value) {
+  pageSize.value = value
+  page.value = 1
+  loadFirstPage()
+}
+
 function resetFilters() {
   filters.q = ''
   filters.status = ''
   filters.consent = ''
+  page.value = 1
   loadFirstPage()
 }
 
@@ -121,10 +142,10 @@ async function runAction(action) {
   }
 }
 
-function toggleStatus() {
+async function toggleStatus() {
   const target = detail.value.status === 'DISABLED' ? 'ACTIVE' : 'DISABLED'
   if (target === 'DISABLED'
-    && !window.confirm('确认禁用该用户？禁用后其小程序会话立即失效，直到被重新启用。')) {
+    && !(await confirmAction('确认禁用该用户？禁用后其小程序会话立即失效，直到被重新启用。', '禁用账号'))) {
     return
   }
   runAction(() => updateUserStatus(detail.value.id, target, reasonInput.value.trim() || undefined))
@@ -133,17 +154,17 @@ function toggleStatus() {
 function createExportTicket() {
   runAction(async () => {
     const ticket = await createExport(detail.value.id, 'JSON')
-    window.alert(`导出工单 #${ticket.id} 已创建（状态 ${ticket.status}），由「数据工单」模块交付。`)
+    notifyInfo(`导出工单 #${ticket.id} 已创建（状态 ${ticket.status}），由「数据工单」模块交付。`)
   })
 }
 
-function createDeletionTicket() {
-  if (!window.confirm('删除工单进入 7 天冷静期：期间用户仍可登录并自行撤销，到期后由平台清理任务执行删除。确认创建？')) {
+async function createDeletionTicket() {
+  if (!(await confirmAction('删除工单进入 7 天冷静期：期间用户仍可登录并自行撤销，到期后由平台清理任务执行删除。确认创建？', '创建删除工单'))) {
     return
   }
   runAction(async () => {
     const ticket = await createDeletion(detail.value.id, reasonInput.value.trim() || undefined)
-    window.alert(`删除工单 #${ticket.id} 已创建，冷静期结束时间：${fmt(ticket.purge_at)}`)
+    notifyInfo(`删除工单 #${ticket.id} 已创建，冷静期结束时间：${fmt(ticket.purge_at)}`)
   })
 }
 
@@ -216,28 +237,25 @@ onMounted(loadFirstPage)
         </tbody>
       </table>
 
-      <div class="more">
-        <button v-if="nextCursor" class="btn" type="button" :disabled="listLoading" @click="loadMore">
-          {{ listLoading ? '加载中…' : '加载更多' }}
-        </button>
-        <span v-else-if="items.length" class="hint">已到末尾</span>
-      </div>
+      <AdminPagination
+        :total="total"
+        :page="page"
+        :page-size="pageSize"
+        @change="onPageChange"
+        @size-change="onPageSizeChange"
+      />
     </section>
 
-    <div v-if="drawerOpen" class="drawer-mask" @click.self="closeDrawer">
-      <aside class="drawer">
-        <header class="drawer-head">
-          <div>
-            <h2>用户详情</h2>
-            <small v-if="detail" class="mono">ID {{ detail.id }} · {{ detail.openid_masked || '—' }}</small>
-          </div>
-          <button class="btn" type="button" @click="closeDrawer">关闭</button>
-        </header>
+    <AdminDrawer
+      v-model="drawerOpen"
+      title="用户详情"
+      :subtitle="detail ? `ID ${detail.id} · ${detail.openid_masked || '—'}` : ''"
+      @close="detail = null"
+    >
+      <div v-if="detailError" class="alert">{{ detailError }}</div>
+      <p v-if="detailLoading" class="hint">加载中…</p>
 
-        <div v-if="detailError" class="alert">{{ detailError }}</div>
-        <p v-if="detailLoading" class="hint">加载中…</p>
-
-        <template v-if="detail">
+      <template v-if="detail">
           <dl class="facts">
             <div>
               <dt>昵称</dt>
@@ -321,6 +339,7 @@ onMounted(loadFirstPage)
 
           <section>
             <h3>最近操作</h3>
+            <p class="hint">管理端对这个用户的最近 5 条操作审计。</p>
             <ul class="feed">
               <li v-for="log in detail.recent_audit || []" :key="log.id">
                 <span class="mono">{{ fmt(log.at) }}</span>
@@ -329,12 +348,13 @@ onMounted(loadFirstPage)
                   {{ log.result }}
                 </span>
               </li>
-              <li v-if="!(detail.recent_audit || []).length" class="hint">暂无审计记录</li>
+              <li v-if="!(detail.recent_audit || []).length" class="hint">这个用户还没有管理端操作记录。</li>
             </ul>
           </section>
 
           <section>
             <h3>数据工单</h3>
+            <p class="hint">这个用户最近 10 条导出 / 删除工单。</p>
             <ul class="feed">
               <li v-for="ticket in detail.data_requests || []" :key="`${ticket.type}-${ticket.id}`">
                 <span class="mono">{{ ticket.type }} #{{ ticket.id }}</span>
@@ -343,12 +363,11 @@ onMounted(loadFirstPage)
                   {{ ticket.type === 'DELETION' ? `冷静期至 ${fmt(ticket.purge_at)}` : `创建于 ${fmt(ticket.created_at)}` }}
                 </span>
               </li>
-              <li v-if="!(detail.data_requests || []).length" class="hint">暂无工单</li>
+              <li v-if="!(detail.data_requests || []).length" class="hint">这个用户还没有导出或删除工单。</li>
             </ul>
           </section>
         </template>
-      </aside>
-    </div>
+    </AdminDrawer>
   </div>
 </template>
 

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { authState, can } from '../stores/auth'
+import { confirmAction, notifySuccess } from '../utils/feedback'
 import {
   createAdmin,
   deleteAdmin,
@@ -239,7 +240,7 @@ async function askResetPassword(row) {
 }
 
 async function removeAdmin(row) {
-  if (!window.confirm(`删除管理员 ${row.email}？删除后该账号立即失效，历史审计仍保留。`)) return
+  if (!(await confirmAction(`删除管理员 ${row.email}？删除后该账号立即失效，历史审计仍保留。`, '删除管理员'))) return
   adminError.value = ''
   adminMessage.value = ''
   try {
@@ -468,54 +469,49 @@ onMounted(load)
       </table>
     </section>
 
-    <div v-if="adminModalOpen" class="modal-mask" @click.self="adminModalOpen = false">
-      <div class="modal card">
-        <header class="modal-head">
-          <div>
-            <h2>{{ adminMode === 'create' ? '新建管理员' : '编辑管理员' }}</h2>
-            <small v-if="editingSelf">这是你自己的账号：只能修改显示名</small>
-          </div>
-          <button class="btn" type="button" @click="adminModalOpen = false">关闭</button>
-        </header>
+    <el-dialog
+      v-model="adminModalOpen"
+      :title="adminMode === 'create' ? '新建管理员' : '编辑管理员'"
+      width="560px"
+      destroy-on-close
+    >
+      <p v-if="editingSelf" class="hint">这是你自己的账号：只能修改显示名。</p>
+      <div v-if="adminError" class="alert">{{ adminError }}</div>
 
-        <div v-if="adminError" class="alert">{{ adminError }}</div>
-
-        <label class="field">
-          <span>邮箱（创建后不可修改）</span>
-          <input v-model.trim="adminForm.email" type="email" maxlength="255" :disabled="adminMode === 'edit'" />
+      <label class="field">
+        <span>邮箱（创建后不可修改）</span>
+        <input v-model.trim="adminForm.email" type="email" maxlength="255" :disabled="adminMode === 'edit'" />
+      </label>
+      <label class="field">
+        <span>显示名</span>
+        <input v-model.trim="adminForm.displayName" type="text" maxlength="64" />
+      </label>
+      <label v-if="adminMode === 'create'" class="field">
+        <span>初始口令（12–72 字符，大写/小写/数字/符号至少 3 类）</span>
+        <input v-model="adminForm.password" type="password" maxlength="72" autocomplete="new-password" />
+      </label>
+      <div class="field">
+        <span>角色（多选，权限取并集）</span>
+        <label v-for="role in roles" :key="role.code" class="role-option">
+          <input v-model="adminForm.roles" type="checkbox" :value="role.code" :disabled="editingSelf" />
+          <span>
+            <strong>{{ role.name }}</strong>
+            <small>{{ role.code }} · {{ role.permission_count }} 项权限 · {{ role.description || '—' }}</small>
+          </span>
         </label>
-        <label class="field">
-          <span>显示名</span>
-          <input v-model.trim="adminForm.displayName" type="text" maxlength="64" />
-        </label>
-        <label v-if="adminMode === 'create'" class="field">
-          <span>初始口令（12–72 字符，大写/小写/数字/符号至少 3 类）</span>
-          <input v-model="adminForm.password" type="password" maxlength="72" autocomplete="new-password" />
-        </label>
-        <div class="field">
-          <span>角色（多选，权限取并集）</span>
-          <label v-for="role in roles" :key="role.code" class="role-option">
-            <input v-model="adminForm.roles" type="checkbox" :value="role.code" :disabled="editingSelf" />
-            <span>
-              <strong>{{ role.name }}</strong>
-              <small>{{ role.code }} · {{ role.permission_count }} 项权限 · {{ role.description || '—' }}</small>
-            </span>
-          </label>
-        </div>
-        <label v-if="adminMode === 'edit'" class="field">
-          <span>状态</span>
-          <select v-model="adminForm.status" :disabled="editingSelf">
-            <option value="ACTIVE">正常</option>
-            <option value="DISABLED">已禁用</option>
-          </select>
-        </label>
-        <div class="modal-actions">
-          <button class="btn btn--primary" type="button" :disabled="adminBusy" @click="saveAdmin">
-            {{ adminBusy ? '保存中…' : '保存' }}
-          </button>
-        </div>
       </div>
-    </div>
+      <label v-if="adminMode === 'edit'" class="field">
+        <span>状态</span>
+        <select v-model="adminForm.status" :disabled="editingSelf">
+          <option value="ACTIVE">正常</option>
+          <option value="DISABLED">已禁用</option>
+        </select>
+      </label>
+      <template #footer>
+        <el-button @click="adminModalOpen = false">取消</el-button>
+        <el-button type="primary" :loading="adminBusy" @click="saveAdmin">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 

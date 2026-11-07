@@ -35,11 +35,13 @@ public class AdminParseController {
     @AdminPermission("parse.read")
     public ApiResponse<ParseTaskPageVO> list(
             @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "username", required = false) String username,
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "engine", required = false) String engine,
             @RequestParam(value = "cursor", required = false) String cursor,
-            @RequestParam(value = "limit", required = false) Integer limit) {
-        return ApiResponse.ok(adminParseService.list(q, status, engine, cursor, limit));
+            @RequestParam(value = "limit", required = false) Integer limit,
+            @RequestParam(value = "offset", required = false) Integer offset) {
+        return ApiResponse.ok(adminParseService.list(q, username, status, engine, cursor, limit, offset));
     }
 
     @GetMapping("/{id}")

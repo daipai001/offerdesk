@@ -1,5 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../utils/feedback', () => ({
+  confirmAction: vi.fn().mockResolvedValue(true),
+  notifySuccess: vi.fn(),
+  notifyInfo: vi.fn(),
+  notifyWarning: vi.fn()
+}))
 
 vi.mock('../api/career', () => ({
   getCareerCapabilities: vi.fn().mockResolvedValue([]),
@@ -63,7 +71,7 @@ import { setProfile } from '../stores/auth'
 
 function mountView() {
   setProfile({ id: '1', permissions: ['career.read', 'career.manage'] })
-  return mount(CareerView, { attachTo: document.body })
+  return mount(CareerView, { attachTo: document.body, global: { plugins: [ElementPlus] } })
 }
 
 describe('CareerView', () => {
@@ -77,10 +85,10 @@ describe('CareerView', () => {
     await flushPromises()
 
     expect(wrapper.findAll('tbody tr')).toHaveLength(50)
-    expect(wrapper.text()).toContain('共 120 个标题簇')
+    expect(wrapper.text()).toContain('120')
 
-    const next = wrapper.findAll('button').find((button) => button.text() === '下一页')
-    expect(next).toBeTruthy()
+    const next = wrapper.find('.btn-next')
+    expect(next.exists()).toBe(true)
     await next.trigger('click')
     await flushPromises()
 

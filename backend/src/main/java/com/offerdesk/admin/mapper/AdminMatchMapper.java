@@ -34,6 +34,8 @@ public interface AdminMatchMapper {
             + "AND (j.title LIKE CONCAT('%', #{q}, '%') OR j.company LIKE CONCAT('%', #{q}, '%') "
             + "OR u.nickname LIKE CONCAT('%', #{q}, '%')) "
             + "</if>"
+            + "<if test='username != null and username != \"\"'>"
+            + "AND u.nickname LIKE CONCAT('%', #{username}, '%') </if>"
             + "<if test='reviewStatus != null and reviewStatus != \"\"'>AND r.review_status = #{reviewStatus} </if>"
             + "<if test='minScore != null'>AND r.score &gt;= #{minScore} </if>";
 
@@ -43,17 +45,20 @@ public interface AdminMatchMapper {
             + "AND (r.created_at &lt; #{cursorCreatedAt} OR (r.created_at = #{cursorCreatedAt} "
             + "AND r.id &lt; #{cursorId})) "
             + "</if>"
-            + "ORDER BY r.created_at DESC, r.id DESC LIMIT #{limit}"
+            + "ORDER BY r.created_at DESC, r.id DESC LIMIT #{limit} OFFSET #{offset}"
             + "</script>")
     List<MatchReportRowEntity> list(@Param("q") String q,
+            @Param("username") String username,
             @Param("reviewStatus") String reviewStatus,
             @Param("minScore") Integer minScore,
             @Param("cursorCreatedAt") LocalDateTime cursorCreatedAt,
             @Param("cursorId") Long cursorId,
-            @Param("limit") int limit);
+            @Param("limit") int limit,
+            @Param("offset") int offset);
 
     @Select("<script>SELECT COUNT(*) " + FROM + FILTERS + "</script>")
     long count(@Param("q") String q,
+            @Param("username") String username,
             @Param("reviewStatus") String reviewStatus,
             @Param("minScore") Integer minScore);
 

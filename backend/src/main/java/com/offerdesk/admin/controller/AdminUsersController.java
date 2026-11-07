@@ -48,8 +48,9 @@ public class AdminUsersController {
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "consent", required = false) String consent,
             @RequestParam(value = "cursor", required = false) String cursor,
-            @RequestParam(value = "limit", required = false) Integer limit) {
-        return ApiResponse.ok(adminUsersService.list(q, status, consent, cursor, limit));
+            @RequestParam(value = "limit", required = false) Integer limit,
+            @RequestParam(value = "offset", required = false) Integer offset) {
+        return ApiResponse.ok(adminUsersService.list(q, status, consent, cursor, limit, offset));
     }
 
     @GetMapping("/{id}")

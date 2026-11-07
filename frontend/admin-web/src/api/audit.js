@@ -5,7 +5,7 @@ import { request, requestFile } from './client'
  * 导出需要 audit.export 权限，且后端会把这次导出本身写进审计。
  */
 
-function buildQuery({ q, action, result, from, to, cursor, limit } = {}) {
+function buildQuery({ q, action, result, from, to, cursor, limit, offset } = {}) {
   const params = new URLSearchParams()
   if (q) params.set('q', q)
   if (action) params.set('action', action)
@@ -14,6 +14,7 @@ function buildQuery({ q, action, result, from, to, cursor, limit } = {}) {
   if (to) params.set('to', to)
   if (cursor) params.set('cursor', cursor)
   if (limit) params.set('limit', limit)
+  if (offset !== undefined && offset !== null) params.set('offset', offset)
   const query = params.toString()
   return query ? `?${query}` : ''
 }

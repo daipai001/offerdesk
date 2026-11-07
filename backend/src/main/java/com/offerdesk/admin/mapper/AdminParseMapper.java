@@ -31,6 +31,8 @@ public interface AdminParseMapper {
             + "AND (j.title LIKE CONCAT('%', #{q}, '%') OR j.company LIKE CONCAT('%', #{q}, '%') "
             + "OR u.nickname LIKE CONCAT('%', #{q}, '%') OR a.parse_task_id LIKE CONCAT('%', #{q}, '%')) "
             + "</if>"
+            + "<if test='username != null and username != \"\"'>"
+            + "AND u.nickname LIKE CONCAT('%', #{username}, '%') </if>"
             + "<if test='engine != null and engine != \"\"'>AND a.mode = #{engine} </if>"
             + "<if test='status == \"DONE\"'>AND a.success = 1 </if>"
             + "<if test='status == \"FAILED\"'>AND a.success = 0 "
@@ -44,17 +46,20 @@ public interface AdminParseMapper {
             + "AND (a.created_at &lt; #{cursorCreatedAt} OR (a.created_at = #{cursorCreatedAt} "
             + "AND a.id &lt; #{cursorId})) "
             + "</if>"
-            + "ORDER BY a.created_at DESC, a.id DESC LIMIT #{limit}"
+            + "ORDER BY a.created_at DESC, a.id DESC LIMIT #{limit} OFFSET #{offset}"
             + "</script>")
     List<ParseLogRowEntity> list(@Param("q") String q,
+            @Param("username") String username,
             @Param("status") String status,
             @Param("engine") String engine,
             @Param("cursorCreatedAt") LocalDateTime cursorCreatedAt,
             @Param("cursorId") Long cursorId,
-            @Param("limit") int limit);
+            @Param("limit") int limit,
+            @Param("offset") int offset);
 
     @Select("<script>SELECT COUNT(*) " + FROM + FILTERS + "</script>")
     long count(@Param("q") String q,
+            @Param("username") String username,
             @Param("status") String status,
             @Param("engine") String engine);
 

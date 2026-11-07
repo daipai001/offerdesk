@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { can } from '../stores/auth'
+import AdminDrawer from '../components/AdminDrawer.vue'
+import { confirmAction, notifyInfo } from '../utils/feedback'
 import {
   approveDeletion,
   cancelDeletion,
@@ -134,7 +136,7 @@ async function runAction(action, tip) {
     const id = detail.value.id
     detail.value = detailKind.value === 'export' ? await getExport(id) : await getDeletion(id)
     await loadFirstPage()
-    if (tip) window.alert(tip)
+    if (tip) notifyInfo(tip)
   } catch (error) {
     detailError.value = error.message
   } finally {
@@ -150,13 +152,13 @@ function doDeliver() {
   runAction(() => deliverExport(detail.value.id), '已标记为交付。')
 }
 
-function doApprove() {
-  if (!window.confirm('批准后工单转入清理队列，定时任务会执行物理删除（不可恢复）。确认批准？')) return
+async function doApprove() {
+  if (!(await confirmAction('批准后工单转入清理队列，定时任务会执行物理删除（不可恢复）。确认批准？', '批准清理'))) return
   runAction(() => approveDeletion(detail.value.id), '已转入清理队列。')
 }
 
-function doCancel() {
-  if (!window.confirm('撤销后工单关闭，账号恢复为正常状态。确认撤销该注销申请？')) return
+async function doCancel() {
+  if (!(await confirmAction('撤销后工单关闭，账号恢复为正常状态。确认撤销该注销申请？', '撤销注销'))) return
   runAction(() => cancelDeletion(detail.value.id), '已撤销注销申请。')
 }
 
@@ -284,16 +286,12 @@ onMounted(loadFirstPage)
       </div>
     </section>
 
-    <div v-if="drawerOpen" class="drawer-mask" @click.self="drawerOpen = false">
-      <aside class="drawer">
-        <header class="drawer-head">
-          <div>
-            <h2>{{ detailKind === 'export' ? '导出工单' : '删除工单' }}</h2>
-            <small v-if="detail" class="mono">#{{ detail.id }}</small>
-          </div>
-          <button class="btn" type="button" @click="drawerOpen = false">关闭</button>
-        </header>
-
+    <AdminDrawer
+      v-model="drawerOpen"
+      :title="detailKind === 'export' ? '导出工单' : '删除工单'"
+      :subtitle="detail ? `#${detail.id}` : ''"
+      @close="detail = null"
+    >
         <p v-if="detailLoading" class="hint">加载中…</p>
         <div v-if="detailError" class="alert">{{ detailError }}</div>
 
@@ -415,8 +413,7 @@ onMounted(loadFirstPage)
             </p>
           </section>
         </template>
-      </aside>
-    </div>
+    </AdminDrawer>
   </div>
 </template>
 

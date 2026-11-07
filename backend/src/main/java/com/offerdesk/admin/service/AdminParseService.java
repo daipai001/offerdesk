@@ -59,11 +59,13 @@ public class AdminParseService {
     }
 
     /** 解析任务列表：q/状态/引擎筛选 + created_at 倒序游标分页。 */
-    public ParseTaskPageVO list(String q, String status, String engine, String cursor, Integer limit) {
+    public ParseTaskPageVO list(String q, String username, String status, String engine, String cursor,
+            Integer limit, Integer offset) {
         String statusFilter = validateStatus(status);
         String engineFilter = validateEngine(engine);
         int pageSize = pageSize(limit);
         String qFilter = blankToNull(q);
+        String usernameFilter = blankToNull(username);
 
         CursorCodec.Cursor decoded = CursorCodec.decode(cursor);
         LocalDateTime cursorCreatedAt = null;
@@ -77,8 +79,8 @@ public class AdminParseService {
             cursorId = decoded.id();
         }
 
-        List<ParseLogRowEntity> rows = adminParseMapper.list(qFilter, statusFilter, engineFilter,
-                cursorCreatedAt, cursorId, pageSize + 1);
+        List<ParseLogRowEntity> rows = adminParseMapper.list(qFilter, usernameFilter, statusFilter, engineFilter,
+                cursorCreatedAt, cursorId, pageSize + 1, offset == null || offset < 0 ? 0 : offset);
         boolean hasMore = rows.size() > pageSize;
         if (hasMore) {
             rows = rows.subList(0, pageSize);
@@ -88,7 +90,7 @@ public class AdminParseService {
             ParseLogRowEntity last = rows.get(rows.size() - 1);
             nextCursor = CursorCodec.encode(last.createdAt.toString(), last.id);
         }
-        long total = adminParseMapper.count(qFilter, statusFilter, engineFilter);
+        long total = adminParseMapper.count(qFilter, usernameFilter, statusFilter, engineFilter);
         return new ParseTaskPageVO(rows.stream().map(ParseTaskVO::of).toList(), nextCursor, total);
     }
 

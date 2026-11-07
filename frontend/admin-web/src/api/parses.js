@@ -5,13 +5,15 @@ import { request } from './client'
  * 读用 parse.read；重试用 parse.retry；切换规则模式用 parse.rule。
  */
 
-function buildQuery({ q, status, engine, cursor, limit } = {}) {
+function buildQuery({ q, username, status, engine, cursor, limit, offset } = {}) {
   const params = new URLSearchParams()
   if (q) params.set('q', q)
+  if (username) params.set('username', username)
   if (status) params.set('status', status)
   if (engine) params.set('engine', engine)
   if (cursor) params.set('cursor', cursor)
   if (limit) params.set('limit', limit)
+  if (offset !== undefined && offset !== null) params.set('offset', offset)
   const query = params.toString()
   return query ? `?${query}` : ''
 }

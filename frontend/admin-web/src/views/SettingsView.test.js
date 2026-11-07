@@ -1,5 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../utils/feedback', () => ({
+  confirmAction: vi.fn().mockResolvedValue(true),
+  notifySuccess: vi.fn(),
+  notifyInfo: vi.fn(),
+  notifyWarning: vi.fn()
+}))
 
 vi.mock('../api/settings', () => ({
   getSettings: vi.fn().mockResolvedValue({
@@ -37,7 +45,7 @@ describe('SettingsView', () => {
 
   it('keeps save disabled for a read-only settings viewer', async () => {
     setProfile({ id: '1', permissions: ['settings.read', 'admin.read'] })
-    const wrapper = mount(SettingsView)
+    const wrapper = mount(SettingsView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
     const save = wrapper.find('.save-row button')
@@ -48,7 +56,7 @@ describe('SettingsView', () => {
 
   it('enables save for settings.update and shows admin section', async () => {
     setProfile({ id: '1', permissions: ['settings.read', 'settings.update', 'admin.read'] })
-    const wrapper = mount(SettingsView)
+    const wrapper = mount(SettingsView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
     const save = wrapper.find('.save-row button')

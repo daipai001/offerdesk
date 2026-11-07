@@ -11,6 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@element-plus/icons-vue": "^2.3.0",
+    "element-plus": "^2.8.0",
     "vue": "^3.5.0",
     "vue-router": "^4.4.0"
   },

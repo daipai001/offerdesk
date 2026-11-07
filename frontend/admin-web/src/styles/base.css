@@ -148,3 +148,10 @@ input {
   color: var(--brand);
   font-size: 12px;
 }
+.user-id {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 400;
+}

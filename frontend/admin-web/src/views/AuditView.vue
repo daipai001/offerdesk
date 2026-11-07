@@ -1,6 +1,8 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { can } from '../stores/auth'
+import AdminDrawer from '../components/AdminDrawer.vue'
+import AdminPagination from '../components/AdminPagination.vue'
 import { exportAuditCsv, getAudit, listAudit } from '../api/audit'
 
 /**
@@ -22,6 +24,8 @@ const PAGE_SIZE = 20
 const filters = reactive({ q: '', action: '', result: '', from: '', to: '' })
 const items = ref([])
 const total = ref(0)
+const page = ref(1)
+const pageSize = ref(PAGE_SIZE)
 const nextCursor = ref(null)
 const listLoading = ref(false)
 const listError = ref('')
@@ -46,10 +50,14 @@ async function loadFirstPage() {
   listLoading.value = true
   listError.value = ''
   try {
-    const page = await listAudit({ ...filters, limit: PAGE_SIZE })
-    items.value = page.items || []
-    total.value = page.total ?? 0
-    nextCursor.value = page.next_cursor || null
+    const result = await listAudit({
+      ...filters,
+      limit: pageSize.value,
+      offset: (page.value - 1) * pageSize.value
+    })
+    items.value = result.items || []
+    total.value = result.total ?? 0
+    nextCursor.value = result.next_cursor || null
   } catch (error) {
     listError.value = error.message
   } finally {
@@ -61,14 +69,25 @@ async function loadMore() {
   if (!nextCursor.value || listLoading.value) return
   listLoading.value = true
   try {
-    const page = await listAudit({ ...filters, cursor: nextCursor.value, limit: PAGE_SIZE })
-    items.value = items.value.concat(page.items || [])
-    nextCursor.value = page.next_cursor || null
+    const result = await listAudit({ ...filters, cursor: nextCursor.value, limit: PAGE_SIZE })
+    items.value = items.value.concat(result.items || [])
+    nextCursor.value = result.next_cursor || null
   } catch (error) {
     listError.value = error.message
   } finally {
     listLoading.value = false
   }
+}
+
+function onPageChange(value) {
+  page.value = value
+  loadFirstPage()
+}
+
+function onPageSizeChange(value) {
+  pageSize.value = value
+  page.value = 1
+  loadFirstPage()
 }
 
 function resetFilters() {
@@ -77,6 +96,7 @@ function resetFilters() {
   filters.result = ''
   filters.from = ''
   filters.to = ''
+  page.value = 1
   loadFirstPage()
 }
 
@@ -185,28 +205,25 @@ onMounted(loadFirstPage)
         </tbody>
       </table>
 
-      <div class="more">
-        <button v-if="nextCursor" class="btn" type="button" :disabled="listLoading" @click="loadMore">
-          {{ listLoading ? '加载中…' : '加载更多' }}
-        </button>
-        <span v-else-if="items.length" class="hint">已到末尾</span>
-      </div>
+      <AdminPagination
+        :total="total"
+        :page="page"
+        :page-size="pageSize"
+        @change="onPageChange"
+        @size-change="onPageSizeChange"
+      />
     </section>
 
-    <div v-if="detailOpen" class="modal-mask" @click.self="detailOpen = false">
-      <div class="modal card">
-        <header class="modal-head">
-          <div>
-            <h2>审计详情</h2>
-            <small v-if="detail" class="mono">#{{ detail.id }} · {{ fmt(detail.at) }}</small>
-          </div>
-          <button class="btn" type="button" @click="detailOpen = false">关闭</button>
-        </header>
+    <AdminDrawer
+      v-model="detailOpen"
+      title="审计详情"
+      :subtitle="detail ? `#${detail.id} · ${fmt(detail.at)}` : ''"
+      @close="detail = null"
+    >
+      <p v-if="detailLoading" class="hint">加载中…</p>
+      <div v-if="detailError" class="alert">{{ detailError }}</div>
 
-        <p v-if="detailLoading" class="hint">加载中…</p>
-        <div v-if="detailError" class="alert">{{ detailError }}</div>
-
-        <template v-if="detail">
+      <template v-if="detail">
           <dl class="facts">
             <div>
               <dt>操作者 / 角色</dt>
@@ -242,8 +259,7 @@ onMounted(loadFirstPage)
             <pre class="meta">{{ metaText(detail.meta) }}</pre>
           </section>
         </template>
-      </div>
-    </div>
+    </AdminDrawer>
   </div>
 </template>
 

@@ -49,7 +49,7 @@ public interface AdminUsersMapper {
             + "AND (u.created_at &lt; #{cursorCreatedAt} OR (u.created_at = #{cursorCreatedAt} "
             + "AND u.id &lt; #{cursorId})) "
             + "</if>"
-            + "ORDER BY u.created_at DESC, u.id DESC LIMIT #{limit}"
+            + "ORDER BY u.created_at DESC, u.id DESC LIMIT #{limit} OFFSET #{offset}"
             + "</script>")
     List<UserRowEntity> list(@Param("q") String q,
             @Param("status") String status,
@@ -57,7 +57,8 @@ public interface AdminUsersMapper {
             @Param("consentWechat") boolean consentWechat,
             @Param("cursorCreatedAt") LocalDateTime cursorCreatedAt,
             @Param("cursorId") Long cursorId,
-            @Param("limit") int limit);
+            @Param("limit") int limit,
+            @Param("offset") int offset);
 
     /** 与 list 完全相同的筛选口径（不含游标），供 total 使用。 */
     @Select("<script>SELECT COUNT(*) FROM users u " + FILTERS + "</script>")

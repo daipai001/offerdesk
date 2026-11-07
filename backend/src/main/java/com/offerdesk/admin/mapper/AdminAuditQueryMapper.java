@@ -39,7 +39,7 @@ public interface AdminAuditQueryMapper {
             + "AND (a.created_at &lt; #{cursorCreatedAt} OR (a.created_at = #{cursorCreatedAt} "
             + "AND a.id &lt; #{cursorId})) "
             + "</if>"
-            + "ORDER BY a.created_at DESC, a.id DESC LIMIT #{limit}"
+            + "ORDER BY a.created_at DESC, a.id DESC LIMIT #{limit} OFFSET #{offset}"
             + "</script>")
     List<AuditLogEntity> list(@Param("q") String q,
             @Param("action") String action,
@@ -48,7 +48,8 @@ public interface AdminAuditQueryMapper {
             @Param("toTime") LocalDateTime toTime,
             @Param("cursorCreatedAt") LocalDateTime cursorCreatedAt,
             @Param("cursorId") Long cursorId,
-            @Param("limit") int limit);
+            @Param("limit") int limit,
+            @Param("offset") int offset);
 
     @Select("<script>SELECT COUNT(*) " + FROM + FILTERS + "</script>")
     long count(@Param("q") String q,

@@ -6,13 +6,14 @@ import { request } from './client'
  */
 
 /** 用户列表（脱敏）：q/status/consent 筛选 + created_at 倒序游标分页。 */
-export function listUsers({ q, status, consent, cursor, limit } = {}) {
+export function listUsers({ q, status, consent, cursor, limit, offset } = {}) {
   const params = new URLSearchParams()
   if (q) params.set('q', q)
   if (status) params.set('status', status)
   if (consent) params.set('consent', consent)
   if (cursor) params.set('cursor', cursor)
   if (limit) params.set('limit', limit)
+  if (offset !== undefined && offset !== null) params.set('offset', offset)
   const query = params.toString()
   return request(`/admin/users${query ? `?${query}` : ''}`)
 }

@@ -1,6 +1,9 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { can } from '../stores/auth'
+import AdminDrawer from '../components/AdminDrawer.vue'
+import AdminPagination from '../components/AdminPagination.vue'
+import { confirmAction, notifyInfo } from '../utils/feedback'
 import { getParse, listParses, retryParse, switchToRuleMode } from '../api/parses'
 
 /**
@@ -26,9 +29,11 @@ const ENGINE_OPTIONS = [
 const ENGINE_TEXT = { LLM: '大模型', RULE: '规则' }
 const PAGE_SIZE = 20
 
-const filters = reactive({ q: '', status: '', engine: '' })
+const filters = reactive({ q: '', username: '', status: '', engine: '' })
 const items = ref([])
 const total = ref(0)
+const page = ref(1)
+const pageSize = ref(PAGE_SIZE)
 const nextCursor = ref(null)
 const listLoading = ref(false)
 const listError = ref('')
@@ -60,10 +65,14 @@ async function loadFirstPage() {
   listLoading.value = true
   listError.value = ''
   try {
-    const page = await listParses({ ...filters, limit: PAGE_SIZE })
-    items.value = page.items || []
-    total.value = page.total ?? 0
-    nextCursor.value = page.next_cursor || null
+    const result = await listParses({
+      ...filters,
+      limit: pageSize.value,
+      offset: (page.value - 1) * pageSize.value
+    })
+    items.value = result.items || []
+    total.value = result.total ?? 0
+    nextCursor.value = result.next_cursor || null
   } catch (error) {
     listError.value = error.message
   } finally {
@@ -71,24 +80,23 @@ async function loadFirstPage() {
   }
 }
 
-async function loadMore() {
-  if (!nextCursor.value || listLoading.value) return
-  listLoading.value = true
-  try {
-    const page = await listParses({ ...filters, cursor: nextCursor.value, limit: PAGE_SIZE })
-    items.value = items.value.concat(page.items || [])
-    nextCursor.value = page.next_cursor || null
-  } catch (error) {
-    listError.value = error.message
-  } finally {
-    listLoading.value = false
-  }
+function onPageChange(value) {
+  page.value = value
+  loadFirstPage()
+}
+
+function onPageSizeChange(value) {
+  pageSize.value = value
+  page.value = 1
+  loadFirstPage()
 }
 
 function resetFilters() {
   filters.q = ''
+  filters.username = ''
   filters.status = ''
   filters.engine = ''
+  page.value = 1
   loadFirstPage()
 }
 
@@ -113,7 +121,7 @@ async function runAction(action, tip) {
     const task = await action()
     detail.value = await getParse(task.id)
     await loadFirstPage()
-    if (tip) window.alert(tip)
+    if (tip) notifyInfo(tip)
   } catch (error) {
     detailError.value = error.message
   } finally {
@@ -125,8 +133,8 @@ function doRetry() {
   runAction(() => retryParse(detail.value.id), '已重新解析，结果已刷新。')
 }
 
-function doRuleMode() {
-  if (!window.confirm('切换到规则模式会用规则引擎重新解析该岗位，并覆盖当前解析结果。确认？')) return
+async function doRuleMode() {
+  if (!(await confirmAction('切换到规则模式会用规则引擎重新解析该岗位，并覆盖当前解析结果。确认？', '切换规则模式'))) return
   runAction(() => switchToRuleMode(detail.value.id), '已切换为规则模式并完成解析。')
 }
 
@@ -137,7 +145,8 @@ onMounted(loadFirstPage)
   <div class="parses">
     <section class="card">
       <form class="filters" @submit.prevent="loadFirstPage">
-        <input v-model.trim="filters.q" class="input grow" type="search" placeholder="搜索岗位标题 / 公司 / 用户 / 解析任务 ID" />
+        <input v-model.trim="filters.q" class="input grow" type="search" placeholder="搜索岗位标题 / 公司 / 解析任务 ID" />
+        <input v-model.trim="filters.username" class="input" type="search" placeholder="用户名（可能重复）" />
         <select v-model="filters.status" class="input">
           <option v-for="option in STATUS_OPTIONS" :key="option.value" :value="option.value">
             {{ option.label }}
@@ -174,7 +183,7 @@ onMounted(loadFirstPage)
         <tbody>
           <tr v-for="row in items" :key="row.id">
             <td class="mono">{{ row.id }}</td>
-            <td>{{ row.user_name || '—' }}</td>
+            <td>{{ row.user_name || '—' }}<small v-if="row.user_id" class="user-id">#{{ row.user_id }}</small></td>
             <td class="title">{{ row.job_title }}</td>
             <td>{{ ENGINE_TEXT[row.engine] || row.engine }}</td>
             <td><span class="pill" :class="pillClass(row.status)">{{ STATUS_TEXT[row.status] || row.status }}</span></td>
@@ -191,28 +200,25 @@ onMounted(loadFirstPage)
         </tbody>
       </table>
 
-      <div class="more">
-        <button v-if="nextCursor" class="btn" type="button" :disabled="listLoading" @click="loadMore">
-          {{ listLoading ? '加载中…' : '加载更多' }}
-        </button>
-        <span v-else-if="items.length" class="hint">已到末尾</span>
-      </div>
+      <AdminPagination
+        :total="total"
+        :page="page"
+        :page-size="pageSize"
+        @change="onPageChange"
+        @size-change="onPageSizeChange"
+      />
     </section>
 
-    <div v-if="drawerOpen" class="drawer-mask" @click.self="drawerOpen = false">
-      <aside class="drawer">
-        <header class="drawer-head">
-          <div>
-            <h2>解析任务详情</h2>
-            <small v-if="detail" class="mono">#{{ detail.id }} · {{ detail.parse_task_id }}</small>
-          </div>
-          <button class="btn" type="button" @click="drawerOpen = false">关闭</button>
-        </header>
+    <AdminDrawer
+      v-model="drawerOpen"
+      title="解析任务详情"
+      :subtitle="detail ? `#${detail.id} · ${detail.parse_task_id}` : ''"
+      @close="detail = null"
+    >
+      <p v-if="detailLoading" class="hint">加载中…</p>
+      <div v-if="detailError" class="alert">{{ detailError }}</div>
 
-        <p v-if="detailLoading" class="hint">加载中…</p>
-        <div v-if="detailError" class="alert">{{ detailError }}</div>
-
-        <template v-if="detail">
+      <template v-if="detail">
           <dl class="facts">
             <div>
               <dt>用户 / 岗位</dt>
@@ -284,8 +290,7 @@ onMounted(loadFirstPage)
             </p>
           </section>
         </template>
-      </aside>
-    </div>
+    </AdminDrawer>
   </div>
 </template>
 
