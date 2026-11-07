@@ -556,16 +556,20 @@ function capabilitySource(capability) {
       </div>
     </section>
 
+    <div class="layout-bar">
+      <span class="muted small">
+        {{ listCollapsed ? '岗位列表已收起，详情已占满整行' : '可收起左侧岗位列表，让详情使用整行宽度' }}
+      </span>
+      <button class="btn btn--small" type="button" @click="listCollapsed = !listCollapsed">
+        {{ listCollapsed ? '展开列表 →' : '← 收起列表' }}
+      </button>
+    </div>
+
     <div class="layout" :class="{ 'layout--collapsed': listCollapsed }">
-      <section v-if="!listCollapsed" class="card list-card">
+      <section class="card list-card" :class="{ 'list-card--collapsed': listCollapsed }">
         <div class="list-head">
-          <div class="list-head-copy">
-            <h3>岗位标题簇</h3>
-            <p class="muted">小于 10 个去重样本时，详情会标记为「数据积累中」并使用层级兜底。</p>
-          </div>
-          <button class="btn btn--small" type="button" @click="listCollapsed = true">
-            收起列表 →
-          </button>
+          <h3>岗位标题簇</h3>
+          <p class="muted">小于 10 个去重样本时，详情会标记为「数据积累中」并使用层级兜底。</p>
         </div>
 
         <div v-if="loading" class="empty">正在读取岗位能力库…</div>
@@ -623,11 +627,6 @@ function capabilitySource(capability) {
       </section>
 
       <aside class="card detail-card">
-        <div v-if="listCollapsed" class="detail-toolbar">
-          <button class="btn btn--small" type="button" @click="listCollapsed = false">
-            ← 展开岗位列表
-          </button>
-        </div>
         <div v-if="detailLoading" class="empty">正在读取详情…</div>
         <p v-else-if="detailError" class="alert">{{ detailError }}</p>
         <div v-else-if="!detail" class="empty detail-empty">
@@ -1015,31 +1014,69 @@ h3 {
   padding-bottom: 0;
 }
 
+.layout-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 2px 0;
+}
+
 .layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 390px;
+  display: flex;
   gap: 20px;
   align-items: stretch;
+  transition: gap 0.28s ease;
 }
 
 .layout--collapsed {
-  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.list-card {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: flex-grow 0.28s ease, opacity 0.2s ease, transform 0.28s ease, border-color 0.2s ease;
+}
+
+.list-card--collapsed {
+  flex-grow: 0;
+  opacity: 0;
+  transform: translateX(-24px);
+  pointer-events: none;
+  border-color: transparent;
+}
+
+.detail-card {
+  flex: 0 0 390px;
+  min-width: 0;
+  transition: flex-grow 0.28s ease, flex-basis 0.28s ease;
 }
 
 .layout--collapsed > .detail-card {
+  flex-grow: 1;
+  flex-basis: 0;
   position: static;
   height: auto;
   max-height: none;
   overflow: visible;
 }
 
-.layout--collapsed .detail-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  margin: -4px 0 12px;
-  padding: 4px 0 8px;
-  background: var(--surface);
+.layout--collapsed .cap-list {
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 0 28px;
+}
+
+.layout--collapsed .cap-row {
+  padding: 12px 0;
+}
+
+.layout--collapsed .sample-list {
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
 }
 
 .layout > * {
@@ -1047,33 +1084,14 @@ h3 {
   height: clamp(540px, calc(100vh - 190px), 780px);
 }
 
-.list-card {
-  padding: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
 .list-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
   padding: 20px 24px 16px;
   border-bottom: 1px solid var(--border);
-}
-
-.list-head-copy {
-  min-width: 0;
 }
 
 .list-head p {
   margin: 6px 0 0;
   font-size: 12px;
-}
-
-.detail-toolbar {
-  margin-bottom: 12px;
 }
 
 .table-wrap {
@@ -1552,11 +1570,33 @@ td.num {
 
 @media (max-width: 1180px) {
   .layout {
-    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .list-card,
+  .detail-card {
+    flex: 0 0 auto;
+    width: 100%;
   }
 
   .detail-card {
     position: static;
+  }
+
+  .layout--collapsed {
+    gap: 0;
+  }
+
+  .layout--collapsed .list-card {
+    height: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .layout--collapsed > .detail-card {
+    flex: 0 0 auto;
   }
 
   .filters {
