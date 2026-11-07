@@ -17,6 +17,8 @@ import com.offerdesk.user.mapper.SystemSettingsMapper;
 import com.offerdesk.user.service.AiClient;
 import com.offerdesk.user.service.SystemSettingsService;
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -52,6 +54,9 @@ public class AdminSettingsService {
     private static final Set<String> ACTIONS = Set.of("DISABLE_EXTERNAL_PARSE", "PAUSE_PURGE_JOB");
     private static final Set<String> FALLBACKS = Set.of("RULE", "RETRY");
     private static final String CONFIRM_TEXT = "确认执行";
+    private static final int MAX_MODEL_NAME_LENGTH = 128;
+    private static final int MAX_BASE_URL_LENGTH = 512;
+    private static final int MAX_API_KEY_LENGTH = 512;
     private static final long MAX_DAILY_BUDGET = 1_000_000L;
     private static final int MAX_TIMEOUT_SECONDS = 600;
     private static final int MAX_RETENTION_DAYS = 3650;
@@ -230,6 +235,13 @@ public class AdminSettingsService {
         // 旧版本的 provider/region 只是展示字段，已从契约移除；保存时顺手清掉。
         target.remove("provider");
         target.remove("region");
+        if (patch.modelName() != null) {
+            applyOptionalText(target, "modelName", patch.modelName(), MAX_MODEL_NAME_LENGTH, changed);
+        }
+        if (patch.baseUrl() != null) {
+            applyBaseUrl(target, patch.baseUrl(), changed);
+        }
+        applyApiKey(target, patch.apiKey(), patch.clearApiKey(), changed);
         if (patch.dailyBudgetCny() != null) {
             BigDecimal budget = patch.dailyBudgetCny();
             if (budget.signum() < 0 || budget.compareTo(BigDecimal.valueOf(MAX_DAILY_BUDGET)) > 0) {
@@ -260,6 +272,82 @@ public class AdminSettingsService {
             }
             target.put("fallback", fallback);
         }
+    }
+
+    /**
+     * 可清空的文本覆盖项：null 表示本次不动，空字符串表示删除覆盖并回退到部署环境。
+     */
+    private void applyOptionalText(Map<String, Object> target, String key, String value, int maxLength,
+            List<String> changed) {
+        String text = value.trim();
+        if (text.isEmpty()) {
+            if (target.remove(key) != null) {
+                changed.add(MODEL_CONFIG_KEY + "." + key + "Cleared");
+            }
+            return;
+        }
+        if (text.length() > maxLength) {
+            throw new BizException(ErrorCode.INVALID_PARAM, key + " 不能超过 " + maxLength + " 个字符");
+        }
+        if (!text.equals(target.get(key))) {
+            changed.add(MODEL_CONFIG_KEY + "." + key);
+        }
+        target.put(key, text);
+    }
+
+    /** 接口地址只接受 http/https，避免把后台请求指向 file: 等协议。 */
+    private void applyBaseUrl(Map<String, Object> target, String value, List<String> changed) {
+        String text = value.trim();
+        if (text.isEmpty()) {
+            if (target.remove("baseUrl") != null) {
+                changed.add(MODEL_CONFIG_KEY + ".baseUrlCleared");
+            }
+            return;
+        }
+        if (text.length() > MAX_BASE_URL_LENGTH) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "base_url 不能超过 " + MAX_BASE_URL_LENGTH + " 个字符");
+        }
+        try {
+            URI uri = new URI(text);
+            String scheme = uri.getScheme();
+            boolean http = "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+            if (!http || uri.getHost() == null || uri.getHost().isBlank()) {
+                throw new URISyntaxException(text, "必须是 http/https 地址");
+            }
+        } catch (URISyntaxException ex) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "base_url 必须是有效的 http 或 https 地址");
+        }
+        if (!text.equals(target.get("baseUrl"))) {
+            changed.add(MODEL_CONFIG_KEY + ".baseUrl");
+        }
+        target.put("baseUrl", text);
+    }
+
+    /** 密钥只写不读：空值表示保持原密钥，clearApiKey=true 表示删除数据库覆盖。 */
+    private void applyApiKey(Map<String, Object> target, String apiKey, Boolean clearApiKey, List<String> changed) {
+        if (Boolean.TRUE.equals(clearApiKey)) {
+            if (apiKey != null && !apiKey.isBlank()) {
+                throw new BizException(ErrorCode.INVALID_PARAM, "clear_api_key 与 api_key 不能同时提交");
+            }
+            if (target.remove("apiKey") != null) {
+                changed.add(MODEL_CONFIG_KEY + ".apiKeyCleared");
+            }
+            return;
+        }
+        if (apiKey == null) {
+            return;
+        }
+        String key = apiKey.trim();
+        if (key.isEmpty()) {
+            return;
+        }
+        if (key.length() > MAX_API_KEY_LENGTH) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "api_key 不能超过 " + MAX_API_KEY_LENGTH + " 个字符");
+        }
+        if (!key.equals(target.get("apiKey"))) {
+            changed.add(MODEL_CONFIG_KEY + ".apiKey");
+        }
+        target.put("apiKey", key);
     }
 
     private void applyRetention(Map<String, Object> target, AdminSettingsPatch.Retention patch,
@@ -293,15 +381,30 @@ public class AdminSettingsService {
         return value instanceof Number number ? number.intValue() : null;
     }
 
+    private static String storedText(Map<String, Object> source, String key) {
+        Object value = source == null ? null : source.get(key);
+        return value instanceof String text ? text : "";
+    }
+
     private AdminSettingsVO toVO(Map<String, Map<String, Object>> sections, OffsetDateTime updatedAt) {
-        // 这三个值直接来自运行时读取，保证设置页展示的就是 AI 调用实际使用的值。
+        Map<String, Object> modelSection = sections.get(MODEL_CONFIG_KEY);
         SystemSettingsService.ModelRuntime runtime = systemSettingsService.modelRuntime();
+        boolean enabled = aiClient.enabled();
         return new AdminSettingsVO(
                 AdminSettingsVO.FeatureFlags.from(sections.get(FEATURE_FLAGS_KEY)),
-                new AdminSettingsVO.ModelConfig(runtime.dailyBudgetCny(), runtime.timeoutSeconds(),
+                new AdminSettingsVO.ModelConfig(
+                        storedText(modelSection, "modelName"),
+                        storedText(modelSection, "baseUrl"),
+                        runtime.dailyBudgetCny(),
+                        runtime.timeoutSeconds(),
                         runtime.fallback()),
-                new AdminSettingsVO.RuntimeInfo(aiClient.enabled(), aiClient.available(), aiClient.model(),
-                        aiClient.baseUrl(), aiClient.apiKeyConfigured()),
+                new AdminSettingsVO.RuntimeInfo(
+                        enabled,
+                        enabled && runtime.callable(),
+                        runtime.model(),
+                        runtime.baseUrl(),
+                        runtime.apiKeyConfigured(),
+                        runtime.apiKeySource()),
                 AdminSettingsVO.RetentionPolicy.from(sections.get(RETENTION_POLICY_KEY)),
                 updatedAt);
     }

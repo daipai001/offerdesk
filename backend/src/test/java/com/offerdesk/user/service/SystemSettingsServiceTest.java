@@ -26,6 +26,9 @@ class SystemSettingsServiceTest {
     private SystemSettingsService service() {
         AiProperties aiProperties = new AiProperties();
         aiProperties.setTimeoutMs(20000);
+        aiProperties.setModel("env-model");
+        aiProperties.setBaseUrl("https://env.example/v1");
+        aiProperties.setApiKey("env-key");
         return new SystemSettingsService(systemSettingsMapper, new ObjectMapper(), aiProperties);
     }
 
@@ -92,20 +95,32 @@ class SystemSettingsServiceTest {
     void modelRuntimeUsesEnvironmentDefaultsWhenSettingsMissing() {
         when(systemSettingsMapper.findValue("model.config")).thenReturn(null);
         SystemSettingsService.ModelRuntime runtime = service().modelRuntime();
-        // 没有保存过设置时，超时回落到部署环境的 AI_TIMEOUT_MS
+        // 没有保存过设置时，超时回落到部署环境的 AI_TIMEOUT_MS，模型三件套回落到环境变量
         assertEquals(20, runtime.timeoutSeconds());
         assertEquals("RULE", runtime.fallback());
         assertEquals(0, runtime.dailyBudgetCny().compareTo(new BigDecimal("200")));
+        assertEquals("env-model", runtime.model());
+        assertEquals("https://env.example/v1", runtime.baseUrl());
+        assertEquals("env-key", runtime.apiKey());
+        assertEquals("ENVIRONMENT", runtime.apiKeySource());
+        assertTrue(runtime.callable());
     }
 
     @Test
     void modelRuntimeReadsConfiguredValues() {
         when(systemSettingsMapper.findValue("model.config"))
-                .thenReturn("{\"timeoutSeconds\":45,\"fallback\":\"RETRY\",\"dailyBudgetCny\":123.5}");
+                .thenReturn("{\"modelName\":\"db-model\",\"baseUrl\":\"https://db.example/v1\","
+                        + "\"apiKey\":\"db-key\",\"timeoutSeconds\":45,\"fallback\":\"RETRY\","
+                        + "\"dailyBudgetCny\":123.5}");
         SystemSettingsService.ModelRuntime runtime = service().modelRuntime();
         assertEquals(45, runtime.timeoutSeconds());
         assertEquals("RETRY", runtime.fallback());
         assertEquals(0, runtime.dailyBudgetCny().compareTo(new BigDecimal("123.5")));
+        assertEquals("db-model", runtime.model());
+        assertEquals("https://db.example/v1", runtime.baseUrl());
+        assertEquals("db-key", runtime.apiKey());
+        assertEquals("DATABASE", runtime.apiKeySource());
+        assertTrue(runtime.callable());
     }
 
     @Test
@@ -117,6 +132,8 @@ class SystemSettingsServiceTest {
         assertEquals(20, runtime.timeoutSeconds());
         assertEquals("RULE", runtime.fallback());
         assertEquals(0, runtime.dailyBudgetCny().compareTo(new BigDecimal("200")));
+        assertEquals("env-model", runtime.model());
+        assertEquals("ENVIRONMENT", runtime.apiKeySource());
     }
 
     @Test
@@ -126,5 +143,22 @@ class SystemSettingsServiceTest {
         assertEquals(20, runtime.timeoutSeconds());
         assertEquals("RULE", runtime.fallback());
         assertEquals(0, runtime.dailyBudgetCny().compareTo(new BigDecimal("200")));
+        assertEquals("env-model", runtime.model());
+        assertEquals("ENVIRONMENT", runtime.apiKeySource());
+    }
+
+    @Test
+    void modelRuntimeIsNotCallableWithoutAnyKey() {
+        AiProperties aiProperties = new AiProperties();
+        aiProperties.setTimeoutMs(20000);
+        aiProperties.setModel("env-model");
+        aiProperties.setBaseUrl("https://env.example/v1");
+        aiProperties.setApiKey("");
+        when(systemSettingsMapper.findValue("model.config")).thenReturn(null);
+        SystemSettingsService service = new SystemSettingsService(systemSettingsMapper,
+                new ObjectMapper(), aiProperties);
+        SystemSettingsService.ModelRuntime runtime = service.modelRuntime();
+        assertFalse(runtime.callable());
+        assertEquals("NONE", runtime.apiKeySource());
     }
 }

@@ -2502,6 +2502,12 @@
       "ModelConfig": {
         "type": "object",
         "properties": {
+          "model_name": {
+            "type": "string"
+          },
+          "base_url": {
+            "type": "string"
+          },
           "daily_budget_cny": {
             "type": "number"
           },
@@ -2548,6 +2554,9 @@
           },
           "api_key_configured": {
             "type": "boolean"
+          },
+          "api_key_source": {
+            "type": "string"
           }
         }
       },
@@ -3543,6 +3552,18 @@
       "Model": {
         "type": "object",
         "properties": {
+          "model_name": {
+            "type": "string"
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "api_key": {
+            "type": "string"
+          },
+          "clear_api_key": {
+            "type": "boolean"
+          },
           "daily_budget_cny": {
             "type": "number"
           },

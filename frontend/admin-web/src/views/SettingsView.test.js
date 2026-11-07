@@ -19,13 +19,14 @@ vi.mock('../api/settings', () => ({
       purgeJob: true,
       manualReview: true
     },
-    model: { dailyBudgetCny: 200, timeoutSeconds: 20, fallback: 'RULE' },
+    model: { modelName: '', baseUrl: '', dailyBudgetCny: 200, timeoutSeconds: 20, fallback: 'RULE' },
     runtime: {
       aiEnabled: false,
       aiAvailable: false,
       model: 'deepseek-chat',
       baseUrl: 'https://api.deepseek.com/v1',
-      apiKeyConfigured: false
+      apiKeyConfigured: false,
+      apiKeySource: 'NONE'
     },
     retention: { auditDays: 730, analyzerDays: 30, backupDays: 30 }
   }),

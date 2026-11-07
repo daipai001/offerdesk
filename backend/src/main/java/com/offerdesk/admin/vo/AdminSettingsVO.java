@@ -41,22 +41,25 @@ public record AdminSettingsVO(
         }
     }
 
-    /** 页面可编辑且真实生效的模型参数。每日预算只用于总览告警，不阻断调用。 */
+    /** 页面可编辑的模型参数；模型名 / 地址留空表示使用部署环境默认值。 */
     @JsonNaming(PropertyNamingStrategies.LowerCamelCaseStrategy.class)
     public record ModelConfig(
+            String modelName,
+            String baseUrl,
             BigDecimal dailyBudgetCny,
             int timeoutSeconds,
             String fallback) {
     }
 
-    /** 部署环境的 AI 运行快照，只读展示；密钥只暴露是否已配置。 */
+    /** 当前生效的 AI 运行快照，只读展示；密钥只暴露是否已配置和来源。 */
     @JsonNaming(PropertyNamingStrategies.LowerCamelCaseStrategy.class)
     public record RuntimeInfo(
             boolean aiEnabled,
             boolean aiAvailable,
             String model,
             String baseUrl,
-            boolean apiKeyConfigured) {
+            boolean apiKeyConfigured,
+            String apiKeySource) {
     }
 
     @JsonNaming(PropertyNamingStrategies.LowerCamelCaseStrategy.class)

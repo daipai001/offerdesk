@@ -42,10 +42,7 @@ public class AiClient {
 
     /** AI 是否具备实际调用条件。 */
     public boolean available() {
-        return properties.isEnabled()
-                && !isBlank(properties.getApiKey())
-                && !isBlank(properties.getBaseUrl())
-                && !isBlank(properties.getModel());
+        return properties.isEnabled() && systemSettingsService.modelRuntime().callable();
     }
 
     /** 部署环境是否打开了 AI 总开关。 */
@@ -53,19 +50,19 @@ public class AiClient {
         return properties.isEnabled();
     }
 
-    /** 部署环境是否注入了接口密钥（只返回布尔值，不暴露密钥本身）。 */
+    /** 当前是否配置了接口密钥（数据库覆盖或部署环境，只返回布尔值）。 */
     public boolean apiKeyConfigured() {
-        return !isBlank(properties.getApiKey());
+        return systemSettingsService.modelRuntime().apiKeyConfigured();
     }
 
-    /** 部署环境配置的接口地址，用于设置页只读展示。 */
+    /** 当前生效的接口地址（数据库覆盖优先，其次部署环境）。 */
     public String baseUrl() {
-        return properties.getBaseUrl();
+        return systemSettingsService.modelRuntime().baseUrl();
     }
 
-    /** 当前使用的模型名，用于报告与文档留痕。 */
+    /** 当前生效的模型名，用于报告与文档留痕。 */
     public String model() {
-        return properties.getModel();
+        return systemSettingsService.modelRuntime().model();
     }
 
     /** 当前配置的单次输出上限。 */
@@ -78,42 +75,42 @@ public class AiClient {
      * 返回值是模型原始文本，调用方需要用 {@link #readJson(String)} 提取 JSON。
      */
     public String complete(String systemPrompt, String userPrompt, int maxTokens) {
-        if (!available()) {
-            throw new AiUnavailableException("AI 未启用或缺少 api-key 配置");
-        }
         SystemSettingsService.ModelRuntime runtime = systemSettingsService.modelRuntime();
+        if (!properties.isEnabled() || !runtime.callable()) {
+            throw new AiUnavailableException("AI 未启用或缺少模型 / 接口地址 / api-key 配置");
+        }
         int timeoutMs = Math.max(1000, runtime.timeoutSeconds() * 1000);
         try {
-            return doComplete(systemPrompt, userPrompt, maxTokens, timeoutMs);
+            return doComplete(systemPrompt, userPrompt, maxTokens, timeoutMs, runtime);
         } catch (Exception first) {
             if ("RETRY".equals(runtime.fallback())) {
                 log.warn("ai call failed, retrying once (fallback=RETRY), model={}",
-                        properties.getModel(), first);
+                        runtime.model(), first);
                 try {
-                    return doComplete(systemPrompt, userPrompt, maxTokens, timeoutMs);
+                    return doComplete(systemPrompt, userPrompt, maxTokens, timeoutMs, runtime);
                 } catch (Exception second) {
-                    log.warn("ai retry failed, model={}", properties.getModel(), second);
+                    log.warn("ai retry failed, model={}", runtime.model(), second);
                     throw new AiUnavailableException("模型调用失败：" + failureMessage(second));
                 }
             }
-            log.warn("ai call failed, model={}", properties.getModel(), first);
+            log.warn("ai call failed, model={}", runtime.model(), first);
             throw new AiUnavailableException("模型调用失败：" + failureMessage(first));
         }
     }
 
-    private String doComplete(String systemPrompt, String userPrompt, int maxTokens, int timeoutMs)
-            throws Exception {
+    private String doComplete(String systemPrompt, String userPrompt, int maxTokens, int timeoutMs,
+            SystemSettingsService.ModelRuntime runtime) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("model", properties.getModel());
+        body.put("model", runtime.model());
         body.put("messages", List.of(
                 Map.of("role", "system", "content", systemPrompt),
                 Map.of("role", "user", "content", userPrompt)));
         body.put("temperature", properties.getTemperature());
         body.put("max_tokens", maxTokens);
 
-        String raw = client(timeoutMs).post()
+        String raw = client(timeoutMs, runtime.baseUrl()).post()
                 .uri("/chat/completions")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.getApiKey())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + runtime.apiKey())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .retrieve()
@@ -124,18 +121,18 @@ public class AiClient {
             throw new AiUnavailableException("模型返回内容为空");
         }
         log.info("ai call ok, model={}, tokens_in={}, tokens_out={}",
-                properties.getModel(),
+                runtime.model(),
                 root.path("usage").path("prompt_tokens").asInt(0),
                 root.path("usage").path("completion_tokens").asInt(0));
         return content.asText();
     }
 
-    private RestClient client(int timeoutMs) {
+    private RestClient client(int timeoutMs, String baseUrl) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(timeoutMs);
         factory.setReadTimeout(timeoutMs);
         return RestClient.builder()
-                .baseUrl(trimTrailingSlash(properties.getBaseUrl()))
+                .baseUrl(trimTrailingSlash(baseUrl))
                 .requestFactory(factory)
                 .build();
     }
@@ -165,9 +162,5 @@ public class AiClient {
             return "";
         }
         return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
-    }
-
-    private boolean isBlank(String value) {
-        return value == null || value.isBlank();
     }
 }

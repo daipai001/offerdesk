@@ -26,6 +26,10 @@ public record AdminSettingsPatch(
 
     @JsonNaming(PropertyNamingStrategies.LowerCamelCaseStrategy.class)
     public record Model(
+            String modelName,
+            String baseUrl,
+            String apiKey,
+            Boolean clearApiKey,
             BigDecimal dailyBudgetCny,
             Integer timeoutSeconds,
             String fallback) {

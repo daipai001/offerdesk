@@ -40,6 +40,8 @@ const form = reactive({
     manualReview: true
   },
   model: {
+    modelName: '',
+    baseUrl: '',
     dailyBudgetCny: 200,
     timeoutSeconds: 20,
     fallback: 'RULE'
@@ -47,14 +49,17 @@ const form = reactive({
   retention: { auditDays: 730, analyzerDays: 30, backupDays: 30 }
 })
 
-/** 部署环境提供的只读运行信息；模型/地址/密钥不从页面写回。 */
+/** 当前生效的 AI 运行信息；模型/地址/密钥本身不会在 GET 里回传。 */
 const runtime = reactive({
   aiEnabled: false,
   aiAvailable: false,
   model: '',
   baseUrl: '',
-  apiKeyConfigured: false
+  apiKeyConfigured: false,
+  apiKeySource: 'NONE'
 })
+const apiKey = ref('')
+const clearApiKey = ref(false)
 
 const loading = ref(false)
 const saving = ref(false)
@@ -96,6 +101,8 @@ async function load() {
     Object.assign(form.model, data.model || {})
     Object.assign(runtime, data.runtime || {})
     Object.assign(form.retention, data.retention || {})
+    apiKey.value = ''
+    clearApiKey.value = false
     if (can('admin.read')) {
       await loadAdmins()
       if (can('admin.manage')) {
@@ -267,13 +274,21 @@ async function save() {
   error.value = ''
   message.value = ''
   try {
+    const model = {
+      modelName: form.model.modelName,
+      baseUrl: form.model.baseUrl,
+      dailyBudgetCny: Number(form.model.dailyBudgetCny),
+      timeoutSeconds: Number(form.model.timeoutSeconds),
+      fallback: form.model.fallback
+    }
+    if (clearApiKey.value) {
+      model.clearApiKey = true
+    } else if (apiKey.value.trim()) {
+      model.apiKey = apiKey.value.trim()
+    }
     const data = await patchSettings({
       flags: { ...form.flags },
-      model: {
-        ...form.model,
-        dailyBudgetCny: Number(form.model.dailyBudgetCny),
-        timeoutSeconds: Number(form.model.timeoutSeconds)
-      },
+      model,
       retention: {
         auditDays: Number(form.retention.auditDays),
         analyzerDays: Number(form.retention.analyzerDays),
@@ -284,6 +299,8 @@ async function save() {
     Object.assign(form.model, data.model || {})
     Object.assign(runtime, data.runtime || {})
     Object.assign(form.retention, data.retention || {})
+    apiKey.value = ''
+    clearApiKey.value = false
     message.value = '设置已保存'
   } catch (err) {
     error.value = err.message
@@ -317,7 +334,18 @@ const canUpdate = computed(() => can('settings.update'))
 const runtimeStatus = computed(() => {
   if (!runtime.aiEnabled) return { text: '未启用', tone: 'muted' }
   if (!runtime.aiAvailable) return { text: '配置不完整', tone: 'warn' }
-  return { text: '可用', tone: 'ok' }
+  return { text: '已配置', tone: 'ok' }
+})
+const keySourceText = computed(() => ({
+  DATABASE: '数据库保存',
+  ENVIRONMENT: '部署环境变量',
+  NONE: '未配置'
+}[runtime.apiKeySource] || '未配置'))
+const apiKeyPlaceholder = computed(() => {
+  if (clearApiKey.value) return '将清除数据库密钥'
+  if (runtime.apiKeySource === 'DATABASE') return '已由数据库保存，留空不修改'
+  if (runtime.apiKeySource === 'ENVIRONMENT') return '当前来自部署环境，输入新值可覆盖'
+  return '输入接口密钥'
 })
 
 onMounted(load)
@@ -371,7 +399,7 @@ onMounted(load)
         <div>
           <h2>模型配置</h2>
           <p class="hint">
-            模型、接口地址和密钥来自部署环境变量，页面只读展示，避免把密钥写入数据库。
+            模型、接口地址和密钥可在这里修改；密钥保存后不会回显，页面只显示来源。
           </p>
         </div>
         <span class="runtime-status" :class="`runtime-status--${runtimeStatus.tone}`">
@@ -379,25 +407,41 @@ onMounted(load)
         </span>
       </header>
 
-      <div class="runtime-grid">
-        <div>
-          <span>模型</span>
-          <strong class="mono">{{ runtime.model || '—' }}</strong>
-        </div>
-        <div>
-          <span>接口地址</span>
-          <strong class="mono">{{ runtime.baseUrl || '—' }}</strong>
-        </div>
-        <div>
-          <span>接口密钥</span>
-          <strong>{{ runtime.apiKeyConfigured ? '已注入' : '未配置' }}</strong>
-        </div>
-      </div>
-      <p class="hint runtime-note">
-        修改模型 / 地址 / 密钥请调整部署环境变量 AI_ENABLED、AI_BASE_URL、AI_MODEL、AI_API_KEY 后重启服务。
-      </p>
-
       <div class="grid-form">
+        <label class="field">
+          <span>模型</span>
+          <input
+            v-model.trim="form.model.modelName"
+            type="text"
+            maxlength="128"
+            :placeholder="runtime.model || '例如 deepseek-chat'"
+            :disabled="!canUpdate"
+          />
+          <small>留空则使用部署环境 AI_MODEL；当前生效：{{ runtime.model || '未配置' }}</small>
+        </label>
+        <label class="field">
+          <span>接口地址</span>
+          <input
+            v-model.trim="form.model.baseUrl"
+            type="text"
+            maxlength="512"
+            :placeholder="runtime.baseUrl || 'https://api.example.com/v1'"
+            :disabled="!canUpdate"
+          />
+          <small>留空则使用部署环境 AI_BASE_URL；只支持 http/https。</small>
+        </label>
+        <label class="field">
+          <span>接口密钥</span>
+          <input
+            v-model="apiKey"
+            type="password"
+            maxlength="512"
+            autocomplete="new-password"
+            :placeholder="apiKeyPlaceholder"
+            :disabled="!canUpdate || clearApiKey"
+          />
+          <small>保存后不在页面回显；留空表示不修改。当前来源：{{ keySourceText }}</small>
+        </label>
         <label class="field">
           <span>单次请求超时（秒）</span>
           <input v-model.number="form.model.timeoutSeconds" type="number" min="1" max="600" :disabled="!canUpdate" />
@@ -417,6 +461,15 @@ onMounted(load)
           <small>只用于运营总览的成本告警，不阻断模型调用；0 表示不告警。</small>
         </label>
       </div>
+
+      <label v-if="runtime.apiKeySource === 'DATABASE'" class="check-field">
+        <input v-model="clearApiKey" type="checkbox" :disabled="!canUpdate" />
+        <span>清除数据库中的密钥，改用部署环境变量 AI_API_KEY</span>
+      </label>
+
+      <p class="hint runtime-note">
+        当前生效：{{ runtime.model || '未配置' }} · {{ runtime.baseUrl || '未配置' }} · 密钥来源：{{ keySourceText }}
+      </p>
     </section>
 
     <section class="card">
@@ -648,32 +701,13 @@ h2 {
   margin-top: 12px;
 }
 
-.runtime-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-muted);
-}
-
-.runtime-grid div {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.runtime-grid span {
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
   color: var(--text-muted);
-  font-size: 12px;
-}
-
-.runtime-grid strong {
-  overflow: hidden;
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .runtime-note {

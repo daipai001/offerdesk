@@ -116,7 +116,15 @@ public class SystemSettingsService {
                 dailyBudget = value;
             }
         }
-        return new ModelRuntime(timeoutSeconds, fallback, dailyBudget);
+        String storedModel = storedText(config.get("modelName"));
+        String model = storedModel != null ? storedModel : nullToEmpty(aiProperties.getModel());
+        String storedBaseUrl = storedText(config.get("baseUrl"));
+        String baseUrl = storedBaseUrl != null ? storedBaseUrl : nullToEmpty(aiProperties.getBaseUrl());
+        String storedApiKey = storedText(config.get("apiKey"));
+        String apiKey = storedApiKey != null ? storedApiKey : nullToEmpty(aiProperties.getApiKey());
+        String apiKeySource = storedApiKey != null ? "DATABASE"
+                : (!apiKey.isBlank() ? "ENVIRONMENT" : "NONE");
+        return new ModelRuntime(timeoutSeconds, fallback, dailyBudget, model, baseUrl, apiKey, apiKeySource);
     }
 
     public int modelTimeoutSeconds() {
@@ -136,6 +144,17 @@ public class SystemSettingsService {
         return Math.max(MIN_MODEL_TIMEOUT_SECONDS, fromProperties);
     }
 
+    private static String storedText(Object value) {
+        if (value instanceof String text && !text.isBlank()) {
+            return text.trim();
+        }
+        return null;
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
+    }
+
     private Map<String, Object> modelConfig() {
         String json = systemSettingsMapper.findValue(MODEL_CONFIG_KEY);
         if (json == null || json.isBlank()) {
@@ -150,8 +169,24 @@ public class SystemSettingsService {
         }
     }
 
-    /** 模型配置的运行时快照：三个值都保证在合法范围内。 */
-    public record ModelRuntime(int timeoutSeconds, String fallback, BigDecimal dailyBudgetCny) {
+    /** 模型配置的运行时快照：超时、降级与预算保证在合法范围内；模型三件套按数据库覆盖 / 环境变量解析。 */
+    public record ModelRuntime(
+            int timeoutSeconds,
+            String fallback,
+            BigDecimal dailyBudgetCny,
+            String model,
+            String baseUrl,
+            String apiKey,
+            String apiKeySource) {
+
+        /** 是否具备发起模型调用的最低配置。 */
+        public boolean callable() {
+            return !model.isBlank() && !baseUrl.isBlank() && !apiKey.isBlank();
+        }
+
+        public boolean apiKeyConfigured() {
+            return !apiKey.isBlank();
+        }
     }
 
     private int retentionDays(String name, int fallback) {
