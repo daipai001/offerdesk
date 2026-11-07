@@ -116,6 +116,25 @@ const failRateText = computed(() => {
   if (totalParses.value <= 0) return '—'
   return `${((failParses.value / totalParses.value) * 100).toFixed(1)}%`
 })
+const failureTrend = computed(() =>
+  daySeries.value.map((point) => ({
+    date: point.date,
+    label: point.label,
+    fail: point.rate === null ? 0 : Math.max(0, Math.round(point.count * (1 - point.rate)))
+  }))
+)
+const failureMax = computed(() => Math.max(1, ...failureTrend.value.map((item) => item.fail)))
+const successPercent = computed(() =>
+  totalParses.value > 0 ? (okParses.value / totalParses.value) * 100 : 0
+)
+const avgDailyParses = computed(() =>
+  daySeries.value.length > 0 ? (totalParses.value / daySeries.value.length).toFixed(1) : '—'
+)
+const p95Text = computed(() => {
+  const value = kpis.value.p95_latency_seconds
+  if (!hasParseData.value || value === null || value === undefined) return '—'
+  return `${Number(value).toFixed(2)}s`
+})
 const ratePercent = computed(() => {
   const rate = kpis.value.parse_success_rate
   if (!hasParseData.value || rate === null || rate === undefined) return null
@@ -402,8 +421,8 @@ onMounted(load)
           <svg class="chart" :viewBox="`0 0 ${chart.W} ${chart.H}`" preserveAspectRatio="none" role="img" aria-label="解析趋势图">
             <defs>
               <linearGradient id="barFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#3ddc84" stop-opacity="0.72" />
-                <stop offset="100%" stop-color="#3ddc84" stop-opacity="0.1" />
+                <stop offset="0%" stop-color="#45e68d" stop-opacity="0.8" />
+                <stop offset="100%" stop-color="#45e68d" stop-opacity="0.18" />
               </linearGradient>
               <filter id="lineGlow" x="-20%" y="-20%" width="140%" height="140%">
                 <feGaussianBlur stdDeviation="3" result="blur" />
@@ -509,6 +528,17 @@ onMounted(load)
           <div><strong>{{ failures.length }}</strong><span>错误类型</span></div>
         </div>
 
+        <div v-if="hasParseData" class="quality-split">
+          <span class="quality-track">
+            <i class="quality-ok" :style="{ width: `${successPercent}%` }"></i>
+            <i class="quality-bad" :style="{ width: `${100 - successPercent}%` }"></i>
+          </span>
+          <div class="quality-labels">
+            <span>成功 {{ okParses }}</span>
+            <span>失败 {{ failParses }}</span>
+          </div>
+        </div>
+
         <ul v-if="failures.length" class="fail-list">
           <li v-for="bucket in failures" :key="bucket.label" class="fail-row">
             <div class="fail-top">
@@ -527,6 +557,37 @@ onMounted(load)
           <small>{{ hasParseData ? '当前区间内解析全部成功' : '当前区间内没有解析记录' }}</small>
         </div>
 
+        <div class="fail-trend">
+          <div class="fail-trend-head">
+            <span>每日失败</span>
+            <span class="mono">{{ failParses }} 次</span>
+          </div>
+          <div class="fail-trend-bars">
+            <span
+              v-for="item in failureTrend"
+              :key="`fail-${item.date}`"
+              class="fail-day"
+              :title="`${item.date} · ${item.fail} 次失败`"
+            >
+              <i
+                :class="{ 'is-zero': item.fail === 0 }"
+                :style="{ height: item.fail === 0 ? '2px' : `${Math.max(4, (item.fail / failureMax) * 100)}%` }"
+              ></i>
+            </span>
+          </div>
+        </div>
+
+        <div class="fail-observations">
+          <span class="kicker">OBSERVATIONS</span>
+          <ul>
+            <li>日均解析 {{ avgDailyParses }} 次，P95 延迟 {{ p95Text }}。</li>
+            <li v-if="failures.length">
+              主要错误为「{{ failureLabel(failures[0].label) }}」，建议检查对应调用配置。
+            </li>
+            <li v-else>当前区间没有失败记录。</li>
+          </ul>
+        </div>
+
         <p class="fail-note">失败率 = 失败次数 / 区间解析总数；最多展示 5 类错误。</p>
       </aside>
     </section>
@@ -535,23 +596,26 @@ onMounted(load)
 
 <style scoped>
 .wall {
-  --hairline: rgba(255, 255, 255, 0.08);
-  --ink: #e9efec;
-  --ink-dim: rgba(233, 239, 236, 0.58);
-  --ink-faint: rgba(233, 239, 236, 0.34);
-  --accent: #3ddc84;
+  --hairline: rgba(255, 255, 255, 0.11);
+  --ink: #f0f5f2;
+  --ink-dim: rgba(240, 245, 242, 0.72);
+  --ink-faint: rgba(240, 245, 242, 0.5);
+  --accent: #45e68d;
 
   display: flex;
   flex-direction: column;
   gap: 12px;
+  width: 100%;
+  max-width: 1760px;
   min-height: calc(100vh - 112px);
-  padding: 16px 18px;
+  margin: 0 auto;
+  padding: 16px 20px;
   border-radius: 14px;
   background:
-    radial-gradient(720px 360px at 8% -18%, rgba(61, 220, 132, 0.08), transparent 60%),
-    radial-gradient(560px 280px at 100% 0%, rgba(61, 220, 132, 0.035), transparent 55%),
-    linear-gradient(rgba(255, 255, 255, 0.014) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.014) 1px, transparent 1px),
+    radial-gradient(720px 360px at 8% -18%, rgba(69, 230, 141, 0.1), transparent 60%),
+    radial-gradient(560px 280px at 100% 0%, rgba(69, 230, 141, 0.04), transparent 55%),
+    linear-gradient(rgba(255, 255, 255, 0.016) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.016) 1px, transparent 1px),
     #080b0a;
   background-size: auto, auto, 56px 56px, 56px 56px, auto;
   color: var(--ink);
@@ -579,7 +643,7 @@ onMounted(load)
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 4px rgba(61, 220, 132, 0.12);
+  box-shadow: 0 0 0 4px rgba(69, 230, 141, 0.12);
 }
 
 .live--warn {
@@ -598,7 +662,7 @@ onMounted(load)
 }
 
 .eyebrow {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   color: var(--ink-faint);
 }
@@ -607,11 +671,11 @@ onMounted(load)
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 22px;
-  padding: 0 9px;
+  height: 24px;
+  padding: 0 10px;
   border: 1px solid var(--hairline);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--ink-dim);
 }
 
@@ -623,8 +687,8 @@ onMounted(load)
 }
 
 .status-pill--ok {
-  border-color: rgba(61, 220, 132, 0.25);
-  background: rgba(61, 220, 132, 0.07);
+  border-color: rgba(69, 230, 141, 0.25);
+  background: rgba(69, 230, 141, 0.07);
   color: #6fe3a1;
 }
 
@@ -652,7 +716,7 @@ onMounted(load)
 }
 
 .updated {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ink-faint);
 }
 
@@ -665,14 +729,14 @@ onMounted(load)
 }
 
 .range-chip {
-  height: 26px;
-  padding: 0 9px;
+  height: 28px;
+  padding: 0 10px;
   border: 0;
   border-radius: 5px;
   background: transparent;
   color: var(--ink-faint);
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .range-chip:hover {
@@ -680,7 +744,7 @@ onMounted(load)
 }
 
 .range-chip--active {
-  background: rgba(61, 220, 132, 0.12);
+  background: rgba(69, 230, 141, 0.12);
   color: var(--accent);
 }
 
@@ -696,19 +760,19 @@ onMounted(load)
 }
 
 .date-input {
-  height: 30px;
-  padding: 0 8px;
+  height: 32px;
+  padding: 0 9px;
   border: 1px solid var(--hairline);
   border-radius: 6px;
   background: transparent;
   color: var(--ink);
-  font-size: 11px;
+  font-size: 12px;
   color-scheme: dark;
 }
 
 .date-input:focus {
   outline: none;
-  border-color: rgba(61, 220, 132, 0.5);
+  border-color: rgba(69, 230, 141, 0.5);
 }
 
 .range-arrow {
@@ -717,13 +781,13 @@ onMounted(load)
 }
 
 .apply-btn {
-  height: 30px;
-  padding: 0 13px;
+  height: 32px;
+  padding: 0 14px;
   border: 1px solid var(--accent);
   border-radius: 6px;
   background: var(--accent);
   color: #052817;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -848,7 +912,7 @@ onMounted(load)
   stroke: var(--accent);
   stroke-width: 8;
   stroke-linecap: round;
-  filter: drop-shadow(0 0 6px rgba(61, 220, 132, 0.28));
+  filter: drop-shadow(0 0 6px rgba(69, 230, 141, 0.28));
   transition: stroke-dasharray 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
@@ -861,8 +925,8 @@ onMounted(load)
 }
 
 .ring-center strong {
-  font-size: 23px;
-  line-height: 28px;
+  font-size: 26px;
+  line-height: 31px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -870,7 +934,7 @@ onMounted(load)
 
 .ring-center span {
   color: var(--ink-faint);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.12em;
 }
 
@@ -885,8 +949,8 @@ onMounted(load)
   align-items: center;
   gap: 5px;
   color: var(--ink-faint);
-  font-size: 10px;
-  letter-spacing: 0.12em;
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
@@ -901,21 +965,21 @@ onMounted(load)
 }
 
 .hero-stats b {
-  font-size: 17px;
-  line-height: 21px;
+  font-size: 19px;
+  line-height: 23px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .hero-stats small {
   color: var(--ink-faint);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .hero-note {
   overflow: hidden;
   color: var(--ink-faint);
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -937,13 +1001,13 @@ onMounted(load)
 
 .metric-icon {
   color: var(--ink-faint);
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .metric-value {
   overflow: hidden;
-  font-size: 21px;
-  line-height: 26px;
+  font-size: 24px;
+  line-height: 29px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
@@ -954,7 +1018,7 @@ onMounted(load)
 .metric-note {
   overflow: hidden;
   color: var(--ink-faint);
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -963,7 +1027,7 @@ onMounted(load)
 
 .dashboard {
   display: grid;
-  grid-template-columns: minmax(0, 2.1fr) minmax(280px, 1fr);
+  grid-template-columns: minmax(0, 2.1fr) minmax(320px, 1fr);
   gap: 12px;
   flex: 1;
   min-height: 0;
@@ -1002,13 +1066,13 @@ onMounted(load)
 
 .panel-head h2 {
   margin: 3px 0 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .panel-count {
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .legend {
@@ -1016,7 +1080,7 @@ onMounted(load)
   gap: 14px;
   padding-top: 4px;
   color: var(--ink-faint);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .legend span {
@@ -1029,7 +1093,7 @@ onMounted(load)
   width: 7px;
   height: 7px;
   border-radius: 2px;
-  background: rgba(61, 220, 132, 0.55);
+  background: rgba(69, 230, 141, 0.55);
 }
 
 .legend-line {
@@ -1079,7 +1143,7 @@ onMounted(load)
 .chart-lines polyline {
   fill: none;
   stroke: var(--accent);
-  stroke-width: 2;
+  stroke-width: 2.5;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
@@ -1108,13 +1172,13 @@ onMounted(load)
 .chart-point {
   position: absolute;
   z-index: 2;
-  width: 7px;
-  height: 7px;
-  margin: -3.5px 0 0 -3.5px;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
   border: 2px solid #0b1410;
   border-radius: 50%;
   background: #9af3bb;
-  box-shadow: 0 0 10px rgba(61, 220, 132, 0.45);
+  box-shadow: 0 0 10px rgba(69, 230, 141, 0.45);
   cursor: crosshair;
 }
 
@@ -1122,10 +1186,10 @@ onMounted(load)
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 40px;
+  width: 44px;
   pointer-events: none;
   color: var(--ink-faint);
-  font-size: 9px;
+  font-size: 10.5px;
 }
 
 .y-axis span {
@@ -1151,7 +1215,7 @@ onMounted(load)
   left: 0;
   height: 18px;
   color: var(--ink-faint);
-  font-size: 9px;
+  font-size: 10.5px;
 }
 
 .x-axis span {
@@ -1177,7 +1241,7 @@ onMounted(load)
   gap: 2px;
   min-width: 112px;
   padding: 8px 10px;
-  border: 1px solid rgba(61, 220, 132, 0.22);
+  border: 1px solid rgba(69, 230, 141, 0.22);
   border-radius: 8px;
   background: rgba(7, 12, 9, 0.94);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
@@ -1214,29 +1278,130 @@ onMounted(load)
   border-bottom: 1px solid var(--hairline);
 }
 
+.quality-split {
+  margin: 10px 0 2px;
+}
+
+.quality-track {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.quality-ok {
+  background: var(--accent);
+}
+
+.quality-bad {
+  background: #ff6b6b;
+}
+
+.quality-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+  color: var(--ink-faint);
+  font-size: 10px;
+}
+
 .fail-summary div {
   display: grid;
   gap: 1px;
 }
 
 .fail-summary strong {
-  font-size: 19px;
-  line-height: 24px;
+  font-size: 22px;
+  line-height: 27px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .fail-summary span {
   color: var(--ink-faint);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .fail-note {
   margin: auto 0 0;
   padding-top: 10px;
   color: var(--ink-faint);
-  font-size: 10px;
-  line-height: 16px;
+  font-size: 11px;
+  line-height: 17px;
+}
+
+.fail-trend {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin-top: 8px;
+}
+
+.fail-trend-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+
+.fail-trend-bars {
+  display: flex;
+  flex: 0 0 92px;
+  align-items: flex-end;
+  gap: 3px;
+  height: 92px;
+  min-height: 0;
+  padding-top: 4px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.fail-day {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  height: 100%;
+  min-width: 0;
+}
+
+.fail-day i {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(180deg, #ffb08f, #ff6b6b);
+  opacity: 0.9;
+}
+
+.fail-day i.is-zero {
+  background: rgba(255, 255, 255, 0.08);
+  opacity: 1;
+}
+
+.fail-observations {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+}
+
+.fail-observations .kicker {
+  margin-bottom: 4px;
+}
+
+.fail-observations ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  color: var(--ink-dim);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.fail-observations li::marker {
+  color: var(--accent);
 }
 
 .fail-row {
@@ -1250,7 +1415,7 @@ onMounted(load)
   justify-content: space-between;
   gap: 8px;
   color: var(--ink-dim);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .fail-top b {
@@ -1291,9 +1456,9 @@ onMounted(load)
   gap: 6px;
   margin-top: 8px;
   padding: 20px;
-  border: 1px dashed rgba(61, 220, 132, 0.18);
+  border: 1px dashed rgba(69, 230, 141, 0.18);
   border-radius: 10px;
-  background: rgba(61, 220, 132, 0.03);
+  background: rgba(69, 230, 141, 0.03);
   text-align: center;
 }
 
@@ -1303,7 +1468,7 @@ onMounted(load)
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: rgba(61, 220, 132, 0.12);
+  background: rgba(69, 230, 141, 0.12);
   color: var(--accent);
   font-size: 18px;
 }
