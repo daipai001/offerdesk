@@ -47,16 +47,18 @@ public class AdminMatchService {
         this.objectMapper = objectMapper;
     }
 
-    /** 匹配报告列表：q/review_status/min_score 筛选 + created_at 倒序游标分页。 */
-    public MatchReportPageVO list(String q, String username, String reviewStatus, Integer minScore,
+    /** 匹配报告列表：q/用户 ID/review_status/min_score 筛选 + created_at 倒序游标分页。 */
+    public MatchReportPageVO list(String q, Long userId, String reviewStatus, Integer minScore,
             String cursor, Integer limit, Integer offset) {
         String statusFilter = validateStatus(reviewStatus);
         if (minScore != null && (minScore < 0 || minScore > 100)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "min_score 必须在 0 到 100 之间");
         }
+        if (userId != null && userId <= 0) {
+            throw new BizException(ErrorCode.INVALID_PARAM, "user_id 非法");
+        }
         int pageSize = pageSize(limit);
         String qFilter = blankToNull(q);
-        String usernameFilter = blankToNull(username);
 
         CursorCodec.Cursor decoded = CursorCodec.decode(cursor);
         LocalDateTime cursorCreatedAt = null;
@@ -70,7 +72,7 @@ public class AdminMatchService {
             cursorId = decoded.id();
         }
 
-        List<MatchReportRowEntity> rows = adminMatchMapper.list(qFilter, usernameFilter, statusFilter, minScore,
+        List<MatchReportRowEntity> rows = adminMatchMapper.list(qFilter, userId, statusFilter, minScore,
                 cursorCreatedAt, cursorId, pageSize + 1, offset == null || offset < 0 ? 0 : offset);
         boolean hasMore = rows.size() > pageSize;
         if (hasMore) {
@@ -81,7 +83,7 @@ public class AdminMatchService {
             MatchReportRowEntity last = rows.get(rows.size() - 1);
             nextCursor = CursorCodec.encode(last.createdAt.toString(), last.id);
         }
-        long total = adminMatchMapper.count(qFilter, usernameFilter, statusFilter, minScore);
+        long total = adminMatchMapper.count(qFilter, userId, statusFilter, minScore);
         return new MatchReportPageVO(rows.stream().map(MatchReportVO::of).toList(), nextCursor, total);
     }
 

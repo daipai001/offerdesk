@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { authState, can } from '../stores/auth'
-import { confirmAction, notifySuccess } from '../utils/feedback'
+import { confirmAction, notifySuccess, promptAction } from '../utils/feedback'
 import {
   createAdmin,
   deleteAdmin,
@@ -40,13 +40,20 @@ const form = reactive({
     manualReview: true
   },
   model: {
-    provider: '',
-    region: '',
-    dailyBudgetCny: 0,
-    timeoutSeconds: 120,
+    dailyBudgetCny: 200,
+    timeoutSeconds: 20,
     fallback: 'RULE'
   },
   retention: { auditDays: 730, analyzerDays: 30, backupDays: 30 }
+})
+
+/** 部署环境提供的只读运行信息；模型/地址/密钥不从页面写回。 */
+const runtime = reactive({
+  aiEnabled: false,
+  aiAvailable: false,
+  model: '',
+  baseUrl: '',
+  apiKeyConfigured: false
 })
 
 const loading = ref(false)
@@ -87,6 +94,7 @@ async function load() {
     const data = await getSettings()
     Object.assign(form.flags, data.flags || {})
     Object.assign(form.model, data.model || {})
+    Object.assign(runtime, data.runtime || {})
     Object.assign(form.retention, data.retention || {})
     if (can('admin.read')) {
       await loadAdmins()
@@ -222,13 +230,15 @@ async function saveAdmin() {
 }
 
 async function askResetPassword(row) {
-  const password = window.prompt(`为 ${row.email} 设置新口令\n（12–72 字符，大写/小写/数字/符号至少 3 类）`)
+  const password = await promptAction(
+    `为 ${row.email} 设置新口令（12–72 字符，大写/小写/数字/符号至少 3 类）`,
+    '重置管理员口令',
+    {
+      inputType: 'password',
+      inputValidator: (value) => passwordIssue(value || '', row.email, row.display_name) || true
+    }
+  )
   if (password === null) return
-  const issue = passwordIssue(password, row.email, row.display_name)
-  if (issue) {
-    adminError.value = issue
-    return
-  }
   adminError.value = ''
   adminMessage.value = ''
   try {
@@ -272,6 +282,7 @@ async function save() {
     })
     Object.assign(form.flags, data.flags || {})
     Object.assign(form.model, data.model || {})
+    Object.assign(runtime, data.runtime || {})
     Object.assign(form.retention, data.retention || {})
     message.value = '设置已保存'
   } catch (err) {
@@ -282,7 +293,14 @@ async function save() {
 }
 
 async function runAction(action, label) {
-  const typed = window.prompt(`危险操作：${label}\n请输入「确认执行」以继续：`)
+  const typed = await promptAction(
+    `危险操作：${label}。请输入「确认执行」以继续：`,
+    '危险操作确认',
+    {
+      inputPlaceholder: '确认执行',
+      inputValidator: (value) => (value === '确认执行' ? true : '请输入「确认执行」')
+    }
+  )
   if (typed === null) return
   error.value = ''
   message.value = ''
@@ -296,6 +314,11 @@ async function runAction(action, label) {
 }
 
 const canUpdate = computed(() => can('settings.update'))
+const runtimeStatus = computed(() => {
+  if (!runtime.aiEnabled) return { text: '未启用', tone: 'muted' }
+  if (!runtime.aiAvailable) return { text: '配置不完整', tone: 'warn' }
+  return { text: '可用', tone: 'ok' }
+})
 
 onMounted(load)
 </script>
@@ -344,30 +367,54 @@ onMounted(load)
     </section>
 
     <section class="card">
-      <h2>模型配置</h2>
+      <header class="card-head">
+        <div>
+          <h2>模型配置</h2>
+          <p class="hint">
+            模型、接口地址和密钥来自部署环境变量，页面只读展示，避免把密钥写入数据库。
+          </p>
+        </div>
+        <span class="runtime-status" :class="`runtime-status--${runtimeStatus.tone}`">
+          {{ runtimeStatus.text }}
+        </span>
+      </header>
+
+      <div class="runtime-grid">
+        <div>
+          <span>模型</span>
+          <strong class="mono">{{ runtime.model || '—' }}</strong>
+        </div>
+        <div>
+          <span>接口地址</span>
+          <strong class="mono">{{ runtime.baseUrl || '—' }}</strong>
+        </div>
+        <div>
+          <span>接口密钥</span>
+          <strong>{{ runtime.apiKeyConfigured ? '已注入' : '未配置' }}</strong>
+        </div>
+      </div>
+      <p class="hint runtime-note">
+        修改模型 / 地址 / 密钥请调整部署环境变量 AI_ENABLED、AI_BASE_URL、AI_MODEL、AI_API_KEY 后重启服务。
+      </p>
+
       <div class="grid-form">
         <label class="field">
-          <span>供应商</span>
-          <input v-model.trim="form.model.provider" type="text" maxlength="64" :disabled="!canUpdate" />
-        </label>
-        <label class="field">
-          <span>区域</span>
-          <input v-model.trim="form.model.region" type="text" maxlength="64" :disabled="!canUpdate" />
-        </label>
-        <label class="field">
-          <span>每日预算（元）</span>
-          <input v-model.number="form.model.dailyBudgetCny" type="number" min="0" step="1" :disabled="!canUpdate" />
-        </label>
-        <label class="field">
-          <span>超时（秒）</span>
+          <span>单次请求超时（秒）</span>
           <input v-model.number="form.model.timeoutSeconds" type="number" min="1" max="600" :disabled="!canUpdate" />
+          <small>真实作用于 AI 连接与读取超时，范围 1–600 秒。</small>
         </label>
         <label class="field">
           <span>降级策略</span>
           <select v-model="form.model.fallback" :disabled="!canUpdate">
-            <option value="RULE">RULE（切规则）</option>
-            <option value="RETRY">RETRY（重试）</option>
+            <option value="RULE">RULE（直接切规则）</option>
+            <option value="RETRY">RETRY（先重试一次）</option>
           </select>
+          <small>RULE 失败后直接切规则引擎；RETRY 再试一次后才切规则引擎。</small>
+        </label>
+        <label class="field">
+          <span>每日预算告警（元）</span>
+          <input v-model.number="form.model.dailyBudgetCny" type="number" min="0" step="1" :disabled="!canUpdate" />
+          <small>只用于运营总览的成本告警，不阻断模型调用；0 表示不告警。</small>
         </label>
       </div>
     </section>
@@ -601,6 +648,58 @@ h2 {
   margin-top: 12px;
 }
 
+.runtime-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+}
+
+.runtime-grid div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.runtime-grid span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.runtime-grid strong {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runtime-note {
+  margin-top: 8px;
+}
+
+.runtime-status {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.runtime-status--ok {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.runtime-status--warn {
+  background: #fff4e5;
+  color: #b45309;
+}
+
 .field {
   display: grid;
   gap: 6px;
@@ -609,6 +708,12 @@ h2 {
 .field span {
   color: var(--text-muted);
   font-size: 13px;
+}
+
+.field small {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .field input,

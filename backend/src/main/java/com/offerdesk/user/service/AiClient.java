@@ -20,6 +20,9 @@ import org.springframework.web.client.RestClient;
  * <p>只负责一次对话调用和 JSON 提取，不参与任何评分；
  * 未配置、超时、HTTP 错误或输出不是 JSON 时统一抛 {@link AiUnavailableException}，
  * 由调用方决定回退规则引擎还是提示用户。</p>
+ *
+ * <p>运行参数来自系统设置的 model.config：单次超时直接作用于 HTTP 连接/读取超时，
+ * fallback=RETRY 时失败会重试一次再抛错；模型地址与密钥仍只从部署环境读取。</p>
  */
 @Service
 public class AiClient {
@@ -27,19 +30,14 @@ public class AiClient {
     private static final Logger log = LoggerFactory.getLogger(AiClient.class);
 
     private final AiProperties properties;
+    private final SystemSettingsService systemSettingsService;
     private final ObjectMapper objectMapper;
-    private final RestClient restClient;
 
-    public AiClient(AiProperties properties, ObjectMapper objectMapper) {
+    public AiClient(AiProperties properties, SystemSettingsService systemSettingsService,
+            ObjectMapper objectMapper) {
         this.properties = properties;
+        this.systemSettingsService = systemSettingsService;
         this.objectMapper = objectMapper;
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(properties.getTimeoutMs());
-        factory.setReadTimeout(properties.getTimeoutMs());
-        this.restClient = RestClient.builder()
-                .baseUrl(trimTrailingSlash(properties.getBaseUrl()))
-                .requestFactory(factory)
-                .build();
     }
 
     /** AI 是否具备实际调用条件。 */
@@ -48,6 +46,21 @@ public class AiClient {
                 && !isBlank(properties.getApiKey())
                 && !isBlank(properties.getBaseUrl())
                 && !isBlank(properties.getModel());
+    }
+
+    /** 部署环境是否打开了 AI 总开关。 */
+    public boolean enabled() {
+        return properties.isEnabled();
+    }
+
+    /** 部署环境是否注入了接口密钥（只返回布尔值，不暴露密钥本身）。 */
+    public boolean apiKeyConfigured() {
+        return !isBlank(properties.getApiKey());
+    }
+
+    /** 部署环境配置的接口地址，用于设置页只读展示。 */
+    public String baseUrl() {
+        return properties.getBaseUrl();
     }
 
     /** 当前使用的模型名，用于报告与文档留痕。 */
@@ -68,6 +81,28 @@ public class AiClient {
         if (!available()) {
             throw new AiUnavailableException("AI 未启用或缺少 api-key 配置");
         }
+        SystemSettingsService.ModelRuntime runtime = systemSettingsService.modelRuntime();
+        int timeoutMs = Math.max(1000, runtime.timeoutSeconds() * 1000);
+        try {
+            return doComplete(systemPrompt, userPrompt, maxTokens, timeoutMs);
+        } catch (Exception first) {
+            if ("RETRY".equals(runtime.fallback())) {
+                log.warn("ai call failed, retrying once (fallback=RETRY), model={}",
+                        properties.getModel(), first);
+                try {
+                    return doComplete(systemPrompt, userPrompt, maxTokens, timeoutMs);
+                } catch (Exception second) {
+                    log.warn("ai retry failed, model={}", properties.getModel(), second);
+                    throw new AiUnavailableException("模型调用失败：" + failureMessage(second));
+                }
+            }
+            log.warn("ai call failed, model={}", properties.getModel(), first);
+            throw new AiUnavailableException("模型调用失败：" + failureMessage(first));
+        }
+    }
+
+    private String doComplete(String systemPrompt, String userPrompt, int maxTokens, int timeoutMs)
+            throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", properties.getModel());
         body.put("messages", List.of(
@@ -75,30 +110,34 @@ public class AiClient {
                 Map.of("role", "user", "content", userPrompt)));
         body.put("temperature", properties.getTemperature());
         body.put("max_tokens", maxTokens);
-        try {
-            String raw = restClient.post()
-                    .uri("/chat/completions")
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.getApiKey())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(String.class);
-            JsonNode root = objectMapper.readTree(raw);
-            JsonNode content = root.path("choices").path(0).path("message").path("content");
-            if (content.isMissingNode() || content.asText().isBlank()) {
-                throw new AiUnavailableException("模型返回内容为空");
-            }
-            log.info("ai call ok, model={}, tokens_in={}, tokens_out={}",
-                    properties.getModel(),
-                    root.path("usage").path("prompt_tokens").asInt(0),
-                    root.path("usage").path("completion_tokens").asInt(0));
-            return content.asText();
-        } catch (AiUnavailableException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            log.warn("ai call failed, model={}", properties.getModel(), ex);
-            throw new AiUnavailableException("模型调用失败：" + ex.getMessage());
+
+        String raw = client(timeoutMs).post()
+                .uri("/chat/completions")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.getApiKey())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(String.class);
+        JsonNode root = objectMapper.readTree(raw);
+        JsonNode content = root.path("choices").path(0).path("message").path("content");
+        if (content.isMissingNode() || content.asText().isBlank()) {
+            throw new AiUnavailableException("模型返回内容为空");
         }
+        log.info("ai call ok, model={}, tokens_in={}, tokens_out={}",
+                properties.getModel(),
+                root.path("usage").path("prompt_tokens").asInt(0),
+                root.path("usage").path("completion_tokens").asInt(0));
+        return content.asText();
+    }
+
+    private RestClient client(int timeoutMs) {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(timeoutMs);
+        factory.setReadTimeout(timeoutMs);
+        return RestClient.builder()
+                .baseUrl(trimTrailingSlash(properties.getBaseUrl()))
+                .requestFactory(factory)
+                .build();
     }
 
     /** 从模型输出中提取第一个 JSON 对象，兼容 ```json 包裹和前后说明文字。 */
@@ -114,6 +153,11 @@ public class AiClient {
         } catch (Exception ex) {
             throw new AiUnavailableException("模型输出 JSON 解析失败");
         }
+    }
+
+    private String failureMessage(Exception ex) {
+        String message = ex.getMessage();
+        return message == null || message.isBlank() ? ex.getClass().getSimpleName() : message;
     }
 
     private String trimTrailingSlash(String url) {

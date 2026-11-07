@@ -37,13 +37,13 @@ public class AdminMatchController {
     @AdminPermission("match.read")
     public ApiResponse<MatchReportPageVO> list(
             @RequestParam(value = "q", required = false) String q,
-            @RequestParam(value = "username", required = false) String username,
+            @RequestParam(value = "user_id", required = false) Long userId,
             @RequestParam(value = "review_status", required = false) String reviewStatus,
             @RequestParam(value = "min_score", required = false) Integer minScore,
             @RequestParam(value = "cursor", required = false) String cursor,
             @RequestParam(value = "limit", required = false) Integer limit,
             @RequestParam(value = "offset", required = false) Integer offset) {
-        return ApiResponse.ok(adminMatchService.list(q, username, reviewStatus, minScore, cursor, limit, offset));
+        return ApiResponse.ok(adminMatchService.list(q, userId, reviewStatus, minScore, cursor, limit, offset));
     }
 
     @GetMapping("/{id}")

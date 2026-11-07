@@ -34,7 +34,14 @@ function onSizeChange(size) {
 <style scoped>
 .admin-pagination {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
+  justify-content: center;
+  margin-top: 18px;
+  padding: 2px 0;
+}
+
+.admin-pagination :deep(.el-pagination) {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 8px;
 }
 </style>

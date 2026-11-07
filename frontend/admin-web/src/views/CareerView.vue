@@ -48,7 +48,6 @@ const total = ref(0)
 const pageSize = 50
 const offset = ref(0)
 const currentPage = computed(() => Math.floor(offset.value / pageSize) + 1)
-const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 const loading = ref(false)
 const error = ref('')
 const message = ref('')
@@ -196,18 +195,6 @@ async function load(options = {}) {
 
 function reloadFirstPage() {
   offset.value = 0
-  load()
-}
-
-function prevPage() {
-  if (offset.value <= 0) return
-  offset.value = Math.max(0, offset.value - pageSize)
-  load()
-}
-
-function nextPage() {
-  if (offset.value + pageSize >= total.value) return
-  offset.value += pageSize
   load()
 }
 
@@ -1541,16 +1528,15 @@ td.num {
 .pager {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 12px;
-  margin-top: 14px;
-  padding-top: 12px;
+  margin-top: 0;
+  padding: 10px 24px 16px;
   border-top: 1px solid var(--border);
 }
 
-.pager-actions {
-  display: flex;
-  gap: 8px;
+.pager :deep(.admin-pagination) {
+  margin-top: 0;
 }
 
 .merge-search {

@@ -26,3 +26,23 @@ export function notifyInfo(message) {
 export function notifyWarning(message) {
   ElMessage.warning(message)
 }
+
+/**
+ * 统一的输入确认框；返回输入值，用户取消时返回 null。
+ * inputValidator 返回 true 表示通过，返回字符串表示错误提示。
+ */
+export async function promptAction(message, title = '请输入', { inputType = 'text', inputPlaceholder = '', inputValidator } = {}) {
+  try {
+    const { value } = await ElMessageBox.prompt(message, title, {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      inputType,
+      inputPlaceholder,
+      inputValidator,
+      closeOnClickModal: false
+    })
+    return value
+  } catch {
+    return null
+  }
+}

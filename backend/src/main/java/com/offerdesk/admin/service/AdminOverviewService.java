@@ -1,13 +1,9 @@
 package com.offerdesk.admin.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.offerdesk.admin.mapper.AdminOverviewMapper;
 import com.offerdesk.admin.vo.OverviewVO;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
-import com.offerdesk.user.mapper.SystemSettingsMapper;
 import com.offerdesk.user.service.SystemSettingsService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -40,21 +36,14 @@ public class AdminOverviewService {
     private static final int MAX_RANGE_DAYS = 90;
     private static final BigDecimal SUCCESS_RATE_THRESHOLD = new BigDecimal("0.9");
     private static final long PENDING_REQUESTS_THRESHOLD = 5;
-    private static final String MODEL_CONFIG_KEY = "model.config";
-    private static final BigDecimal DEFAULT_DAILY_BUDGET = new BigDecimal("200");
 
     private final AdminOverviewMapper adminOverviewMapper;
-    private final SystemSettingsMapper systemSettingsMapper;
     private final SystemSettingsService systemSettingsService;
-    private final ObjectMapper objectMapper;
 
     public AdminOverviewService(AdminOverviewMapper adminOverviewMapper,
-            SystemSettingsMapper systemSettingsMapper, SystemSettingsService systemSettingsService,
-            ObjectMapper objectMapper) {
+            SystemSettingsService systemSettingsService) {
         this.adminOverviewMapper = adminOverviewMapper;
-        this.systemSettingsMapper = systemSettingsMapper;
         this.systemSettingsService = systemSettingsService;
-        this.objectMapper = objectMapper;
     }
 
     public OverviewVO overview(String from, String to) {
@@ -109,7 +98,7 @@ public class AdminOverviewService {
             alerts.add(new OverviewVO.Alert("warn", "待处理工单积压",
                     "当前 " + pending + " 件待处理（导出/删除）", "/requests"));
         }
-        BigDecimal budget = dailyBudget();
+        BigDecimal budget = systemSettingsService.modelDailyBudgetCny();
         BigDecimal avgDailyCost = cost.divide(BigDecimal.valueOf(days), 2, RoundingMode.HALF_UP);
         if (budget.signum() > 0 && avgDailyCost.compareTo(budget) > 0) {
             alerts.add(new OverviewVO.Alert("bad", "模型成本超出预算",
@@ -153,21 +142,6 @@ public class AdminOverviewService {
 
     private static long toLong(Object value) {
         return value instanceof Number number ? number.longValue() : 0L;
-    }
-
-    private BigDecimal dailyBudget() {
-        String json = systemSettingsMapper.findValue(MODEL_CONFIG_KEY);
-        if (json == null || json.isBlank()) {
-            return DEFAULT_DAILY_BUDGET;
-        }
-        try {
-            Map<String, Object> config = objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {
-            });
-            Object value = config.get("dailyBudgetCny");
-            return value instanceof Number number ? BigDecimal.valueOf(number.doubleValue()) : DEFAULT_DAILY_BUDGET;
-        } catch (JsonProcessingException ex) {
-            return DEFAULT_DAILY_BUDGET;
-        }
     }
 
     private LocalDate parseDate(String value, String field, LocalDate defaultValue) {

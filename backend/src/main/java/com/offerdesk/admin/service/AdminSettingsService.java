@@ -14,6 +14,8 @@ import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.user.entity.SystemSettingEntity;
 import com.offerdesk.user.mapper.SystemSettingsMapper;
+import com.offerdesk.user.service.AiClient;
+import com.offerdesk.user.service.SystemSettingsService;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -50,7 +52,6 @@ public class AdminSettingsService {
     private static final Set<String> ACTIONS = Set.of("DISABLE_EXTERNAL_PARSE", "PAUSE_PURGE_JOB");
     private static final Set<String> FALLBACKS = Set.of("RULE", "RETRY");
     private static final String CONFIRM_TEXT = "确认执行";
-    private static final int MAX_TEXT_LENGTH = 64;
     private static final long MAX_DAILY_BUDGET = 1_000_000L;
     private static final int MAX_TIMEOUT_SECONDS = 600;
     private static final int MAX_RETENTION_DAYS = 3650;
@@ -59,14 +60,18 @@ public class AdminSettingsService {
     private final AdminSettingsMapper adminSettingsMapper;
     private final AdminAuditService adminAuditService;
     private final ObjectMapper objectMapper;
+    private final SystemSettingsService systemSettingsService;
+    private final AiClient aiClient;
 
     public AdminSettingsService(SystemSettingsMapper systemSettingsMapper,
             AdminSettingsMapper adminSettingsMapper, AdminAuditService adminAuditService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper, SystemSettingsService systemSettingsService, AiClient aiClient) {
         this.systemSettingsMapper = systemSettingsMapper;
         this.adminSettingsMapper = adminSettingsMapper;
         this.adminAuditService = adminAuditService;
         this.objectMapper = objectMapper;
+        this.systemSettingsService = systemSettingsService;
+        this.aiClient = aiClient;
     }
 
     /** 读取设置：缺字段用默认值补全，updated_at 取最近一次修改时间。 */
@@ -222,8 +227,9 @@ public class AdminSettingsService {
     }
 
     private void applyModel(Map<String, Object> target, AdminSettingsPatch.Model patch, List<String> changed) {
-        applyText(target, "provider", patch.provider(), MAX_TEXT_LENGTH, changed);
-        applyText(target, "region", patch.region(), MAX_TEXT_LENGTH, changed);
+        // 旧版本的 provider/region 只是展示字段，已从契约移除；保存时顺手清掉。
+        target.remove("provider");
+        target.remove("region");
         if (patch.dailyBudgetCny() != null) {
             BigDecimal budget = patch.dailyBudgetCny();
             if (budget.signum() < 0 || budget.compareTo(BigDecimal.valueOf(MAX_DAILY_BUDGET)) > 0) {
@@ -276,21 +282,6 @@ public class AdminSettingsService {
         target.put(key, value);
     }
 
-    private void applyText(Map<String, Object> target, String key, String value, int maxLength,
-            List<String> changed) {
-        if (value == null) {
-            return;
-        }
-        String text = value.trim();
-        if (text.isEmpty() || text.length() > maxLength) {
-            throw new BizException(ErrorCode.INVALID_PARAM, key + " 不能为空且不超过 " + maxLength + " 字");
-        }
-        if (!text.equals(target.get(key))) {
-            changed.add(MODEL_CONFIG_KEY + "." + key);
-        }
-        target.put(key, text);
-    }
-
     private static boolean equalsNumber(Object stored, BigDecimal value) {
         if (!(stored instanceof Number number)) {
             return false;
@@ -302,10 +293,15 @@ public class AdminSettingsService {
         return value instanceof Number number ? number.intValue() : null;
     }
 
-    private static AdminSettingsVO toVO(Map<String, Map<String, Object>> sections, OffsetDateTime updatedAt) {
+    private AdminSettingsVO toVO(Map<String, Map<String, Object>> sections, OffsetDateTime updatedAt) {
+        // 这三个值直接来自运行时读取，保证设置页展示的就是 AI 调用实际使用的值。
+        SystemSettingsService.ModelRuntime runtime = systemSettingsService.modelRuntime();
         return new AdminSettingsVO(
                 AdminSettingsVO.FeatureFlags.from(sections.get(FEATURE_FLAGS_KEY)),
-                AdminSettingsVO.ModelConfig.from(sections.get(MODEL_CONFIG_KEY)),
+                new AdminSettingsVO.ModelConfig(runtime.dailyBudgetCny(), runtime.timeoutSeconds(),
+                        runtime.fallback()),
+                new AdminSettingsVO.RuntimeInfo(aiClient.enabled(), aiClient.available(), aiClient.model(),
+                        aiClient.baseUrl(), aiClient.apiKeyConfigured()),
                 AdminSettingsVO.RetentionPolicy.from(sections.get(RETENTION_POLICY_KEY)),
                 updatedAt);
     }

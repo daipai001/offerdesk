@@ -9,13 +9,17 @@ import java.util.Map;
 /**
  * 系统设置出参（契约 AdminSettings）。
  *
- * <p>嵌套对象按契约用 camelCase 字段（flags.externalParse 等），
+ * <p>嵌套对象按契约用 camelCase 字段（flags.externalParse 等）。
  * 全局 SNAKE_CASE 只作用于外层与顶层 updated_at。
- * 缺字段时用默认值补全，保证前端拿到的结构稳定。
+ * 缺字段时用默认值补全，保证前端拿到的结构稳定。</p>
+ *
+ * <p>model 里的三个值都是运行时真正生效的值；runtime 是部署环境的只读快照，
+ * 模型名、接口地址与密钥不会写回数据库。</p>
  */
 public record AdminSettingsVO(
         FeatureFlags flags,
         ModelConfig model,
+        RuntimeInfo runtime,
         RetentionPolicy retention,
         OffsetDateTime updatedAt) {
 
@@ -37,24 +41,22 @@ public record AdminSettingsVO(
         }
     }
 
+    /** 页面可编辑且真实生效的模型参数。每日预算只用于总览告警，不阻断调用。 */
     @JsonNaming(PropertyNamingStrategies.LowerCamelCaseStrategy.class)
     public record ModelConfig(
-            String provider,
-            String region,
             BigDecimal dailyBudgetCny,
             int timeoutSeconds,
             String fallback) {
+    }
 
-        public static ModelConfig from(Map<String, Object> source) {
-            Object budget = source == null ? null : source.get("dailyBudgetCny");
-            return new ModelConfig(
-                    text(source, "provider", ""),
-                    text(source, "region", ""),
-                    budget instanceof Number number ? BigDecimal.valueOf(number.doubleValue())
-                            : BigDecimal.ZERO,
-                    (int) number(source, "timeoutSeconds", 120),
-                    text(source, "fallback", "RULE"));
-        }
+    /** 部署环境的 AI 运行快照，只读展示；密钥只暴露是否已配置。 */
+    @JsonNaming(PropertyNamingStrategies.LowerCamelCaseStrategy.class)
+    public record RuntimeInfo(
+            boolean aiEnabled,
+            boolean aiAvailable,
+            String model,
+            String baseUrl,
+            boolean apiKeyConfigured) {
     }
 
     @JsonNaming(PropertyNamingStrategies.LowerCamelCaseStrategy.class)
@@ -81,10 +83,5 @@ public record AdminSettingsVO(
     private static long number(Map<String, Object> source, String key, long defaultValue) {
         Object value = source == null ? null : source.get(key);
         return value instanceof Number number ? number.longValue() : defaultValue;
-    }
-
-    private static String text(Map<String, Object> source, String key, String defaultValue) {
-        Object value = source == null ? null : source.get(key);
-        return value instanceof String text && !text.isBlank() ? text : defaultValue;
     }
 }

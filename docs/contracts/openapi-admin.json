@@ -1638,11 +1638,12 @@
             }
           },
           {
-            "name": "username",
+            "name": "user_id",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "format": "int64"
             }
           },
           {
@@ -1787,11 +1788,12 @@
             }
           },
           {
-            "name": "username",
+            "name": "user_id",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "format": "int64"
             }
           },
           {
@@ -2447,6 +2449,9 @@
           "model": {
             "$ref": "#/components/schemas/ModelConfig"
           },
+          "runtime": {
+            "$ref": "#/components/schemas/RuntimeInfo"
+          },
           "retention": {
             "$ref": "#/components/schemas/RetentionPolicy"
           },
@@ -2497,12 +2502,6 @@
       "ModelConfig": {
         "type": "object",
         "properties": {
-          "provider": {
-            "type": "string"
-          },
-          "region": {
-            "type": "string"
-          },
           "daily_budget_cny": {
             "type": "number"
           },
@@ -2529,6 +2528,26 @@
           "backup_days": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "RuntimeInfo": {
+        "type": "object",
+        "properties": {
+          "ai_enabled": {
+            "type": "boolean"
+          },
+          "ai_available": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": "string"
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "api_key_configured": {
+            "type": "boolean"
           }
         }
       },
@@ -3524,12 +3543,6 @@
       "Model": {
         "type": "object",
         "properties": {
-          "provider": {
-            "type": "string"
-          },
-          "region": {
-            "type": "string"
-          },
           "daily_budget_cny": {
             "type": "number"
           },

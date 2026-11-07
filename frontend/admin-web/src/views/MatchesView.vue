@@ -20,7 +20,7 @@ const STATUS_OPTIONS = [
 const STATUS_TEXT = { PENDING: '待复核', REVIEWED: '已复核', FLAGGED: '已标记异常' }
 const PAGE_SIZE = 20
 
-const filters = reactive({ q: '', username: '', reviewStatus: '', minScore: '' })
+const filters = reactive({ q: '', userId: '', reviewStatus: '', minScore: '' })
 const items = ref([])
 const total = ref(0)
 const page = ref(1)
@@ -85,7 +85,7 @@ function onPageSizeChange(value) {
 
 function resetFilters() {
   filters.q = ''
-  filters.username = ''
+  filters.userId = ''
   filters.reviewStatus = ''
   filters.minScore = ''
   page.value = 1
@@ -129,7 +129,7 @@ onMounted(loadFirstPage)
     <section class="card">
       <form class="filters" @submit.prevent="loadFirstPage">
         <input v-model.trim="filters.q" class="input grow" type="search" placeholder="搜索岗位标题 / 公司" />
-        <input v-model.trim="filters.username" class="input" type="search" placeholder="用户名（可能重复）" />
+        <input v-model.trim="filters.userId" class="input" type="number" min="1" step="1" placeholder="用户 ID（users.id）" />
         <select v-model="filters.reviewStatus" class="input">
           <option v-for="option in STATUS_OPTIONS" :key="option.value" :value="option.value">
             {{ option.label }}

@@ -5,10 +5,10 @@ import { request } from './client'
  * 读用 match.read；复核/标记用 match.review。
  */
 
-function buildQuery({ q, username, reviewStatus, minScore, cursor, limit, offset } = {}) {
+function buildQuery({ q, userId, reviewStatus, minScore, cursor, limit, offset } = {}) {
   const params = new URLSearchParams()
   if (q) params.set('q', q)
-  if (username) params.set('username', username)
+  if (userId !== undefined && userId !== null && userId !== '') params.set('user_id', userId)
   if (reviewStatus) params.set('review_status', reviewStatus)
   if (minScore !== undefined && minScore !== null && minScore !== '') params.set('min_score', minScore)
   if (cursor) params.set('cursor', cursor)

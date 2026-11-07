@@ -77,7 +77,6 @@ function mountView() {
 describe('CareerView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    window.confirm = vi.fn(() => true)
   })
 
   it('shows paginated clusters and loads the next page with offset', async () => {

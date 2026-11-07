@@ -3,7 +3,9 @@ package com.offerdesk.user.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.offerdesk.user.config.AiProperties;
 import com.offerdesk.user.mapper.SystemSettingsMapper;
+import java.math.BigDecimal;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,17 +31,25 @@ public class SystemSettingsService {
     private static final Logger log = LoggerFactory.getLogger(SystemSettingsService.class);
     private static final String FEATURE_FLAGS_KEY = "feature.flags";
     private static final String RETENTION_POLICY_KEY = "retention.policy";
+    private static final String MODEL_CONFIG_KEY = "model.config";
     private static final int DEFAULT_AUDIT_DAYS = 730;
     private static final int DEFAULT_ANALYZER_DAYS = 30;
     private static final int MIN_RETENTION_DAYS = 1;
     private static final int MAX_RETENTION_DAYS = 3650;
+    private static final int MIN_MODEL_TIMEOUT_SECONDS = 1;
+    private static final int MAX_MODEL_TIMEOUT_SECONDS = 600;
+    private static final BigDecimal DEFAULT_DAILY_BUDGET = new BigDecimal("200");
+    private static final BigDecimal MAX_DAILY_BUDGET = BigDecimal.valueOf(1_000_000L);
 
     private final SystemSettingsMapper systemSettingsMapper;
     private final ObjectMapper objectMapper;
+    private final AiProperties aiProperties;
 
-    public SystemSettingsService(SystemSettingsMapper systemSettingsMapper, ObjectMapper objectMapper) {
+    public SystemSettingsService(SystemSettingsMapper systemSettingsMapper, ObjectMapper objectMapper,
+            AiProperties aiProperties) {
         this.systemSettingsMapper = systemSettingsMapper;
         this.objectMapper = objectMapper;
+        this.aiProperties = aiProperties;
     }
 
     /** 全局外部解析开关；关闭后解析一律走规则引擎。 */
@@ -75,6 +85,73 @@ public class SystemSettingsService {
     /** 解析日志保留天数；缺省与设置页默认值一致（30 天）。 */
     public int analyzerRetentionDays() {
         return retentionDays("analyzerDays", DEFAULT_ANALYZER_DAYS);
+    }
+
+    /**
+     * 模型运行的生效配置。
+     *
+     * <p>超时与降级策略会被 {@code AiClient} 直接消费；每日预算只用于运营总览告警，
+     * 不阻断模型调用。缺省值来自部署环境（AI_TIMEOUT_MS）与内置默认。</p>
+     */
+    public ModelRuntime modelRuntime() {
+        Map<String, Object> config = modelConfig();
+        int timeoutSeconds = defaultModelTimeoutSeconds();
+        Object timeout = config.get("timeoutSeconds");
+        if (timeout instanceof Number number) {
+            int value = number.intValue();
+            if (value >= MIN_MODEL_TIMEOUT_SECONDS && value <= MAX_MODEL_TIMEOUT_SECONDS) {
+                timeoutSeconds = value;
+            }
+        }
+        String fallback = "RULE";
+        Object fallbackValue = config.get("fallback");
+        if (fallbackValue instanceof String text && ("RULE".equals(text) || "RETRY".equals(text))) {
+            fallback = text;
+        }
+        BigDecimal dailyBudget = DEFAULT_DAILY_BUDGET;
+        Object budget = config.get("dailyBudgetCny");
+        if (budget instanceof Number number) {
+            BigDecimal value = new BigDecimal(number.toString());
+            if (value.signum() >= 0 && value.compareTo(MAX_DAILY_BUDGET) <= 0) {
+                dailyBudget = value;
+            }
+        }
+        return new ModelRuntime(timeoutSeconds, fallback, dailyBudget);
+    }
+
+    public int modelTimeoutSeconds() {
+        return modelRuntime().timeoutSeconds();
+    }
+
+    public String modelFallback() {
+        return modelRuntime().fallback();
+    }
+
+    public BigDecimal modelDailyBudgetCny() {
+        return modelRuntime().dailyBudgetCny();
+    }
+
+    private int defaultModelTimeoutSeconds() {
+        int fromProperties = (int) Math.ceil(aiProperties.getTimeoutMs() / 1000.0);
+        return Math.max(MIN_MODEL_TIMEOUT_SECONDS, fromProperties);
+    }
+
+    private Map<String, Object> modelConfig() {
+        String json = systemSettingsMapper.findValue(MODEL_CONFIG_KEY);
+        if (json == null || json.isBlank()) {
+            return Map.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {
+            });
+        } catch (JsonProcessingException ex) {
+            log.warn("read model config failed: {}", ex.getMessage());
+            return Map.of();
+        }
+    }
+
+    /** 模型配置的运行时快照：三个值都保证在合法范围内。 */
+    public record ModelRuntime(int timeoutSeconds, String fallback, BigDecimal dailyBudgetCny) {
     }
 
     private int retentionDays(String name, int fallback) {

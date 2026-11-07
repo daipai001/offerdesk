@@ -50,8 +50,8 @@ docs/tools/export-api-contract.ps1
 docs/tools/extract-docx-text.ps1 -Path docs/OfferDesk-接口文档-v1.9.2.docx -Out $env:TEMP/api.txt
 
 # 3. 由契约 JSON 生成接口文档（用户端 + 管理端；模板用当前手册，保留标题样式与页眉页脚）
-java -jar target/docx-patcher-1.0.0-shaded.jar new-api-doc ../../docs/contracts/openapi-user.json  ../../OfferDesk-操作手册-v1.16.docx ../../OfferDesk-接口文档-v1.9.7.docx out.log
-java -jar target/docx-patcher-1.0.0-shaded.jar new-api-doc ../../docs/contracts/openapi-admin.json ../../OfferDesk-操作手册-v1.16.docx ../../OfferDesk-管理端接口文档-v1.7.docx out.log
+java -jar target/docx-patcher-1.0.0-shaded.jar new-api-doc ../../docs/contracts/openapi-user.json  ../../OfferDesk-操作手册-v1.17.docx ../../OfferDesk-接口文档-v1.9.7.docx out.log
+java -jar target/docx-patcher-1.0.0-shaded.jar new-api-doc ../../docs/contracts/openapi-admin.json ../../OfferDesk-操作手册-v1.17.docx ../../OfferDesk-管理端接口文档-v1.8.docx out.log
 
 # 4. 修订 Word 文档（生成新版本文件，原文件不动）
 cd docs/tools/docx-patcher
@@ -89,7 +89,7 @@ java -jar target/docx-patcher-1.0.0.jar info    ../../OfferDesk-操作手册-v1.
 - v1.5 起第二部分（运营后台）改为 **真实管理端** 口径：由 `manual-src/admin-manual.txt` + `rebuild-admin` 生成，截图来自 `admin-shots/`（1440×900，登录 + 8 个模块），旧的原型截图与「localStorage 演示数据」描述已移除。v1.6 同步「清理任务」覆盖日志保留清理，以及管理端 refresh / 退出登录 / 即时吊销的会话行为。v1.7 补充 MFA 说明；v1.8 补充登录图形验证码，并把 MFA 标注为「已实现、界面暂未开放」的预留能力；v1.9 同步规则草稿的行级编辑与 CSV 导入导出；v1.10 补充 CSV 公式注入防护说明。
 - `rebuild-manual` 会删除「第二部分」标题之前的全部内容再重建；`rebuild-admin` 相反，保留第一部分、删除第二部分标题及其后内容再重建。修改对应部分只需改内容源，不要直接改 Word。内容源里出现的仓库路径必须与当前目录结构一致。
 - 内容源里表格单元格不能包含半角竖线 `|`（它是指令分隔符），需要竖线时用全角 `｜`。
-- 接口文档改为**由契约自动生成**：`docs/contracts/openapi-*.json` → `new-api-doc` → `OfferDesk-接口文档-v1.9.7.docx`（用户端）与 `OfferDesk-管理端接口文档-v1.7.docx`（管理端）。`fix-api` 只用于历史版本（v1.8 → v1.9.1 → v1.9.2 → v1.9.3）的定点修补，不再手改接口文档正文。生成的文档会在正文注明契约文件名，因此跑命令时契约要放在名为 `openapi-admin.json` / `openapi-user.json` 的位置。
+- 接口文档改为**由契约自动生成**：`docs/contracts/openapi-*.json` → `new-api-doc` → `OfferDesk-接口文档-v1.9.7.docx`（用户端）与 `OfferDesk-管理端接口文档-v1.8.docx`（管理端）。`fix-api` 只用于历史版本（v1.8 → v1.9.1 → v1.9.2 → v1.9.3）的定点修补，不再手改接口文档正文。生成的文档会在正文注明契约文件名，因此跑命令时契约要放在名为 `openapi-admin.json` / `openapi-user.json` 的位置。
 - 生成接口文档时以当前手册 docx 作模板：只清空正文，保留页面设置、页眉页脚与 Heading 样式；模板里的图片会被当作孤儿图片清理。
 - 历史契约（`docs/archive/openapi-user-v1.8.3.yaml`）只用于对照，不再维护。
 - 文档修订统一用 `docx-patcher`（Java），不再引入 Python 依赖；历史上的一次性脚本已移除，需要时从 git 历史里取。

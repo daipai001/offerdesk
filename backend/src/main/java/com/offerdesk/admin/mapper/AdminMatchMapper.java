@@ -31,11 +31,9 @@ public interface AdminMatchMapper {
 
     String FILTERS = "WHERE 1 = 1 "
             + "<if test='q != null and q != \"\"'>"
-            + "AND (j.title LIKE CONCAT('%', #{q}, '%') OR j.company LIKE CONCAT('%', #{q}, '%') "
-            + "OR u.nickname LIKE CONCAT('%', #{q}, '%')) "
+            + "AND (j.title LIKE CONCAT('%', #{q}, '%') OR j.company LIKE CONCAT('%', #{q}, '%')) "
             + "</if>"
-            + "<if test='username != null and username != \"\"'>"
-            + "AND u.nickname LIKE CONCAT('%', #{username}, '%') </if>"
+            + "<if test='userId != null'>AND u.id = #{userId} </if>"
             + "<if test='reviewStatus != null and reviewStatus != \"\"'>AND r.review_status = #{reviewStatus} </if>"
             + "<if test='minScore != null'>AND r.score &gt;= #{minScore} </if>";
 
@@ -48,7 +46,7 @@ public interface AdminMatchMapper {
             + "ORDER BY r.created_at DESC, r.id DESC LIMIT #{limit} OFFSET #{offset}"
             + "</script>")
     List<MatchReportRowEntity> list(@Param("q") String q,
-            @Param("username") String username,
+            @Param("userId") Long userId,
             @Param("reviewStatus") String reviewStatus,
             @Param("minScore") Integer minScore,
             @Param("cursorCreatedAt") LocalDateTime cursorCreatedAt,
@@ -58,7 +56,7 @@ public interface AdminMatchMapper {
 
     @Select("<script>SELECT COUNT(*) " + FROM + FILTERS + "</script>")
     long count(@Param("q") String q,
-            @Param("username") String username,
+            @Param("userId") Long userId,
             @Param("reviewStatus") String reviewStatus,
             @Param("minScore") Integer minScore);
 

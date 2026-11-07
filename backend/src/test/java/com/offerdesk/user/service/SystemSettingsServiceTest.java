@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.offerdesk.user.config.AiProperties;
 import com.offerdesk.user.mapper.SystemSettingsMapper;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -22,7 +24,9 @@ class SystemSettingsServiceTest {
     private SystemSettingsMapper systemSettingsMapper;
 
     private SystemSettingsService service() {
-        return new SystemSettingsService(systemSettingsMapper, new ObjectMapper());
+        AiProperties aiProperties = new AiProperties();
+        aiProperties.setTimeoutMs(20000);
+        return new SystemSettingsService(systemSettingsMapper, new ObjectMapper(), aiProperties);
     }
 
     @Test
@@ -82,5 +86,45 @@ class SystemSettingsServiceTest {
         SystemSettingsService service = service();
         assertEquals(730, service.auditRetentionDays());
         assertEquals(30, service.analyzerRetentionDays());
+    }
+
+    @Test
+    void modelRuntimeUsesEnvironmentDefaultsWhenSettingsMissing() {
+        when(systemSettingsMapper.findValue("model.config")).thenReturn(null);
+        SystemSettingsService.ModelRuntime runtime = service().modelRuntime();
+        // 没有保存过设置时，超时回落到部署环境的 AI_TIMEOUT_MS
+        assertEquals(20, runtime.timeoutSeconds());
+        assertEquals("RULE", runtime.fallback());
+        assertEquals(0, runtime.dailyBudgetCny().compareTo(new BigDecimal("200")));
+    }
+
+    @Test
+    void modelRuntimeReadsConfiguredValues() {
+        when(systemSettingsMapper.findValue("model.config"))
+                .thenReturn("{\"timeoutSeconds\":45,\"fallback\":\"RETRY\",\"dailyBudgetCny\":123.5}");
+        SystemSettingsService.ModelRuntime runtime = service().modelRuntime();
+        assertEquals(45, runtime.timeoutSeconds());
+        assertEquals("RETRY", runtime.fallback());
+        assertEquals(0, runtime.dailyBudgetCny().compareTo(new BigDecimal("123.5")));
+    }
+
+    @Test
+    void modelRuntimeFallsBackWhenConfiguredValuesInvalid() {
+        when(systemSettingsMapper.findValue("model.config"))
+                .thenReturn("{\"timeoutSeconds\":0,\"fallback\":\"NOPE\",\"dailyBudgetCny\":-1}");
+        SystemSettingsService.ModelRuntime runtime = service().modelRuntime();
+        // 越界/非法值不能影响真实调用
+        assertEquals(20, runtime.timeoutSeconds());
+        assertEquals("RULE", runtime.fallback());
+        assertEquals(0, runtime.dailyBudgetCny().compareTo(new BigDecimal("200")));
+    }
+
+    @Test
+    void modelRuntimeFallsBackWhenJsonBroken() {
+        when(systemSettingsMapper.findValue("model.config")).thenReturn("{broken");
+        SystemSettingsService.ModelRuntime runtime = service().modelRuntime();
+        assertEquals(20, runtime.timeoutSeconds());
+        assertEquals("RULE", runtime.fallback());
+        assertEquals(0, runtime.dailyBudgetCny().compareTo(new BigDecimal("200")));
     }
 }
