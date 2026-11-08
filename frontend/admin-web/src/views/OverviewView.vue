@@ -401,7 +401,6 @@ onMounted(load)
           </svg>
           <div class="ring-center">
             <strong>{{ rateText }}</strong>
-            <span>成功率</span>
           </div>
         </div>
         <div class="hero-copy">
@@ -910,7 +909,7 @@ onMounted(load)
 
 .metrics {
   display: grid;
-  grid-template-columns: minmax(280px, 2fr) repeat(5, minmax(0, 1fr));
+  grid-template-columns: minmax(320px, 2.2fr) repeat(5, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -925,16 +924,16 @@ onMounted(load)
 .hero-card {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
-  padding: 12px 14px;
+  padding: 14px 16px;
 }
 
 .hero-ring {
   position: relative;
-  flex: 0 0 104px;
-  width: 104px;
-  height: 104px;
+  flex: 0 0 120px;
+  width: 120px;
+  height: 120px;
 }
 
 .hero-ring svg {
@@ -946,15 +945,15 @@ onMounted(load)
 .ring-track {
   fill: none;
   stroke: #edf1ee;
-  stroke-width: 8;
+  stroke-width: 9;
 }
 
 .ring-value {
   fill: none;
   stroke: var(--accent);
-  stroke-width: 8;
+  stroke-width: 9;
   stroke-linecap: round;
-  filter: drop-shadow(0 0 6px rgba(15, 157, 88, 0.28));
+  filter: drop-shadow(0 0 6px rgba(15, 157, 88, 0.22));
   transition: stroke-dasharray 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
@@ -972,12 +971,6 @@ onMounted(load)
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
-}
-
-.ring-center span {
-  color: var(--ink-faint);
-  font-size: 11px;
-  letter-spacing: 0.12em;
 }
 
 .hero-copy {
@@ -1201,10 +1194,10 @@ onMounted(load)
 }
 
 .chart-lines .chart-bridge {
-  stroke-width: 2;
-  stroke-dasharray: 5 5;
+  stroke-width: 2.5;
+  stroke-dasharray: 6 5;
   stroke-dashoffset: 0;
-  opacity: 0.42;
+  opacity: 0.6;
   animation: bridge-in 0.5s ease 0.35s both;
 }
 
@@ -1213,7 +1206,7 @@ onMounted(load)
     opacity: 0;
   }
   to {
-    opacity: 0.42;
+    opacity: 0.6;
   }
 }
 
