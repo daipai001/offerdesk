@@ -10,8 +10,9 @@
  * 因此本地清令牌之外还要调用 /admin/auth/logout（见 AppLayout）。
  */
 
-/** 后端地址：开发期默认本地 8080，部署时用 VITE_API_BASE_URL 覆盖。 */
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8080'
+/** 后端地址：开发期默认本地 8080，部署时用 VITE_API_BASE_URL 覆盖；生产未配置时走同域相对地址。 */
+const BASE_URL = import.meta.env.VITE_API_BASE_URL
+  ?? (import.meta.env.DEV ? 'http://127.0.0.1:8080' : '')
 
 const TOKEN_KEY = 'offerdesk.admin.token'
 const REFRESH_KEY = 'offerdesk.admin.refresh'
