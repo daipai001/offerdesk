@@ -13,6 +13,7 @@
 | 小程序操作手册 | `OfferDesk-操作手册-v1.19.docx` | 版本切换、AI 使用说明、职业方向与同页选岗、岗位能力库运营、方向转化漏斗、AI 开关与密钥加密 |
 | 后台操作手册 | `OfferDesk-后台操作手册-v1.0.docx` | 未受本轮变更影响 |
 | 原型操作手册 | `OfferDesk-原型操作手册-v1.0.docx` | 历史原型说明 |
+| CI/CD 部署说明 | [`docs/deployment.md`](deployment.md) | GitHub Actions CI/CD、生产 secrets/vars、systemd/Nginx、迁移与回滚 |
 
 ## 机器可读契约
 

@@ -241,6 +241,15 @@ npm run test:integration   # miniprogram-automator + node:test
 
 覆盖：我的能力页与版本切换、快捷删除确认（只取消）、岗位详情的解析来源与要求项、已完成任务只读详情、AI 使用说明入口。测试数据、环境变量与排障说明见 `frontend/user-xcx/tests/integration/README.md`。
 
+## CI / CD
+
+GitHub Actions 已配置：
+
+- `.github/workflows/ci.yml`：后端测试与打包、管理端测试/生产依赖审计/构建、小程序 JS 语法检查；
+- `.github/workflows/cd.yml`：在测试通过后打包 release，通过 SSH 部署到生产服务器，自动执行未应用的数据库迁移、切换 release 软链、重启后端、reload Nginx，并支持健康检查和失败回滚。
+
+生产部署前请按 [`docs/deployment.md`](docs/deployment.md) 配置 GitHub Secrets / Variables（`DEPLOY_ENABLED`、`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、目录与服务名等）以及服务器的 systemd / Nginx 模板。
+
 ## 数据导出
 
 导出改为异步任务：

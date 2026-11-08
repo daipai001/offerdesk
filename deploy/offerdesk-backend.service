@@ -1,0 +1,25 @@
+[Unit]
+Description=OfferDesk backend
+Documentation=https://github.com/daipai001/offerdesk
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=offerdesk
+Group=offerdesk
+WorkingDirectory=/opt/offerdesk/current
+EnvironmentFile=/etc/offerdesk/backend.env
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=75 -jar /opt/offerdesk/current/offerdesk-backend.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65535
+StateDirectory=offerdesk
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,172 @@
+name: CD
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Backend tests and package
+        working-directory: backend
+        run: mvn -B package
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/admin-web/package-lock.json
+
+      - name: Admin tests and build
+        working-directory: frontend/admin-web
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+        run: |
+          npm ci
+          npm audit --omit=dev
+          npm test
+          npm run build
+
+      - name: Package release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp backend/target/offerdesk-backend-*.jar release/offerdesk-backend.jar
+          tar -czf release/admin-dist.tar.gz -C frontend/admin-web/dist .
+          tar -czf release/migrations.tar.gz -C docs migrations
+          cp deploy/remote-deploy-backend.sh deploy/remote-deploy-admin.sh release/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Deploy production
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    # 配置好生产 secrets/vars 后，把仓库变量 DEPLOY_ENABLED 设为 true。
+    # 手动触发不受此变量限制，方便首次部署和回滚演练。
+    if: vars.DEPLOY_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+
+      - name: Validate deploy configuration
+        shell: bash
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_APP_DIR: ${{ vars.DEPLOY_APP_DIR }}
+          DEPLOY_ADMIN_DIR: ${{ vars.DEPLOY_ADMIN_DIR }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_APP_DIR DEPLOY_ADMIN_DIR; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::$name is not configured"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Set up SSH
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          PORT="${{ secrets.DEPLOY_PORT }}"
+          PORT="${PORT:-22}"
+          echo "DEPLOY_PORT=$PORT" >> "$GITHUB_ENV"
+          ssh-keyscan -p "$PORT" "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Upload release to server
+        shell: bash
+        run: |
+          set -euo pipefail
+          SSH="ssh -i $HOME/.ssh/deploy_key -p $DEPLOY_PORT -o StrictHostKeyChecking=yes"
+          SCP="scp -i $HOME/.ssh/deploy_key -P $DEPLOY_PORT -o StrictHostKeyChecking=yes"
+          TARGET="${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
+          REMOTE_DIR="/tmp/offerdesk-release-${{ github.sha }}"
+          echo "REMOTE_DIR=$REMOTE_DIR" >> "$GITHUB_ENV"
+          $SSH "$TARGET" "mkdir -p '$REMOTE_DIR'"
+          $SCP release/* "$TARGET:$REMOTE_DIR/"
+
+      - name: Deploy backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          SSH="ssh -i $HOME/.ssh/deploy_key -p $DEPLOY_PORT -o StrictHostKeyChecking=yes"
+          TARGET="${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
+          $SSH "$TARGET" "sudo env \
+            APP_DIR='${{ vars.DEPLOY_APP_DIR }}' \
+            SERVICE_NAME='${{ vars.DEPLOY_SERVICE_NAME }}' \
+            ENV_FILE='${{ vars.DEPLOY_ENV_FILE }}' \
+            RUN_MIGRATIONS='${{ vars.DEPLOY_RUN_MIGRATIONS }}' \
+            bash '$REMOTE_DIR/remote-deploy-backend.sh' '${{ github.sha }}' '$REMOTE_DIR'"
+
+      - name: Deploy admin web
+        shell: bash
+        run: |
+          set -euo pipefail
+          SSH="ssh -i $HOME/.ssh/deploy_key -p $DEPLOY_PORT -o StrictHostKeyChecking=yes"
+          TARGET="${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
+          $SSH "$TARGET" "sudo env \
+            ADMIN_DIR='${{ vars.DEPLOY_ADMIN_DIR }}' \
+            NGINX_SERVICE='${{ vars.DEPLOY_NGINX_SERVICE }}' \
+            bash '$REMOTE_DIR/remote-deploy-admin.sh' '${{ github.sha }}' '$REMOTE_DIR'"
+
+      - name: Health check
+        if: vars.DEPLOY_HEALTH_URL != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 20); do
+            if curl -fsS --max-time 5 "${{ vars.DEPLOY_HEALTH_URL }}"; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Health check failed after 20 attempts"
+          exit 1
+
+      - name: Cleanup remote upload
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          SSH="ssh -i $HOME/.ssh/deploy_key -p $DEPLOY_PORT -o StrictHostKeyChecking=yes"
+          TARGET="${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
+          $SSH "$TARGET" "rm -rf '$REMOTE_DIR'" || true
