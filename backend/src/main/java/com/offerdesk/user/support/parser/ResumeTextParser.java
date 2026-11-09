@@ -1,4 +1,4 @@
-package com.offerdesk.user.parser;
+package com.offerdesk.user.support.parser;
 
 import com.offerdesk.user.dto.ResumeImportItem;
 import java.util.ArrayList;

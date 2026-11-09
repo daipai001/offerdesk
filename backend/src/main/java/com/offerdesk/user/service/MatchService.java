@@ -25,7 +25,7 @@ import com.offerdesk.user.mapper.RequirementMapper;
 import com.offerdesk.user.mapper.ResumeMapper;
 import com.offerdesk.user.mapper.UserMapper;
 import com.offerdesk.user.mapper.UserProfileMapper;
-import com.offerdesk.user.match.CapabilityMatchEngine;
+import com.offerdesk.user.support.match.CapabilityMatchEngine;
 import com.offerdesk.user.support.CitySupport;
 import com.offerdesk.user.support.JobFamilySupport;
 import com.offerdesk.user.support.RequirementSupport;

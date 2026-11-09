@@ -9,14 +9,16 @@ OfferDesk 求职投递作战台：Spring Boot 3 + MySQL 8 + Redis 后端，微�
   - `config/`：应用级配置（`OpenApiConfig` 声明两份契约的 group）
   - `user/`：用户端，按职责分包：
     - `controller · service`：接口层和业务编排
-    - `ai`：AI / 视觉模型客户端和 AI 不可用异常
-    - `match`：能力匹配引擎
-    - `storage`：头像文件存储适配
-    - `parser`：简历文本提取和解析
-    - `event`：导出事件和异步监听
-    - `scheduler`：提醒、解析重试、注销清理等定时任务
-    - `support`：城市、岗位族、要求项等无状态规则
-    - `integration/wechat`：微信接口客户端
+    - `support/`：非核心层支撑组件，避免和 controller/service 平铺
+      - `ai/`：AI / 视觉模型客户端和 AI 不可用异常
+      - `match/`：能力匹配引擎
+      - `storage/`：头像文件存储适配
+      - `parser/`：简历文本提取和解析
+      - `event/`：导出事件和异步监听
+      - `scheduler/`：提醒、解析重试、注销清理等定时任务
+      - `integration/wechat/`：微信接口客户端
+      - `bootstrap/`：启动时的一次性兼容迁移
+      - `support/` 根目录：城市、岗位族、要求项等无状态规则
     - `mapper · entity · dto · vo · security · config`：数据访问、模型、传输对象和安全/配置
   - `admin/`：管理端，与 `user/` 保持同样的 controller/service/mapper/entity/dto/vo/security/config 分层，独立管理端令牌
   - 两端共用同一个 Spring 容器与数据源，靠包边界、路径前缀（`/api/v1/**` vs `/admin/**`）和独立令牌隔离，不拆服务

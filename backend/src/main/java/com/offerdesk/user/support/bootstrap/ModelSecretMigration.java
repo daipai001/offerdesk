@@ -1,4 +1,4 @@
-package com.offerdesk.user.bootstrap;
+package com.offerdesk.user.support.bootstrap;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;

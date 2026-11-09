@@ -4,7 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.offerdesk.common.security.SettingsSecretCipher;
-import com.offerdesk.user.ai.AiClient;
+import com.offerdesk.user.support.ai.AiClient;
 import com.offerdesk.user.config.AiProperties;
 import com.offerdesk.user.mapper.SystemSettingsMapper;
 import java.math.BigDecimal;

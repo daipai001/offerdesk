@@ -1,7 +1,7 @@
 package com.offerdesk.user.service;
 
 import com.offerdesk.user.config.WeChatSubscribeProperties;
-import com.offerdesk.user.integration.wechat.WeChatAccessTokenProvider;
+import com.offerdesk.user.support.integration.wechat.WeChatAccessTokenProvider;
 import com.offerdesk.user.mapper.ConsentMapper;
 import com.offerdesk.user.mapper.ReminderMapper;
 import com.offerdesk.user.mapper.TaskMapper;

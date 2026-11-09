@@ -1,4 +1,4 @@
-package com.offerdesk.user.scheduler;
+package com.offerdesk.user.support.scheduler;
 
 import com.offerdesk.user.entity.JobEntity;
 import com.offerdesk.user.mapper.JobMapper;

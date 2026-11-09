@@ -5,7 +5,7 @@ import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.storage.FileStorage;
 import com.offerdesk.common.storage.StorageException;
 import com.offerdesk.user.mapper.PurgeMapper;
-import com.offerdesk.user.storage.AvatarStorage;
+import com.offerdesk.user.support.storage.AvatarStorage;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;

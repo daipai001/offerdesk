@@ -1,4 +1,4 @@
-package com.offerdesk.user.match;
+package com.offerdesk.user.support.match;
 
 import com.offerdesk.user.entity.CapabilityEntity;
 import com.offerdesk.user.entity.RequirementEntity;

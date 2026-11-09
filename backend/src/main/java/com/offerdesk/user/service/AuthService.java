@@ -3,7 +3,7 @@ package com.offerdesk.user.service;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.user.entity.UserEntity;
-import com.offerdesk.user.integration.wechat.WeChatClient;
+import com.offerdesk.user.support.integration.wechat.WeChatClient;
 import com.offerdesk.user.mapper.UserMapper;
 import com.offerdesk.user.security.JwtService;
 import com.offerdesk.user.vo.WechatProfilePreviewVO;

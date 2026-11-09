@@ -1,8 +1,8 @@
 package com.offerdesk.user.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.offerdesk.user.ai.AiClient;
-import com.offerdesk.user.ai.AiUnavailableException;
+import com.offerdesk.user.support.ai.AiClient;
+import com.offerdesk.user.support.ai.AiUnavailableException;
 import com.offerdesk.user.config.AiProperties;
 import com.offerdesk.user.support.JobFamilySupport;
 import java.math.BigDecimal;

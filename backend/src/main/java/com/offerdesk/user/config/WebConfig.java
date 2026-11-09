@@ -1,7 +1,7 @@
 package com.offerdesk.user.config;
 
 import com.offerdesk.config.CorsProperties;
-import com.offerdesk.user.storage.AvatarStorage;
+import com.offerdesk.user.support.storage.AvatarStorage;
 import com.offerdesk.user.security.AuthInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;

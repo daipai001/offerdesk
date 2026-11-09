@@ -4,7 +4,7 @@ import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.ratelimit.RateLimitService;
 import com.offerdesk.common.web.RequestContext;
-import com.offerdesk.user.ai.AiVisionClient;
+import com.offerdesk.user.support.ai.AiVisionClient;
 import com.offerdesk.user.dto.JobLinkImportRequest;
 import com.offerdesk.user.vo.JobTextImportResponse;
 import java.io.ByteArrayInputStream;

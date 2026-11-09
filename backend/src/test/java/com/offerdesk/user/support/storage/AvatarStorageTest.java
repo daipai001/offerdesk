@@ -1,4 +1,4 @@
-package com.offerdesk.user.storage;
+package com.offerdesk.user.support.storage;
 
 import com.offerdesk.common.storage.LocalFileStorage;
 import java.nio.file.Files;

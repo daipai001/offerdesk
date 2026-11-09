@@ -5,7 +5,7 @@ import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.paging.CursorCodec;
 import com.offerdesk.common.paging.CursorPage;
 import com.offerdesk.common.web.RequestContext;
-import com.offerdesk.user.ai.AiUnavailableException;
+import com.offerdesk.user.support.ai.AiUnavailableException;
 import com.offerdesk.user.dto.CreateApplicationRequest;
 import com.offerdesk.user.dto.CreateJobRequest;
 import com.offerdesk.user.dto.JobAbandonRequest;

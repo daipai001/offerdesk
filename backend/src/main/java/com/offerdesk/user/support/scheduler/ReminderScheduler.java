@@ -1,4 +1,4 @@
-package com.offerdesk.user.scheduler;
+package com.offerdesk.user.support.scheduler;
 
 import com.offerdesk.user.service.ReminderEngine;
 import org.slf4j.Logger;

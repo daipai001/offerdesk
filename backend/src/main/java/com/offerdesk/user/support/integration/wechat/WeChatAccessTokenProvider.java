@@ -1,4 +1,4 @@
-package com.offerdesk.user.integration.wechat;
+package com.offerdesk.user.support.integration.wechat;
 
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;

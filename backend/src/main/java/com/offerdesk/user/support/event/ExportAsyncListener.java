@@ -1,4 +1,4 @@
-package com.offerdesk.user.event;
+package com.offerdesk.user.support.event;
 
 import com.offerdesk.user.service.ExportService;
 import org.slf4j.Logger;

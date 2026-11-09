@@ -1,4 +1,4 @@
-package com.offerdesk.user.ai;
+package com.offerdesk.user.support.ai;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

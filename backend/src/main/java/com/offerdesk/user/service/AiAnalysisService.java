@@ -6,7 +6,7 @@ import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.ratelimit.RateLimitService;
 import com.offerdesk.common.web.RequestContext;
-import com.offerdesk.user.ai.AiClient;
+import com.offerdesk.user.support.ai.AiClient;
 import com.offerdesk.user.entity.AiAnalysisEntity;
 import com.offerdesk.user.entity.JobEntity;
 import com.offerdesk.user.entity.MatchReportEntity;
