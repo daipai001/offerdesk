@@ -7,7 +7,6 @@ import com.offerdesk.user.vo.ExportListResponse;
 import com.offerdesk.user.vo.ExportTaskVO;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -58,6 +57,7 @@ public class ExportController {
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=\"" + file.fileName() + "\"")
                 .contentType(MediaType.parseMediaType(file.contentType()))
-                .body(new FileSystemResource(file.path()));
+                .contentLength(file.size())
+                .body(file.resource());
     }
 }

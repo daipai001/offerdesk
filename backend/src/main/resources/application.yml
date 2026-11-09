@@ -99,9 +99,21 @@ offerdesk:
     # 每天 03:40 按保留策略清理过期审计日志与解析日志（受「清理任务」开关控制）
     cron: ${RETENTION_CRON:0 40 3 * * *}
   storage:
+    # local：本地磁盘；oss：阿里云 OSS
+    type: ${STORAGE_TYPE:local}
     avatar-dir: ${AVATAR_DIR:./data/avatars}
     export-dir: ${EXPORT_DIR:./data/exports}
     resume-dir: ${RESUME_DIR:./data/resumes}
+    oss:
+      endpoint: ${OSS_ENDPOINT:}
+      bucket: ${OSS_BUCKET:}
+      access-key-id: ${OSS_ACCESS_KEY_ID:}
+      access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
+      # 头像公开访问域名/CDN；留空则用 bucket.endpoint 拼默认域名
+      public-base-url: ${OSS_PUBLIC_BASE_URL:}
+      avatar-prefix: ${OSS_AVATAR_PREFIX:avatars/}
+      resume-prefix: ${OSS_RESUME_PREFIX:resumes/}
+      export-prefix: ${OSS_EXPORT_PREFIX:exports/}
     # 每小时清理过期导出文件与简历原文
     cleanup-cron: ${STORAGE_CLEANUP_CRON:0 30 * * * *}
 

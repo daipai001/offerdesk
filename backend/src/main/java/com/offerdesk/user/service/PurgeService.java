@@ -2,27 +2,23 @@ package com.offerdesk.user.service;
 
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
+import com.offerdesk.common.storage.FileStorage;
+import com.offerdesk.common.storage.StorageException;
 import com.offerdesk.user.mapper.PurgeMapper;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 /**
- * 注销到期清理：同时校验 users.purge_at 与 deletion_requests.purge_at，
- * 到期后调用 purge_user 物理删除业务数据，并清理本地导出文件。
+ * 注销到期清理：同时校验 users.purge_at 与 deletion_requests.purge_at。
+ * 到期后调用 purge_user 物理删除业务数据，并清理头像、简历原文和导出对象。
  * 导出记录、注销工单保留为脱敏记录，审计日志匿名化。
  */
 @Service
@@ -33,16 +29,16 @@ public class PurgeService {
 
     private final PurgeMapper purgeMapper;
     private final AvatarStorage avatarStorage;
-    private final Path exportRoot;
-    private final Path resumeRoot;
+    private final FileStorage exportStorage;
+    private final FileStorage resumeStorage;
 
     public PurgeService(PurgeMapper purgeMapper, AvatarStorage avatarStorage,
-            @Value("${offerdesk.storage.export-dir:./data/exports}") String exportDir,
-            @Value("${offerdesk.storage.resume-dir:./data/resumes}") String resumeDir) {
+            @Qualifier("exportFileStorage") FileStorage exportStorage,
+            @Qualifier("resumeFileStorage") FileStorage resumeStorage) {
         this.purgeMapper = purgeMapper;
         this.avatarStorage = avatarStorage;
-        this.exportRoot = Paths.get(exportDir).toAbsolutePath().normalize();
-        this.resumeRoot = Paths.get(resumeDir).toAbsolutePath().normalize();
+        this.exportStorage = exportStorage;
+        this.resumeStorage = resumeStorage;
     }
 
     /**
@@ -86,41 +82,18 @@ public class PurgeService {
         }
 
         purgeMapper.purgeUser(userId);
-        deleteExportFiles(userId);
-        deleteResumeFiles(userId);
+        deletePrefixQuietly(exportStorage, userId + "/", "export", userId);
+        deletePrefixQuietly(resumeStorage, userId + "/", "resume", userId);
         avatarStorage.deleteAllForUser(userId);
         log.info("user {} purged", userId);
     }
 
-    /** 简历原文按用户目录存放，注销时整目录删除。 */
-    private void deleteResumeFiles(long userId) {
-        Path directory = resumeRoot.resolve(Long.toString(userId)).normalize();
-        if (!directory.startsWith(resumeRoot) || !Files.exists(directory)) {
-            return;
-        }
-        deleteDirectory(directory);
-    }
-
-    /** 数据库已把 file_key 置空，本地文件也一并删除，避免残留磁盘占用。 */
-    private void deleteExportFiles(long userId) {
-        Path directory = exportRoot.resolve(Long.toString(userId)).normalize();
-        if (!directory.startsWith(exportRoot) || !Files.exists(directory)) {
-            return;
-        }
-        deleteDirectory(directory);
-    }
-
-    private void deleteDirectory(Path directory) {
-        try (Stream<Path> paths = Files.walk(directory)) {
-            paths.sorted(Comparator.reverseOrder()).forEach(path -> {
-                try {
-                    Files.deleteIfExists(path);
-                } catch (IOException ex) {
-                    log.warn("delete file {} failed: {}", path, ex.getMessage());
-                }
-            });
-        } catch (IOException ex) {
-            log.warn("walk dir {} failed: {}", directory, ex.getMessage());
+    private void deletePrefixQuietly(FileStorage storage, String prefix, String type, long userId) {
+        try {
+            storage.deletePrefix(prefix);
+        } catch (StorageException ex) {
+            // 数据库已经删除，文件清理失败只记录日志，避免阻断注销流程。
+            log.warn("delete {} files for user {} failed: {}", type, userId, ex.getMessage());
         }
     }
 

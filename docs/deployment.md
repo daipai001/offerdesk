@@ -48,6 +48,8 @@ MySQL（仅本机调试）：127.0.0.1:13306
 
 端口可在 `.env` 中用 `ADMIN_HOST_PORT` / `BACKEND_HOST_PORT` / `MYSQL_HOST_PORT` 修改；默认把 MySQL 放在 13306，避免和本机已有的 3306 冲突。
 
+头像、简历原文和导出文件默认存在 `offerdesk-data` 卷；要用阿里云 OSS，在 `.env` 设置 `STORAGE_TYPE=oss` 和 `OSS_*`，详见「五、服务器一次性准备」中的文件存储小节。
+
 `db-init` 容器会自动执行基础 schema 和全部增量迁移，并在新库灌入职业方向/能力基线；迁移失败时后端不会启动。
 
 ### 手动启动
@@ -277,7 +279,71 @@ CD 每次发布创建新 release 目录并切换软链，Nginx reload 后生效�
 
 管理端与 `/admin/**`、`/api/v1/health` 同域，避免额外 CORS 配置；如果前后端分域，设置 `VITE_API_BASE_URL` 并在后端配置 `CORS_ALLOWED_ORIGINS`。
 
-### 5. 部署用户 sudo
+### 5. 文件存储（本地 / OSS）
+
+默认 `STORAGE_TYPE=local`，使用 `AVATAR_DIR` / `RESUME_DIR` / `EXPORT_DIR` 三个本地目录：
+
+```text
+AVATAR_DIR=/var/lib/offerdesk/avatars
+EXPORT_DIR=/var/lib/offerdesk/exports
+RESUME_DIR=/var/lib/offerdesk/resumes
+```
+
+存储内容：
+
+- 头像：`avatars/`，公共读，前端直接用 URL 展示；
+- 简历原文：`resumes/`，私有，保留 7 天后清理；
+- 导出文件：`exports/`，私有，保留 24 小时后清理；
+- 岗位截图：只送视觉模型 OCR，不落盘。
+
+这些目录不在 release 目录里，切换版本不会丢；需要随 MySQL 一起备份。多实例部署时不能各用各的本地目录，必须换成 OSS 或共享文件系统。
+
+使用阿里云 OSS 时，在 `backend.env` / `.env` 中设置：
+
+```text
+STORAGE_TYPE=oss
+OSS_ENDPOINT=https://oss-cn-hangzhou.aliyuncs.com
+OSS_BUCKET=your-bucket
+OSS_ACCESS_KEY_ID=...
+OSS_ACCESS_KEY_SECRET=...
+# 可选：头像 CDN/自定义域名
+OSS_PUBLIC_BASE_URL=https://cdn.example.com
+```
+
+对象前缀默认是 `avatars/`、`resumes/`、`exports/`，可通过 `OSS_AVATAR_PREFIX` / `OSS_RESUME_PREFIX` / `OSS_EXPORT_PREFIX` 覆盖。
+
+权限要求：
+
+- `avatars/` 需要公共读；后端上传头像时会给对象设置 `public-read`，Bucket 不能开启「阻止公共访问」。
+- `resumes/`、`exports/` 保持私有，只由后端鉴权后流式读取，不直接暴露对象 URL。
+- 给后端使用独立 RAM 账号，只授予目标 Bucket 的最小权限：
+
+```json
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "oss:PutObject",
+        "oss:GetObject",
+        "oss:DeleteObject",
+        "oss:ListObjects"
+      ],
+      "Resource": [
+        "acs:oss:*:*:your-bucket",
+        "acs:oss:*:*:your-bucket/avatars/*",
+        "acs:oss:*:*:your-bucket/resumes/*",
+        "acs:oss:*:*:your-bucket/exports/*"
+      ]
+    }
+  ]
+}
+```
+
+已有本地文件不会自动搬移。头像旧地址 `/media/avatars/**` 仍会从本地目录提供；简历原文 7 天、导出文件 24 小时后自然过期。需要保留历史文件时，先迁移到 OSS 再切换 `STORAGE_TYPE`。
+
+### 6. 部署用户 sudo
 
 当前 workflow 通过 SSH 执行：
 

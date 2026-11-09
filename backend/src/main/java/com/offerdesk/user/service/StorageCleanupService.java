@@ -1,25 +1,23 @@
 package com.offerdesk.user.service;
 
+import com.offerdesk.common.storage.FileStorage;
+import com.offerdesk.common.storage.StorageException;
 import com.offerdesk.user.entity.ExportTaskEntity;
 import com.offerdesk.user.entity.ResumeImportEntity;
 import com.offerdesk.user.mapper.ExportMapper;
 import com.offerdesk.user.mapper.ResumeImportMapper;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 /**
- * 本地文件生命周期清理：导出文件 24 小时过期，简历导入原文 7 天过期。
- * 过期后删除磁盘文件，并清空数据库中的原文/快照，避免隐私数据长期残留。
+ * 文件生命周期清理：导出文件 24 小时过期，简历导入原文 7 天过期。
+ * 过期后删除存储对象，并清空数据库中的原文/快照，避免隐私数据长期残留。
  */
 @Service
 public class StorageCleanupService {
@@ -29,22 +27,22 @@ public class StorageCleanupService {
 
     private final ExportMapper exportMapper;
     private final ResumeImportMapper resumeImportMapper;
-    private final Path exportRoot;
-    private final Path resumeRoot;
+    private final FileStorage exportStorage;
+    private final FileStorage resumeStorage;
 
     public StorageCleanupService(ExportMapper exportMapper, ResumeImportMapper resumeImportMapper,
-            @Value("${offerdesk.storage.export-dir:./data/exports}") String exportDir,
-            @Value("${offerdesk.storage.resume-dir:./data/resumes}") String resumeDir) {
+            @Qualifier("exportFileStorage") FileStorage exportStorage,
+            @Qualifier("resumeFileStorage") FileStorage resumeStorage) {
         this.exportMapper = exportMapper;
         this.resumeImportMapper = resumeImportMapper;
-        this.exportRoot = Paths.get(exportDir).toAbsolutePath().normalize();
-        this.resumeRoot = Paths.get(resumeDir).toAbsolutePath().normalize();
+        this.exportStorage = exportStorage;
+        this.resumeStorage = resumeStorage;
     }
 
     @Scheduled(cron = "${offerdesk.storage.cleanup-cron:0 30 * * * *}", zone = "Asia/Shanghai")
     public void cleanup() {
         try {
-            // 进程重启后 RUNNING 任务没有执行者，超过 2 小时统一标记失败。
+            // 进程重启前 RUNNING 任务没有执行者，超过 2 小时统一标记失败。
             exportMapper.markStaleRunningFailed(LocalDateTime.now(ZoneOffset.UTC).minusHours(2));
             cleanupExpiredExports();
             cleanupExpiredResumeImports();
@@ -60,14 +58,13 @@ public class StorageCleanupService {
             if (task.fileKey == null) {
                 continue;
             }
-            Path file = exportRoot.resolve(task.fileKey).normalize();
-            if (!file.startsWith(exportRoot)) {
-                log.warn("skip unsafe export path, task={}", task.id);
+            try {
+                exportStorage.delete(task.fileKey);
+            } catch (StorageException ex) {
+                log.warn("delete expired export {} failed: {}", task.fileKey, ex.getMessage());
                 continue;
             }
-            if (deleteFile(file)) {
-                exportMapper.markExpired(task.id, task.fileKey);
-            }
+            exportMapper.markExpired(task.id, task.fileKey);
         }
     }
 
@@ -76,27 +73,14 @@ public class StorageCleanupService {
                 BATCH_SIZE);
         for (ResumeImportEntity entity : imports) {
             if (entity.storageKey != null) {
-                Path file = resumeRoot.resolve(entity.storageKey).normalize();
-                if (!file.startsWith(resumeRoot)) {
-                    log.warn("skip unsafe resume path, import={}", entity.id);
-                    continue;
-                }
-                if (!deleteFile(file)) {
+                try {
+                    resumeStorage.delete(entity.storageKey);
+                } catch (StorageException ex) {
+                    log.warn("delete expired resume {} failed: {}", entity.storageKey, ex.getMessage());
                     continue;
                 }
             }
             resumeImportMapper.markExpired(entity.id);
-        }
-    }
-
-    /** 文件不存在也视为清理成功；真实的 IO 失败则保留记录等待下次重试。 */
-    private boolean deleteFile(Path file) {
-        try {
-            Files.deleteIfExists(file);
-            return true;
-        } catch (IOException ex) {
-            log.warn("delete expired file {} failed: {}", file, ex.getMessage());
-            return false;
         }
     }
 }

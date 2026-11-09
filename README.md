@@ -55,6 +55,8 @@ bash deploy/docker-up.sh
 
 MySQL 默认只映射到本机 `127.0.0.1:13306`，避免和本机已有的 3306 冲突；端口可在 `.env` 中调整。
 
+头像、简历原文和导出文件默认存在 `offerdesk-data` 卷；需要换成阿里云 OSS 时，在 `.env` 设置 `STORAGE_TYPE=oss` 和 `OSS_*`，配置见 `docs/deployment.md` 的文件存储章节。
+
 `db-init` 容器会自动建库、执行基础 schema 和全部增量迁移；迁移失败时后端不会启动。首次启动后还没有管理员账号，按 `docs/deployment.md` 的 Docker 章节执行一次 bootstrap SQL。
 
 手动启动、常用命令和首次管理员步骤见 `docs/deployment.md`。
@@ -195,6 +197,7 @@ npm run dev
 - `WECHAT_MOCK_LOGIN=false`
 - `CORS_ALLOWED_ORIGINS`（浏览器跨域来源，逗号分隔，支持 `https://*.example.com`；生产只填实际域名，不要用 `*`）
 - `AI_API_KEY`、`AI_VISION_API_KEY`（按需；AI 默认开启，缺少密钥时自动走规则引擎）
+- `STORAGE_TYPE=local|oss`：默认本地磁盘；使用阿里云 OSS 时再填 `OSS_ENDPOINT`、`OSS_BUCKET`、`OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET`（可选 `OSS_PUBLIC_BASE_URL`）
 
 注意：
 
@@ -202,6 +205,25 @@ npm run dev
 - 新部署环境如需复用当前模型密钥，把本地 `backend/config/application-local.yml` 里的 `offerdesk.ai.api-key` 配置到目标环境的 `AI_API_KEY`，不要把真实密钥写进仓库。
 - `mvn package` 已排除 `application-local.yml`，不要把旧 `target` 目录直接分发。
 - 生产必须使用 HTTPS，并在微信后台配置合法域名。
+
+### 文件存储
+
+默认 `STORAGE_TYPE=local`：头像、简历原文、导出文件分别落在 `AVATAR_DIR`、`RESUME_DIR`、`EXPORT_DIR`，Docker 部署时统一放在 `offerdesk-data` 卷里。
+
+- 头像：`avatars/`，需要公共读，前端直接通过 URL 展示；
+- 简历原文：`resumes/`，私有，保留 7 天后清理；
+- 导出文件：`exports/`，私有，保留 24 小时后清理；
+- 岗位截图：只送视觉模型 OCR，不落盘、不进 OSS。
+
+要换成阿里云 OSS：
+
+1. 创建 Bucket，建议与后端同地域；
+2. 配置 `STORAGE_TYPE=oss`、`OSS_ENDPOINT`、`OSS_BUCKET`、`OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET`；
+3. 头像对象会按公共读上传到 `avatars/` 前缀；`resumes/`、`exports/` 保持私有，只由后端流式下载；
+4. 可选设置 `OSS_PUBLIC_BASE_URL` 为 CDN/自定义域名，留空则使用 `bucket.endpoint`；
+5. RAM 账号只授予目标 Bucket 的 `PutObject`、`GetObject`、`DeleteObject`、`ListObjects` 权限，不要使用主账号 AK。
+
+已有本地文件不会自动搬移；头像仍可通过本地 `/media/avatars/**` 访问，简历原文和导出文件会按原有 7 天 / 24 小时策略自然过期。需要保留历史文件时，先迁移对象再切换 `STORAGE_TYPE`。
 
 ### 上线步骤
 
@@ -252,7 +274,8 @@ server {
 - [ ] 数据库使用独立账号（非 root），并限制来源 IP
 - [ ] HTTPS 证书有效，管理端只同域反代
 - [ ] 管理员初始口令已修改，本地初始化脚本已删除
-- [ ] 备份：MySQL 每日全量 + 数据目录（`AVATAR_DIR` / `EXPORT_DIR` / `RESUME_DIR`）随文件系统备份；Redis 只存验证码、限流计数与微信 access_token，可丢
+- [ ] 备份：MySQL 每日全量 + 数据目录（`AVATAR_DIR` / `EXPORT_DIR` / `RESUME_DIR`）随文件系统备份；使用 OSS 时改为 Bucket 版本控制/跨区域复制；Redis 只存验证码、限流计数与微信 access_token，可丢
+- [ ] 使用 OSS 时：`avatars/` 允许公共读，`resumes/`、`exports/` 保持私有；RAM 账号只授予目标 Bucket 的最小权限
 - [ ] 恢复演练：至少验证一次「备份恢复到空库 + 健康检查通过」
 - [ ] 验证码用 JDK AWT 绘制：Alpine 等精简镜像需安装 `fontconfig` 与 `ttf-dejavu`，否则登录页验证码无法渲染
 

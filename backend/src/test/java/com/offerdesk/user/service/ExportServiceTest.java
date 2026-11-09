@@ -12,11 +12,15 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.ratelimit.RateLimitService;
+import com.offerdesk.common.storage.FileStorage;
 import com.offerdesk.common.web.RequestContext;
 import com.offerdesk.user.dto.ExportRequest;
 import com.offerdesk.user.entity.ExportTaskEntity;
 import com.offerdesk.user.mapper.ExportMapper;
 import com.offerdesk.user.vo.ExportTaskVO;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +28,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.task.TaskRejectedException;
 
 @ExtendWith(MockitoExtension.class)
@@ -35,13 +40,15 @@ class ExportServiceTest {
     private RateLimitService rateLimitService;
     @Mock
     private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private FileStorage exportStorage;
 
     private ExportService exportService;
 
     @BeforeEach
     void setUp() {
         exportService = new ExportService(exportMapper, new ObjectMapper(), rateLimitService,
-                eventPublisher, "./target/test-exports");
+                eventPublisher, exportStorage);
         RequestContext.setUserId(9L);
     }
 
@@ -79,6 +86,27 @@ class ExportServiceTest {
 
         assertThrows(BizException.class, () -> exportService.create(new ExportRequest("ALL", "JSON")));
         verify(exportMapper).updateTask(any(ExportTaskEntity.class));
+    }
+
+    @Test
+    void downloadReadsResourceFromConfiguredStorage() {
+        ExportTaskEntity task = runningTask();
+        task.status = "DONE";
+        task.format = "JSON";
+        task.fileKey = "9/42.json";
+        task.expiresAt = LocalDateTime.now(ZoneOffset.UTC).plusHours(1);
+        ByteArrayResource resource = new ByteArrayResource("data".getBytes(StandardCharsets.UTF_8));
+        when(exportMapper.findById(9L, 42L)).thenReturn(task);
+        when(exportStorage.exists("9/42.json")).thenReturn(true);
+        when(exportStorage.size("9/42.json")).thenReturn(123L);
+        when(exportStorage.resource("9/42.json")).thenReturn(resource);
+
+        ExportService.ExportFile file = exportService.download(42L);
+
+        assertEquals(123L, file.size());
+        assertEquals("offerdesk-export-42.json", file.fileName());
+        assertEquals("application/json", file.contentType());
+        assertEquals(resource, file.resource());
     }
 
     private ExportTaskEntity runningTask() {

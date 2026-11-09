@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.ratelimit.RateLimitService;
+import com.offerdesk.common.storage.FileStorage;
+import com.offerdesk.common.storage.StorageException;
 import com.offerdesk.common.web.RequestContext;
 import com.offerdesk.user.dto.ExportRequest;
 import com.offerdesk.user.entity.ExportTaskEntity;
@@ -13,10 +15,10 @@ import com.offerdesk.user.vo.ExportListResponse;
 import com.offerdesk.user.vo.ExportTaskVO;
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -30,8 +32,9 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 
 /**
@@ -50,16 +53,16 @@ public class ExportService {
     private final ObjectMapper objectMapper;
     private final RateLimitService rateLimitService;
     private final ApplicationEventPublisher eventPublisher;
-    private final Path root;
+    private final FileStorage exportStorage;
 
     public ExportService(ExportMapper exportMapper, ObjectMapper objectMapper,
             RateLimitService rateLimitService, ApplicationEventPublisher eventPublisher,
-            @Value("${offerdesk.storage.export-dir:./data/exports}") String exportDir) {
+            @Qualifier("exportFileStorage") FileStorage exportStorage) {
         this.exportMapper = exportMapper;
         this.objectMapper = objectMapper;
         this.rateLimitService = rateLimitService;
         this.eventPublisher = eventPublisher;
-        this.root = Paths.get(exportDir).toAbsolutePath().normalize();
+        this.exportStorage = exportStorage;
     }
 
     /** 创建任务并投递到异步线程池，立即返回 RUNNING 状态。 */
@@ -94,30 +97,40 @@ public class ExportService {
         if (task == null || !"RUNNING".equals(task.status)) {
             return;
         }
-        Path file = null;
+        Path tempFile = null;
+        String uploadedKey = null;
         try {
             ExportBundle bundle = buildBundle(userId, scope);
             String extension = "JSON".equals(format) ? "json" : "csv";
-            Path directory = root.resolve(Long.toString(userId));
-            Files.createDirectories(directory);
-            file = directory.resolve(task.id + "." + extension);
+            tempFile = Files.createTempFile("offerdesk-export-", "." + extension);
             if ("JSON".equals(format)) {
-                writeJson(file, bundle.entities());
+                writeJson(tempFile, bundle.entities());
             } else {
-                writeCsv(file, bundle.jobs(), bundle.applications());
+                writeCsv(tempFile, bundle.jobs(), bundle.applications());
             }
+
+            String fileKey = userId + "/" + task.id + "." + extension;
+            String contentType = "JSON".equals(format) ? "application/json" : "text/csv;charset=UTF-8";
+            try (InputStream input = Files.newInputStream(tempFile)) {
+                exportStorage.put(fileKey, input, Files.size(tempFile), contentType);
+            }
+            uploadedKey = fileKey;
 
             task.status = "DONE";
             task.progress = 100;
-            task.fileKey = userId + "/" + task.id + "." + extension;
+            task.fileKey = fileKey;
             task.rowCount = "JSON".equals(format) ? bundle.rowCount() : bundle.jobs().size()
                     + bundle.applications().size();
             task.expiresAt = LocalDateTime.now(ZoneOffset.UTC).plusHours(EXPIRES_HOURS);
             exportMapper.updateTask(task);
         } catch (IOException | RuntimeException ex) {
             log.error("export task {} failed", taskId, ex);
-            if (file != null) {
-                deleteQuietly(file);
+            if (uploadedKey != null) {
+                try {
+                    exportStorage.delete(uploadedKey);
+                } catch (StorageException deleteEx) {
+                    log.warn("delete failed export object {} failed: {}", uploadedKey, deleteEx.getMessage());
+                }
             }
             task.status = "FAILED";
             task.progress = 0;
@@ -126,6 +139,10 @@ public class ExportService {
                 exportMapper.updateTask(task);
             } catch (Exception updateEx) {
                 log.error("mark export task {} failed", taskId, updateEx);
+            }
+        } finally {
+            if (tempFile != null) {
+                deleteQuietly(tempFile);
             }
         }
     }
@@ -160,13 +177,19 @@ public class ExportService {
         if (task.expiresAt != null && !task.expiresAt.isAfter(LocalDateTime.now(ZoneOffset.UTC))) {
             throw new BizException(ErrorCode.INVALID_PARAM, "导出文件已过期，请重新导出");
         }
-        Path file = root.resolve(task.fileKey).normalize();
-        if (!file.startsWith(root) || !Files.exists(file)) {
-            throw new BizException(ErrorCode.NOT_FOUND, "导出文件不存在");
-        }
         String extension = "CSV".equals(task.format) ? "csv" : "json";
         String contentType = "CSV".equals(task.format) ? "text/csv;charset=UTF-8" : "application/json";
-        return new ExportFile(file, "offerdesk-export-" + task.id + "." + extension, contentType);
+        try {
+            if (!exportStorage.exists(task.fileKey)) {
+                throw new BizException(ErrorCode.NOT_FOUND, "导出文件不存在");
+            }
+            long size = exportStorage.size(task.fileKey);
+            return new ExportFile(exportStorage.resource(task.fileKey), size,
+                    "offerdesk-export-" + task.id + "." + extension, contentType);
+        } catch (StorageException ex) {
+            log.warn("read export {} failed: {}", task.fileKey, ex.getMessage());
+            throw new BizException(ErrorCode.INTERNAL_ERROR, "导出文件读取失败");
+        }
     }
 
     private ExportBundle buildBundle(long userId, String scope) {
@@ -376,6 +399,6 @@ public class ExportService {
             List<Map<String, Object>> applications, int rowCount) {
     }
 
-    public record ExportFile(Path path, String fileName, String contentType) {
+    public record ExportFile(Resource resource, long size, String fileName, String contentType) {
     }
 }

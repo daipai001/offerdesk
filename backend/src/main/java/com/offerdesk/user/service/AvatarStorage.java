@@ -2,39 +2,51 @@ package com.offerdesk.user.service;
 
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
+import com.offerdesk.common.storage.FileStorage;
+import com.offerdesk.common.storage.LocalFileStorage;
+import com.offerdesk.common.storage.StorageException;
 import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 头像文件存储。文件落在本地 avatar-dir，数据库只保存 /media/avatars/... 相对路径。
+ * 头像文件存储。默认落本地 avatar-dir；STORAGE_TYPE=oss 时落阿里云 OSS。
+ * 数据库只保存存储实现返回的 URL（本地是 /media/avatars/...，OSS 是完整 HTTPS 地址）。
  */
 @Component
 public class AvatarStorage {
 
     private static final Logger log = LoggerFactory.getLogger(AvatarStorage.class);
-    private static final String URL_PREFIX = "/media/avatars/";
+    private static final String LEGACY_URL_PREFIX = "/media/avatars/";
     private static final long MAX_BYTES = 5L * 1024 * 1024;
     private static final Set<String> ALLOWED_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
 
+    private final FileStorage storage;
+    private final LocalFileStorage legacyLocal;
     private final Path root;
 
-    public AvatarStorage(@Value("${offerdesk.storage.avatar-dir:./data/avatars}") String avatarDir) {
+    public AvatarStorage(@Qualifier("avatarFileStorage") FileStorage storage,
+            @Value("${offerdesk.storage.avatar-dir:./data/avatars}") String avatarDir) {
+        this.storage = storage;
         this.root = Paths.get(avatarDir).toAbsolutePath().normalize();
+        // OSS 模式下仍保留本地根目录：旧头像可能还是 /media/avatars/...，
+        // 换头像/注销时需要把历史本地文件一起删掉。
+        this.legacyLocal = storage.remote()
+                ? new LocalFileStorage(avatarDir, LEGACY_URL_PREFIX)
+                : null;
     }
 
     @PostConstruct
@@ -49,7 +61,7 @@ public class AvatarStorage {
 
     /**
      * 保存头像：校验大小与类型，文件名使用“用户 ID + 随机串”，
-     * 返回可直接拼到域名后的相对路径。
+     * 返回可直接拼到域名后的相对路径或 OSS 完整 URL。
      */
     public String save(long userId, MultipartFile file) {
         if (file == null || file.isEmpty()) {
@@ -76,50 +88,71 @@ public class AvatarStorage {
 
         String filename = userId + "-" + UUID.randomUUID().toString().replace("-", "") + "." + extension;
         try (InputStream input = file.getInputStream()) {
-            Files.copy(input, root.resolve(filename), StandardCopyOption.REPLACE_EXISTING);
+            return storage.put(filename, input, file.getSize(), contentTypeOf(extension));
         } catch (IOException ex) {
+            log.error("read avatar failed, user_id={}", userId, ex);
+            throw new BizException(ErrorCode.INTERNAL_ERROR, "头像保存失败，请重试");
+        } catch (StorageException ex) {
             log.error("save avatar failed, user_id={}", userId, ex);
             throw new BizException(ErrorCode.INTERNAL_ERROR, "头像保存失败，请重试");
         }
-        return URL_PREFIX + filename;
     }
 
     /**
      * 只允许删除本服务管理的头像，避免路径穿越。
+     * OSS 模式下会兼容删除历史本地头像。
      */
     public void delete(String avatarUrl) {
-        if (avatarUrl == null || !avatarUrl.startsWith(URL_PREFIX)) {
+        if (avatarUrl == null || avatarUrl.isBlank()) {
             return;
         }
-        String filename = avatarUrl.substring(URL_PREFIX.length());
-        if (filename.isBlank() || filename.contains("/") || filename.contains("\\") || filename.contains("..")) {
+        String key = storage.keyFromUrl(avatarUrl);
+        if (key != null) {
+            deleteManaged(storage, key, avatarUrl);
             return;
         }
-        try {
-            Files.deleteIfExists(root.resolve(filename));
-        } catch (IOException ex) {
-            log.warn("delete old avatar failed, url={}", avatarUrl, ex);
+        if (legacyLocal != null) {
+            String legacyKey = legacyLocal.keyFromUrl(avatarUrl);
+            if (legacyKey != null) {
+                deleteManaged(legacyLocal, legacyKey, avatarUrl);
+            }
         }
     }
 
     /** 注销账号时删除该用户所有历史头像，文件名统一以 userId- 开头。 */
     public void deleteAllForUser(long userId) {
-        if (!Files.exists(root)) {
+        String prefix = userId + "-";
+        try {
+            storage.deletePrefix(prefix);
+        } catch (StorageException ex) {
+            log.warn("delete avatars for user {} failed: {}", userId, ex.getMessage());
+        }
+        if (legacyLocal != null) {
+            try {
+                legacyLocal.deletePrefix(prefix);
+            } catch (StorageException ex) {
+                log.warn("delete legacy avatars for user {} failed: {}", userId, ex.getMessage());
+            }
+        }
+    }
+
+    private void deleteManaged(FileStorage target, String key, String avatarUrl) {
+        if (key.isBlank() || key.contains("/") || key.contains("\\") || key.contains("..")) {
             return;
         }
-        String prefix = userId + "-";
-        try (Stream<Path> paths = Files.list(root)) {
-            paths.filter(path -> path.getFileName().toString().startsWith(prefix))
-                    .forEach(path -> {
-                        try {
-                            Files.deleteIfExists(path);
-                        } catch (IOException ex) {
-                            log.warn("delete avatar {} failed: {}", path, ex.getMessage());
-                        }
-                    });
-        } catch (IOException ex) {
-            log.warn("list avatar dir for user {} failed: {}", userId, ex.getMessage());
+        try {
+            target.delete(key);
+        } catch (StorageException ex) {
+            log.warn("delete avatar {} failed: {}", avatarUrl, ex.getMessage());
         }
+    }
+
+    private String contentTypeOf(String extension) {
+        return switch (extension) {
+            case "png" -> "image/png";
+            case "webp" -> "image/webp";
+            default -> "image/jpeg";
+        };
     }
 
     private String extensionOf(String filename) {

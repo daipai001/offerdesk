@@ -8,6 +8,8 @@ import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.ratelimit.RateLimitService;
 import com.offerdesk.common.web.RequestContext;
+import com.offerdesk.common.storage.FileStorage;
+import com.offerdesk.common.storage.StorageException;
 import com.offerdesk.user.dto.ResumeImportConfirmRequest;
 import com.offerdesk.user.dto.ResumeImportItem;
 import com.offerdesk.user.entity.ResumeImportEntity;
@@ -19,8 +21,7 @@ import com.offerdesk.user.mapper.UserMapper;
 import com.offerdesk.user.vo.ResumeImportConfirmResponse;
 import com.offerdesk.user.vo.ResumeImportVO;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.InputStream;
 import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -37,7 +38,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -66,14 +67,14 @@ public class ResumeImportService {
     private final DesensitizeService desensitizeService;
     private final ObjectMapper objectMapper;
     private final RateLimitService rateLimitService;
-    private final Path resumeRoot;
+    private final FileStorage resumeStorage;
 
     public ResumeImportService(ResumeImportMapper importMapper, UserMapper userMapper,
             ResumeService resumeService, ResumeFileTextExtractor textExtractor,
             ResumeTextParser textParser, AiResumeParseService aiResumeParseService,
             AiConsentService aiConsentService, DesensitizeService desensitizeService,
             ObjectMapper objectMapper, RateLimitService rateLimitService,
-            @Value("${offerdesk.storage.resume-dir:./data/resumes}") String resumeDir) {
+            @Qualifier("resumeFileStorage") FileStorage resumeStorage) {
         this.importMapper = importMapper;
         this.userMapper = userMapper;
         this.resumeService = resumeService;
@@ -84,7 +85,7 @@ public class ResumeImportService {
         this.desensitizeService = desensitizeService;
         this.objectMapper = objectMapper;
         this.rateLimitService = rateLimitService;
-        this.resumeRoot = Paths.get(resumeDir).toAbsolutePath().normalize();
+        this.resumeStorage = resumeStorage;
     }
 
     public ResumeImportVO upload(MultipartFile file) {
@@ -128,15 +129,12 @@ public class ResumeImportService {
         }
 
         String storageKey = userId + "/" + UUID.randomUUID() + "." + extension;
-        Path target = resumeRoot.resolve(storageKey).normalize();
-        if (!target.startsWith(resumeRoot)) {
-            throw new BizException(ErrorCode.INVALID_PARAM, "文件路径非法");
-        }
-
-        try {
-            Files.createDirectories(target.getParent());
-            file.transferTo(target);
+        try (InputStream input = file.getInputStream()) {
+            resumeStorage.put(storageKey, input, file.getSize(), file.getContentType());
         } catch (IOException ex) {
+            throw new BizException(ErrorCode.INTERNAL_ERROR, "保存简历文件失败");
+        } catch (StorageException ex) {
+            log.error("save resume file failed, user_id={}", userId, ex);
             throw new BizException(ErrorCode.INTERNAL_ERROR, "保存简历文件失败");
         }
 
@@ -161,7 +159,7 @@ public class ResumeImportService {
         try {
             importMapper.insert(entity);
         } catch (RuntimeException ex) {
-            deleteQuietly(target);
+            deleteQuietly(storageKey);
             throw ex;
         }
         return new ResumeImportVO(Long.toString(entity.id), entity.status, originalName,
@@ -294,11 +292,11 @@ public class ResumeImportService {
         }
     }
 
-    private void deleteQuietly(Path path) {
+    private void deleteQuietly(String storageKey) {
         try {
-            Files.deleteIfExists(path);
-        } catch (IOException ignored) {
-            // 入库失败时尽力清理临时文件，不覆盖原始异常。
+            resumeStorage.delete(storageKey);
+        } catch (StorageException ignored) {
+            // 入库失败时尽力清理对象，不覆盖原始异常。
         }
     }
 
