@@ -137,7 +137,8 @@ if [ "$FRESH_DB" = "true" ] && [ "$SEED_CAREER" = "true" ] && [ -d "$MANUAL_DIR"
     seed-career-families.sql \
     seed-career-baseline.sql \
     seed-career-expanded-directions.sql \
-    seed-career-alias-fixes.sql
+    seed-career-alias-fixes.sql \
+    seed-match-aliases.sql
   do
     if [ -f "$MANUAL_DIR/$seed" ]; then
       echo "seed  $seed"

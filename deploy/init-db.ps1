@@ -102,7 +102,8 @@ if ($fresh -and -not $SkipCareerSeed) {
             'seed-career-families.sql',
             'seed-career-baseline.sql',
             'seed-career-expanded-directions.sql',
-            'seed-career-alias-fixes.sql'
+            'seed-career-alias-fixes.sql',
+            'seed-match-aliases.sql'
         )) {
             $seedPath = Join-Path $manualDir $seed
             if (Test-Path $seedPath) {

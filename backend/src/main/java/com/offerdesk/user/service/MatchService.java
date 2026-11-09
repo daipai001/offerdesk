@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.web.RequestContext;
+import com.offerdesk.user.config.MatchRuleProperties;
 import com.offerdesk.user.dto.MatchItemJudgementRequest;
 import com.offerdesk.user.dto.MatchRequest;
 import com.offerdesk.user.entity.JobEntity;
@@ -34,7 +35,6 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -56,27 +56,15 @@ public class MatchService {
 
     private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final String ENGINE = "RULE";
-    private static final String ENGINE_VERSION = "match-rule-v1";
     private static final int REPORT_HISTORY_LIMIT = 20;
-    private static final Pattern TOKEN_PATTERN = Pattern.compile("[A-Za-z][A-Za-z0-9+#./-]{1,}");
     private static final Pattern YEAR_PATTERN = Pattern.compile("(\\d{1,2}(?:\\.\\d+)?)\\s*年");
     private static final Pattern SALARY_RANGE = Pattern.compile(
             "(\\d+(?:\\.\\d+)?)\\s*([kK千]|万)?\\s*[-~—至]\\s*(\\d+(?:\\.\\d+)?)\\s*([kK千]|万)?");
     private static final Pattern SALARY_SINGLE = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*([kK千]|万)");
-    private static final Set<String> STOP_WORDS = Set.of(
-            "and", "or", "the", "with", "for", "to", "of", "a", "an", "in", "on", "by", "is", "are");
     private static final List<String> EDUCATION_WORDS =
             List.of("学历", "本科", "硕士", "博士", "大专", "专科", "统招", "985", "211");
     private static final List<String> LANGUAGE_WORDS =
             List.of("英语", "英文", "四级", "六级", "cet", "雅思", "托福", "双语");
-    private static final List<String> KNOWN_KEYWORDS = List.of(
-            "java", "spring", "mysql", "redis", "rabbitmq", "kafka", "mybatis", "dubbo", "docker",
-            "kubernetes", "k8s", "linux", "python", "go", "sql", "nosql", "mongodb", "elasticsearch",
-            "分布式", "高并发", "微服务", "消息队列", "缓存", "幂等", "分库分表", "性能优化",
-            "数据分析", "数据仓库", "机器学习", "算法", "数据结构", "网络", "操作系统", "数据库",
-            "前端", "后端", "全栈", "云原生", "容器", "监控", "测试", "自动化", "沟通", "团队",
-            "项目管理", "用户增长", "运营", "产品", "设计", "销售", "客户", "英语", "学历",
-            "本科", "硕士", "博士", "经验", "年限");
 
     private final JobMapper jobMapper;
     private final RequirementMapper requirementMapper;
@@ -87,12 +75,15 @@ public class MatchService {
     private final UserProfileMapper profileMapper;
     private final JobFamilySupport familySupport;
     private final SystemSettingsService systemSettingsService;
+    private final CapabilityMatchEngine capabilityMatchEngine;
+    private final MatchRuleProperties matchRuleProperties;
     private final ObjectMapper objectMapper;
 
     public MatchService(JobMapper jobMapper, RequirementMapper requirementMapper, ResumeMapper resumeMapper,
             ResumeService resumeService, MatchReportMapper matchReportMapper, UserMapper userMapper,
             UserProfileMapper profileMapper, JobFamilySupport familySupport,
-            SystemSettingsService systemSettingsService, ObjectMapper objectMapper) {
+            SystemSettingsService systemSettingsService, CapabilityMatchEngine capabilityMatchEngine,
+            MatchRuleProperties matchRuleProperties, ObjectMapper objectMapper) {
         this.jobMapper = jobMapper;
         this.requirementMapper = requirementMapper;
         this.resumeMapper = resumeMapper;
@@ -102,6 +93,8 @@ public class MatchService {
         this.profileMapper = profileMapper;
         this.familySupport = familySupport;
         this.systemSettingsService = systemSettingsService;
+        this.capabilityMatchEngine = capabilityMatchEngine;
+        this.matchRuleProperties = matchRuleProperties;
         this.objectMapper = objectMapper;
     }
 
@@ -141,9 +134,16 @@ public class MatchService {
         List<GateResult> preferenceGates = evaluatePreferences(job, profile, userId);
         List<GateResult> gates = new ArrayList<>(hardGates);
         gates.addAll(preferenceGates);
+        List<CapabilityMatchEngine.RequirementMatch> capabilityMatches = capabilityMatchEngine.match(
+                requirements, evidence.stream()
+                        .map(item -> new CapabilityMatchEngine.EvidenceView(
+                                item.id(), item.title(), item.searchText(), item.tags()))
+                        .toList());
         List<RequirementResult> results = new ArrayList<>();
-        for (RequirementEntity requirement : requirements) {
-            results.add(judgeRequirement(requirement, evidence, hardGates));
+        for (int index = 0; index < requirements.size(); index++) {
+            CapabilityMatchEngine.RequirementMatch capabilityMatch = index < capabilityMatches.size()
+                    ? capabilityMatches.get(index) : null;
+            results.add(judgeRequirement(requirements.get(index), hardGates, capabilityMatch));
         }
 
         BigDecimal totalWeight = BigDecimal.ZERO;
@@ -156,21 +156,24 @@ public class MatchService {
         BigDecimal ratio = totalWeight.signum() == 0 ? BigDecimal.ZERO
                 : weighted.divide(totalWeight, 4, RoundingMode.HALF_UP);
 
-        // 硬门槛占 75%，薪资/岗位族/职级偏好占 25%；没有偏好数据时只用硬门槛分。
+        // 硬门槛与偏好按配置比例合成；没有偏好数据时只用硬门槛分。
         BigDecimal hardGateScore = gateScore(hardGates);
+        BigDecimal hardWeight = BigDecimal.valueOf(matchRuleProperties.getHardGateWeight());
+        BigDecimal preferenceWeight = BigDecimal.valueOf(100 - matchRuleProperties.getHardGateWeight());
         BigDecimal gateScore = preferenceGates.isEmpty() ? hardGateScore
-                : hardGateScore.multiply(new BigDecimal("0.75"))
-                        .add(gateScore(preferenceGates).multiply(new BigDecimal("0.25")))
-                        .setScale(4, RoundingMode.HALF_UP);
+                : hardGateScore.multiply(hardWeight)
+                        .add(gateScore(preferenceGates).multiply(preferenceWeight))
+                        .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
 
-        BigDecimal raw = ratio.multiply(BigDecimal.valueOf(70))
-                .add(gateScore.multiply(BigDecimal.valueOf(30)));
+        BigDecimal raw = ratio.multiply(BigDecimal.valueOf(matchRuleProperties.getCoverageWeight()))
+                .add(gateScore.multiply(BigDecimal.valueOf(matchRuleProperties.getGateWeight())));
         int rawScore = raw.setScale(0, RoundingMode.HALF_UP).intValue();
         // 只有硬门槛失败/接近才封顶；薪资与偏好不触发封顶。
         boolean gateFail = hardGates.stream().anyMatch(gate -> "FAIL".equals(gate.judgement()));
         boolean gateNear = hardGates.stream().anyMatch(gate -> "NEAR".equals(gate.judgement()));
         // 用 Integer.valueOf 避免三目表达式把 null 与 int 混合时发生拆箱空指针。
-        Integer capScore = gateFail ? Integer.valueOf(60) : gateNear ? Integer.valueOf(75) : null;
+        Integer capScore = gateFail ? Integer.valueOf(matchRuleProperties.getGateFailCap())
+                : gateNear ? Integer.valueOf(matchRuleProperties.getGateNearCap()) : null;
         String capReason = gateFail ? "GATE_FAIL" : gateNear ? "GATE_NEAR" : null;
         int score = Math.min(rawScore, capScore == null ? 100 : capScore);
         boolean capped = capScore != null && rawScore > capScore;
@@ -194,7 +197,7 @@ public class MatchService {
         report.gaps = writeJson(gaps);
         report.inputSnapshot = writeJson(inputSnapshot(job, version, evidence, gates, profile));
         report.engine = ENGINE;
-        report.engineVersion = ENGINE_VERSION;
+        report.engineVersion = matchRuleProperties.getVersion();
         // 人工复核开关关闭时直接放行：报告不再进入管理端待复核队列
         report.reviewStatus = systemSettingsService.manualReviewEnabled() ? "PENDING" : "REVIEWED";
         matchReportMapper.insert(report);
@@ -254,7 +257,8 @@ public class MatchService {
             ObjectNode row = (ObjectNode) item;
             String rowContent = row.path("content").asText("");
             row.put("soft", RequirementSupport.isSoft(rowContent));
-            row.put("weight", RequirementSupport.scoringWeight(rowContent, row.path("weight").asInt(1)));
+            row.put("weight", RequirementSupport.scoringWeight(rowContent,
+                    row.path("weight").asInt(1), matchRuleProperties.getSoftWeight()));
         }
         ObjectNode target = findRequirementItem(items, requirementId);
         if (target == null) {
@@ -693,10 +697,10 @@ public class MatchService {
     }
 
     /**
-     * 单条要求判断：先看是否属于硬门槛，否则按关键词和标签做证据匹配。
+     * 单条要求判断：硬门槛优先；其余要求通过能力字典匹配简历证据。
      */
-    private RequirementResult judgeRequirement(RequirementEntity requirement, List<EvidenceItem> evidence,
-            List<GateResult> gates) {
+    private RequirementResult judgeRequirement(RequirementEntity requirement, List<GateResult> gates,
+            CapabilityMatchEngine.RequirementMatch capabilityMatch) {
         GateResult gate = gateFor(requirement, gates);
         if (gate != null) {
             // 硬门槛的“接近”在覆盖度里对应“部分覆盖”，不能直接写 NEAR。
@@ -710,30 +714,23 @@ public class MatchService {
                     gate.note());
         }
 
-        Match match = bestMatch(safe(requirement.content), evidence);
-        if (match.keywords().isEmpty()) {
+        if (capabilityMatch == null || !capabilityMatch.mapped()) {
             return new RequirementResult(requirement.id, safe(requirement.content), safeType(requirement.reqType),
                     weightOf(requirement), "UNKNOWN", null, null,
-                    "这条要求缺少可检索关键词，需要人工确认");
+                    "未能把这条要求映射到能力字典，需要人工确认");
         }
 
-        double ratio = (double) match.hits().size() / match.keywords().size();
-        if (match.tagHit() && ratio < 0.6) {
-            ratio = 0.6;
-        }
         String judgement;
-        if (ratio >= 0.6) {
+        if (capabilityMatch.ratio() >= matchRuleProperties.getMetThreshold()) {
             judgement = "MET";
-        } else if (ratio > 0) {
+        } else if (capabilityMatch.ratio() > 0) {
             judgement = "PARTIAL";
         } else {
             judgement = "MISSING";
         }
-        String evidenceId = match.item() == null ? null : match.item().id();
-        String evidenceTitle = match.item() == null ? null : match.item().title();
         return new RequirementResult(requirement.id, safe(requirement.content), safeType(requirement.reqType),
-                weightOf(requirement), judgement, evidenceId, evidenceTitle,
-                reason(judgement, match));
+                weightOf(requirement), judgement, capabilityMatch.evidenceItemId(),
+                capabilityMatch.evidenceTitle(), capabilityReason(judgement, capabilityMatch));
     }
 
     private GateResult gateFor(RequirementEntity requirement, List<GateResult> gates) {
@@ -753,86 +750,31 @@ public class MatchService {
         return null;
     }
 
-    private Match bestMatch(String content, List<EvidenceItem> items) {
-        Set<String> keywords = keywords(content, items);
-        if (keywords.isEmpty()) {
-            return new Match(null, List.of(), keywords, false);
-        }
-        String requirementLower = content.toLowerCase(Locale.ROOT);
-        Match best = new Match(null, List.of(), keywords, false);
-        int bestScore = 0;
-        for (EvidenceItem item : items) {
-            String text = item.searchText();
-            List<String> hits = new ArrayList<>();
-            for (String keyword : keywords) {
-                if (text.contains(keyword)) {
-                    hits.add(keyword);
-                }
-            }
-            boolean tagHit = item.tags().stream()
-                    .anyMatch(tag -> tag.length() >= 2 && requirementLower.contains(tag.toLowerCase(Locale.ROOT)));
-            int score = hits.size() * 10 + (tagHit ? 5 : 0);
-            if (score > bestScore) {
-                bestScore = score;
-                best = new Match(item, hits, keywords, tagHit);
-            }
-        }
-        return best;
-    }
-
-    /**
-     * 关键词 = 已知技能词 + 英文技术词 + 能力库标签。
-     */
-    private Set<String> keywords(String content, List<EvidenceItem> items) {
-        Set<String> result = new LinkedHashSet<>();
-        String lower = content.toLowerCase(Locale.ROOT);
-        for (String keyword : KNOWN_KEYWORDS) {
-            if (lower.contains(keyword.toLowerCase(Locale.ROOT))) {
-                result.add(keyword.toLowerCase(Locale.ROOT));
-            }
-        }
-        Matcher matcher = TOKEN_PATTERN.matcher(content);
-        while (matcher.find()) {
-            String token = matcher.group().toLowerCase(Locale.ROOT);
-            if (token.length() >= 2 && !STOP_WORDS.contains(token)) {
-                result.add(token);
-            }
-        }
-        for (EvidenceItem item : items) {
-            for (String tag : item.tags()) {
-                String value = tag.trim().toLowerCase(Locale.ROOT);
-                if (value.length() >= 2 && lower.contains(value)) {
-                    result.add(value);
-                }
-            }
-        }
-        return result;
-    }
-
-    private String reason(String judgement, Match match) {
+    private String capabilityReason(String judgement, CapabilityMatchEngine.RequirementMatch match) {
         if ("MET".equals(judgement)) {
-            return "命中「" + join(match.hits()) + "」" + evidenceSuffix(match.item());
+            return (match.alternative() ? "满足任一能力：" : "命中能力：")
+                    + join(match.matchedNames()) + evidenceSuffix(match);
         }
         if ("PARTIAL".equals(judgement)) {
-            List<String> missing = match.keywords().stream().filter(keyword -> !match.hits().contains(keyword))
-                    .toList();
-            return "只覆盖「" + join(match.hits()) + "」" + evidenceSuffix(match.item())
-                    + (missing.isEmpty() ? "" : "，还缺「" + join(missing) + "」");
+            return "命中能力：" + join(match.matchedNames()) + "，还缺：" + join(match.missingNames())
+                    + evidenceSuffix(match);
         }
         if ("MISSING".equals(judgement)) {
-            return "能力库中没有找到与该要求相关的证据";
+            return (match.alternative() ? "能力库中没有找到任一匹配能力：" : "能力库中没有找到「")
+                    + join(match.requiredNames()) + (match.alternative() ? "" : "」的证据");
         }
-        return "这条要求缺少可检索关键词，需要人工确认";
+        return "未能把这条要求映射到能力字典，需要人工确认";
     }
 
-    private String evidenceSuffix(EvidenceItem item) {
-        return item == null ? "" : "，引用能力「" + safe(item.title()) + "」";
+    private String evidenceSuffix(CapabilityMatchEngine.RequirementMatch match) {
+        return match.evidenceTitle() == null || match.evidenceTitle().isBlank()
+                ? "" : "，引用能力「" + safe(match.evidenceTitle()) + "」";
     }
 
     private BigDecimal coverageFactor(String judgement) {
         return switch (judgement) {
             case "MET" -> BigDecimal.ONE;
-            case "PARTIAL" -> new BigDecimal("0.5");
+            case "PARTIAL" -> BigDecimal.valueOf(matchRuleProperties.getPartialFactor());
             default -> BigDecimal.ZERO;
         };
     }
@@ -845,7 +787,7 @@ public class MatchService {
         for (GateResult gate : gates) {
             sum = sum.add(switch (gate.judgement()) {
                 case "MET" -> BigDecimal.ONE;
-                case "NEAR" -> new BigDecimal("0.5");
+                case "NEAR" -> BigDecimal.valueOf(matchRuleProperties.getGateNearFactor());
                 default -> BigDecimal.ZERO;
             });
         }
@@ -943,8 +885,8 @@ public class MatchService {
         BigDecimal ratio = totalWeight.signum() == 0 ? BigDecimal.ZERO
                 : weighted.divide(totalWeight, 4, RoundingMode.HALF_UP);
         BigDecimal gate = gateScore == null ? BigDecimal.ONE : gateScore;
-        BigDecimal raw = ratio.multiply(BigDecimal.valueOf(70))
-                .add(gate.multiply(BigDecimal.valueOf(30)));
+        BigDecimal raw = ratio.multiply(BigDecimal.valueOf(matchRuleProperties.getCoverageWeight()))
+                .add(gate.multiply(BigDecimal.valueOf(matchRuleProperties.getGateWeight())));
         int rawScore = raw.setScale(0, RoundingMode.HALF_UP).intValue();
         int score = Math.min(rawScore, capScore == null ? 100 : capScore);
         boolean capped = capScore != null && rawScore > capScore;
@@ -962,7 +904,8 @@ public class MatchService {
         snapshot.put("job_version", job.version == null ? 1 : job.version);
         snapshot.put("resume_version", Long.toString(version.id));
         snapshot.put("resume_item_ids", evidence.stream().map(EvidenceItem::id).toList());
-        snapshot.put("gate_rules_version", ENGINE_VERSION);
+        snapshot.put("gate_rules_version", matchRuleProperties.getVersion());
+        snapshot.put("capability_alias_version", capabilityMatchEngine.aliasVersion());
 
         Map<String, Object> profileSnapshot = new LinkedHashMap<>();
         profileSnapshot.put("years_experience", profile == null ? null : profile.yearsExperience);
@@ -1003,12 +946,13 @@ public class MatchService {
                 });
         JsonNode input = readTree(report.inputSnapshot);
         MatchReportVO.InputSnapshot snapshot = input == null
-                ? new MatchReportVO.InputSnapshot(1, null, List.of(), ENGINE_VERSION, null)
+                ? new MatchReportVO.InputSnapshot(1, null, List.of(),
+                        matchRuleProperties.getVersion(), null)
                 : new MatchReportVO.InputSnapshot(
                         input.path("job_version").asInt(1),
                         textOrNull(input, "resume_version"),
                         readStringArray(input.get("resume_item_ids")),
-                        input.path("gate_rules_version").asText(ENGINE_VERSION),
+                        input.path("gate_rules_version").asText(matchRuleProperties.getVersion()),
                         readProfile(input.get("profile")));
         MatchReportVO.Gate gate = new MatchReportVO.Gate(report.gateScore,
                 input == null ? List.of() : readGateItems(input.get("gate_items")));
@@ -1160,7 +1104,8 @@ public class MatchService {
 
     /** 计分权重：软性/主观要求按最低权重 1 计算，其余沿用解析出的权重。 */
     private int weightOf(RequirementEntity requirement) {
-        return RequirementSupport.scoringWeight(requirement.content, requirement.weight);
+        return RequirementSupport.scoringWeight(requirement.content, requirement.weight,
+                matchRuleProperties.getSoftWeight());
     }
 
     private String safe(String value) {
@@ -1219,9 +1164,6 @@ public class MatchService {
         private String safe(String value) {
             return value == null ? "" : value;
         }
-    }
-
-    private record Match(EvidenceItem item, List<String> hits, Set<String> keywords, boolean tagHit) {
     }
 
     private record GateResult(String type, String judgement, String note, Long requirementId,

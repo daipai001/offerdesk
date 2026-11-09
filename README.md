@@ -184,6 +184,23 @@ npm run dev
 - 用户端：`http://127.0.0.1:8080/v3/api-docs/user`
 - 管理端：`http://127.0.0.1:8080/v3/api-docs/admin`
 
+## 匹配引擎
+
+岗位匹配报告不是简单文本包含，而是“能力字典 + 可配置规则”：
+
+- `backend/src/main/java/com/offerdesk/user/service/MatchService.java`
+  - 负责城市、学历、经验、语言、薪资、岗位族、职级等硬门槛/偏好门槛
+  - 负责覆盖率、门槛分、封顶分和最终分数
+- `backend/src/main/java/com/offerdesk/user/service/CapabilityMatchEngine.java`
+  - 把 JD 要求项和简历证据都映射到 `capability_taxonomy`
+  - 只比较能力交集，不再用写死的关键词表
+  - 支持 `Java` 与 `JavaScript` 的边界、`K8s/Kubernetes` 等别名、`至少一门语言（Java/Python）` 的 OR 语义
+- 能力/别名数据：`capability_taxonomy`、`capability_aliases`，可在管理端岗位能力库维护；初始补充见 `docs/migrations/manual/seed-match-aliases.sql`
+- 评分参数：`offerdesk.match.*`（或 `MATCH_*` 环境变量），包括覆盖/门槛权重、MET 阈值、PARTIAL 折算、封顶分、软性要求权重
+- 报告会保存 `engine_version` 和 `capability_alias_version`，便于回溯当时使用的规则和能力字典
+
+当前仍是可解释的规则引擎，不是语义向量或大模型打分。同义词、否定表达、长句拆解仍需要持续补别名；学历/语言/年限等硬门槛仍按确定性规则处理。后续如果要做语义匹配，应先用一批真实 JD/简历做离线评测，再引入 embedding 召回或模型重排，不能直接让 AI 改最终分数。
+
 ## 生产配置
 
 不要把生产密钥写进仓库。使用环境变量（参考根目录 `.env.example`），至少设置：

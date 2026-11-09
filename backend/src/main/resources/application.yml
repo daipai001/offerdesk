@@ -34,6 +34,24 @@ mybatis:
     map-underscore-to-camel-case: true
 
 offerdesk:
+  match:
+    # 匹配引擎版本写入报告，规则变更时递增，便于回溯
+    version: ${MATCH_RULE_VERSION:match-capability-v2}
+    # 覆盖度 / 门槛分权重，合计 100
+    coverage-weight: ${MATCH_COVERAGE_WEIGHT:70}
+    gate-weight: ${MATCH_GATE_WEIGHT:30}
+    # 门槛分内部：硬门槛占比，其余为偏好（薪资/岗位族/职级）
+    hard-gate-weight: ${MATCH_HARD_GATE_WEIGHT:75}
+    # 能力覆盖率达到该比例才算 MET
+    met-threshold: ${MATCH_MET_THRESHOLD:0.6}
+    # PARTIAL 覆盖折算系数、硬门槛 NEAR 折算系数
+    partial-factor: ${MATCH_PARTIAL_FACTOR:0.5}
+    gate-near-factor: ${MATCH_GATE_NEAR_FACTOR:0.5}
+    # 硬门槛 FAIL / NEAR 的分数封顶
+    gate-fail-cap: ${MATCH_GATE_FAIL_CAP:60}
+    gate-near-cap: ${MATCH_GATE_NEAR_CAP:75}
+    # 软性要求（沟通、自驱等）的计分权重
+    soft-weight: ${MATCH_SOFT_WEIGHT:1}
   jwt:
     # 必须通过环境变量注入，长度至少 32 字节；本地开发在 config/application-local.yml 中配置
     secret: ${JWT_SECRET:}

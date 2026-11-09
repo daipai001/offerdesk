@@ -1,6 +1,7 @@
 package com.offerdesk.user.service;
 
 import com.offerdesk.user.entity.CapabilityAliasEntity;
+import com.offerdesk.user.entity.CapabilityEntity;
 import com.offerdesk.user.entity.CareerTitleClusterEntity;
 import com.offerdesk.user.entity.JobEntity;
 import com.offerdesk.user.entity.JobMarketSampleRow;
@@ -163,6 +164,20 @@ public class CareerMarketService {
             result.add(matched);
         }
         return result;
+    }
+
+    /** 能力字典 id → code/name，供匹配解释和报告快照使用。 */
+    public Map<Long, CapabilityEntity> capabilityCatalog() {
+        Map<Long, CapabilityEntity> result = new LinkedHashMap<>();
+        for (CapabilityEntity capability : careerMarketMapper.listCapabilityCatalog()) {
+            result.put(capability.id, capability);
+        }
+        return result;
+    }
+
+    /** 能力别名版本，写入匹配报告快照，便于回溯当时的字典。 */
+    public String aliasVersion() {
+        return careerMarketMapper.aliasVersion();
     }
 
     private IngestResult ingest(long jobId) {

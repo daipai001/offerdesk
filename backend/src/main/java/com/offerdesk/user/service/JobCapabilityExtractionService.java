@@ -48,7 +48,7 @@ public class JobCapabilityExtractionService {
             BigDecimal confidence = requirement.confidence == null
                     ? BigDecimal.valueOf(0.80) : requirement.confidence;
             List<Long> hits = new ArrayList<>(matches.get(i).keySet());
-            if (hits.size() > 1 && isAlternative(requirement.content)) {
+            if (hits.size() > 1 && RequirementSupport.isAlternative(requirement.content)) {
                 importance = 1;
             }
             for (Long capabilityId : hits) {
