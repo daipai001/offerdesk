@@ -19,7 +19,7 @@ import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.paging.CursorCodec;
 import com.offerdesk.user.mapper.UserMapper;
-import com.offerdesk.user.service.ExportRequestedEvent;
+import com.offerdesk.user.event.ExportRequestedEvent;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;

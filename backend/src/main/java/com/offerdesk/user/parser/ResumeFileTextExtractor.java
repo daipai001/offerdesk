@@ -1,4 +1,4 @@
-package com.offerdesk.user.service;
+package com.offerdesk.user.parser;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;

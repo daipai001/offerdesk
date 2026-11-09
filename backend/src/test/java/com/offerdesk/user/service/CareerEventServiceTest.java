@@ -1,15 +1,8 @@
 package com.offerdesk.user.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.web.RequestContext;
 import com.offerdesk.user.dto.CareerEventRequest;
-
 import com.offerdesk.user.entity.CareerEventEntity;
 import com.offerdesk.user.entity.JobEntity;
 import com.offerdesk.user.mapper.CareerEventMapper;
@@ -17,11 +10,16 @@ import com.offerdesk.user.mapper.CareerMarketMapper;
 import com.offerdesk.user.mapper.JobMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /** 漏斗事件：事件类型校验、岗位归属校验和方向自动补齐。 */
 @ExtendWith(MockitoExtension.class)

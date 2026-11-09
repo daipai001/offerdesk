@@ -1,9 +1,9 @@
 package com.offerdesk.user.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
 import com.offerdesk.user.entity.JobEntity;
 import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** 推荐岗位标签：只给出下一步动作，不重新计算匹配分。 */
 class CareerJobRecommendationServiceTest {

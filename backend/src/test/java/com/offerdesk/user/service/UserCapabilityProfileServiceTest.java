@@ -1,10 +1,5 @@
 package com.offerdesk.user.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
-
 import com.offerdesk.user.entity.CapabilityEntity;
 import com.offerdesk.user.entity.ResumeEntity;
 import com.offerdesk.user.entity.ResumeItemEntity;
@@ -15,12 +10,17 @@ import com.offerdesk.user.vo.UserCapabilityProfileVO;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
+import org.junit.jupiter.api.Test;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mock;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 /** 简历能力画像：按条目去重、项目指标提升证据等级。 */
 @ExtendWith(MockitoExtension.class)

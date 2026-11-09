@@ -9,6 +9,7 @@ import com.offerdesk.common.web.RequestContext;
 import com.offerdesk.user.dto.UserProfileUpdateRequest;
 import com.offerdesk.user.entity.UserProfileEntity;
 import com.offerdesk.user.mapper.UserProfileMapper;
+import com.offerdesk.user.support.JobFamilySupport;
 import com.offerdesk.user.vo.UserProfileVO;
 import java.math.BigDecimal;
 import java.math.RoundingMode;

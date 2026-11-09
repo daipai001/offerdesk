@@ -14,7 +14,7 @@ import com.offerdesk.user.mapper.ApplicationMapper;
 import com.offerdesk.user.mapper.ResumeMapper;
 import com.offerdesk.user.mapper.UserMapper;
 import com.offerdesk.user.service.AccountService;
-import com.offerdesk.user.service.AvatarStorage;
+import com.offerdesk.user.storage.AvatarStorage;
 import com.offerdesk.user.service.ReminderService;
 import com.offerdesk.user.vo.DeletionStatusVO;
 import com.offerdesk.user.vo.MeResponse;

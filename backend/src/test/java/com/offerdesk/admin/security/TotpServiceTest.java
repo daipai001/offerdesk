@@ -1,10 +1,10 @@
 package com.offerdesk.admin.security;
 
+import org.junit.jupiter.api.Test;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import org.junit.jupiter.api.Test;
 
 /**
  * TOTP 正确性用 RFC 6238 官方测试向量校验（SHA1 密钥 + 6 位截断）。

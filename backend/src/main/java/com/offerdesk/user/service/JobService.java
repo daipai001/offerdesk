@@ -5,6 +5,7 @@ import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.paging.CursorCodec;
 import com.offerdesk.common.paging.CursorPage;
 import com.offerdesk.common.web.RequestContext;
+import com.offerdesk.user.ai.AiUnavailableException;
 import com.offerdesk.user.dto.CreateApplicationRequest;
 import com.offerdesk.user.dto.CreateJobRequest;
 import com.offerdesk.user.dto.JobAbandonRequest;
@@ -17,12 +18,13 @@ import com.offerdesk.user.dto.RequirementOpsRequest;
 import com.offerdesk.user.entity.JobEntity;
 import com.offerdesk.user.entity.MatchReportEntity;
 import com.offerdesk.user.entity.RequirementEntity;
-import com.offerdesk.user.mapper.JobMapper;
 import com.offerdesk.user.mapper.AnalyzerLogMapper;
+import com.offerdesk.user.mapper.JobMapper;
 import com.offerdesk.user.mapper.MatchReportMapper;
 import com.offerdesk.user.mapper.RequirementMapper;
-import com.offerdesk.user.vo.JobCreatedResponse;
+import com.offerdesk.user.support.RequirementSupport;
 import com.offerdesk.user.vo.JobCapabilityVO;
+import com.offerdesk.user.vo.JobCreatedResponse;
 import com.offerdesk.user.vo.JobDecisionResponse;
 import com.offerdesk.user.vo.JobDetailVO;
 import com.offerdesk.user.vo.JobSummary;
@@ -34,11 +36,11 @@ import com.offerdesk.user.vo.RequirementVO;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.format.DateTimeParseException;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -50,9 +52,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+
 /**
  * 岗位业务服务：录入、解析、详情、人工修正与要求项维护。
  */

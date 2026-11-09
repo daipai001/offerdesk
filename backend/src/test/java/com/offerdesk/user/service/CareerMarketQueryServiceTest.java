@@ -1,9 +1,5 @@
 package com.offerdesk.user.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.when;
-
 import com.offerdesk.user.entity.CareerCapabilityStatRow;
 import com.offerdesk.user.entity.CareerTitleClusterEntity;
 import com.offerdesk.user.mapper.CareerMarketMapper;
@@ -12,10 +8,14 @@ import com.offerdesk.user.vo.CareerCapabilityStat;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
+import org.junit.jupiter.api.Test;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 
 /** 公共岗位能力读取：按标题簇 → 方向 → 职业大类 → 基线逐级兜底。 */
 @ExtendWith(MockitoExtension.class)

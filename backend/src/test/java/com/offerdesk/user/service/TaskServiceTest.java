@@ -1,8 +1,5 @@
 package com.offerdesk.user.service;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.when;
-
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.web.RequestContext;
 import com.offerdesk.user.dto.TaskUpdateRequest;
@@ -10,10 +7,13 @@ import com.offerdesk.user.entity.TaskEntity;
 import com.offerdesk.user.mapper.TaskMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
+import org.junit.jupiter.api.Test;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mock;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TaskServiceTest {

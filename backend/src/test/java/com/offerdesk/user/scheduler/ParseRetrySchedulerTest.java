@@ -1,4 +1,16 @@
-package com.offerdesk.user.service;
+package com.offerdesk.user.scheduler;
+
+import com.offerdesk.user.entity.JobEntity;
+import com.offerdesk.user.mapper.JobMapper;
+import com.offerdesk.user.service.JobService;
+import com.offerdesk.user.service.SystemSettingsService;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.Test;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mock;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -7,16 +19,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-
-import com.offerdesk.user.entity.JobEntity;
-import com.offerdesk.user.mapper.JobMapper;
-import java.time.LocalDateTime;
-import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * 解析失败自动重试：开关关闭时整轮不跑；开启时按候选逐个复用管理端重试逻辑。

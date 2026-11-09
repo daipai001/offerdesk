@@ -1,8 +1,8 @@
-package com.offerdesk.user.service;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
+package com.offerdesk.user.support;
 
 import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class CitySupportTest {
 

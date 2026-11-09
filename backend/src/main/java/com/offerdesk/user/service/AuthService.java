@@ -2,8 +2,9 @@ package com.offerdesk.user.service;
 
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
-import com.offerdesk.user.mapper.UserMapper;
 import com.offerdesk.user.entity.UserEntity;
+import com.offerdesk.user.integration.wechat.WeChatClient;
+import com.offerdesk.user.mapper.UserMapper;
 import com.offerdesk.user.security.JwtService;
 import com.offerdesk.user.vo.WechatProfilePreviewVO;
 import java.util.Arrays;
@@ -11,6 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+
 /**
  * 微信登录服务：换取身份、创建用户并更新协议版本。
  */

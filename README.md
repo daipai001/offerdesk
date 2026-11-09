@@ -7,8 +7,18 @@ OfferDesk 求职投递作战台：Spring Boot 3 + MySQL 8 + Redis 后端，微�
 - `backend/`：Java 21 / Spring Boot 后端。`com.offerdesk` 下按端分包：
   - `common/`：两端共用（统一响应、异常、分页、限流、请求上下文）
   - `config/`：应用级配置（`OpenApiConfig` 声明两份契约的 group）
-  - `user/`：用户端，内含 `controller · service · mapper · entity · dto · vo · security · config`
-  - `admin/`：管理端，与 `user/` 同构（`security/` 里是独立令牌与拦截器）
+  - `user/`：用户端，按职责分包：
+    - `controller · service`：接口层和业务编排
+    - `ai`：AI / 视觉模型客户端和 AI 不可用异常
+    - `match`：能力匹配引擎
+    - `storage`：头像文件存储适配
+    - `parser`：简历文本提取和解析
+    - `event`：导出事件和异步监听
+    - `scheduler`：提醒、解析重试、注销清理等定时任务
+    - `support`：城市、岗位族、要求项等无状态规则
+    - `integration/wechat`：微信接口客户端
+    - `mapper · entity · dto · vo · security · config`：数据访问、模型、传输对象和安全/配置
+  - `admin/`：管理端，与 `user/` 保持同样的 controller/service/mapper/entity/dto/vo/security/config 分层，独立管理端令牌
   - 两端共用同一个 Spring 容器与数据源，靠包边界、路径前缀（`/api/v1/**` vs `/admin/**`）和独立令牌隔离，不拆服务
 - `frontend/`：前端工程总目录，两端前端平级放在这里
   - `frontend/user-xcx/`：原生微信小程序（用户端）

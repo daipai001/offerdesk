@@ -1,15 +1,15 @@
 package com.offerdesk.user.service;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-
 import com.offerdesk.user.entity.CapabilityAliasEntity;
 import com.offerdesk.user.mapper.CareerMarketMapper;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class CareerMarketServiceMatchTest {
 

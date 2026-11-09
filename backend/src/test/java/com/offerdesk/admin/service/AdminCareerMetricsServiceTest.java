@@ -1,8 +1,5 @@
 package com.offerdesk.admin.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.when;
-
 import com.offerdesk.admin.entity.CareerEventCountRow;
 import com.offerdesk.admin.entity.CareerEventDailyRow;
 import com.offerdesk.admin.entity.CareerEventDirectionRow;
@@ -17,10 +14,13 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
+import org.junit.jupiter.api.Test;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
 
 /** 漏斗聚合：事件计数、转化率和方向明细。 */
 @ExtendWith(MockitoExtension.class)

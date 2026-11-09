@@ -1,4 +1,4 @@
-package com.offerdesk.user.service;
+package com.offerdesk.user.ai;
 
 /**
  * AI 未配置、调用失败或输出不可解析时抛出。

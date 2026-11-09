@@ -1,4 +1,4 @@
-package com.offerdesk.user.service;
+package com.offerdesk.user.event;
 
 /**
  * 导出任务创建后的异步事件。事件只携带任务标识和生成参数，

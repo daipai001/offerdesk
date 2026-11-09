@@ -1,15 +1,16 @@
-package com.offerdesk.user.service;
+package com.offerdesk.user.match;
+
+import com.offerdesk.user.entity.CapabilityEntity;
+import com.offerdesk.user.entity.RequirementEntity;
+import com.offerdesk.user.service.CareerMarketService;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-
-import com.offerdesk.user.entity.CapabilityEntity;
-import com.offerdesk.user.entity.RequirementEntity;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 class CapabilityMatchEngineTest {
 

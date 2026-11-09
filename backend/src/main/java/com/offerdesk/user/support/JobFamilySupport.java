@@ -1,4 +1,4 @@
-package com.offerdesk.user.service;
+package com.offerdesk.user.support;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;

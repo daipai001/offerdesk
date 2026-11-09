@@ -1,4 +1,4 @@
-package com.offerdesk.user.service;
+package com.offerdesk.user.integration.wechat;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;

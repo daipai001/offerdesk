@@ -1,5 +1,7 @@
-package com.offerdesk.user.service;
+package com.offerdesk.user.scheduler;
 
+import com.offerdesk.user.service.PurgeService;
+import com.offerdesk.user.service.SystemSettingsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;

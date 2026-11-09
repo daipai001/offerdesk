@@ -5,6 +5,7 @@ import com.offerdesk.user.entity.JobCapabilityExtractionEntity;
 import com.offerdesk.user.entity.RequirementEntity;
 import com.offerdesk.user.mapper.JobCapabilityExtractionMapper;
 import com.offerdesk.user.mapper.RequirementMapper;
+import com.offerdesk.user.support.RequirementSupport;
 import com.offerdesk.user.vo.JobCapabilityVO;
 import java.math.BigDecimal;
 import java.util.ArrayList;

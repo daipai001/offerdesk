@@ -1,7 +1,9 @@
-package com.offerdesk.user.service;
+package com.offerdesk.user.scheduler;
 
 import com.offerdesk.user.entity.JobEntity;
 import com.offerdesk.user.mapper.JobMapper;
+import com.offerdesk.user.service.JobService;
+import com.offerdesk.user.service.SystemSettingsService;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;

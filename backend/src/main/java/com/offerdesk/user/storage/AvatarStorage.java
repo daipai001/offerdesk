@@ -1,4 +1,4 @@
-package com.offerdesk.user.service;
+package com.offerdesk.user.storage;
 
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;

@@ -1,10 +1,5 @@
 package com.offerdesk.user.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.when;
-
 import com.offerdesk.user.entity.CareerDirectionRow;
 import com.offerdesk.user.mapper.CareerMarketMapper;
 import com.offerdesk.user.vo.CareerCapabilitySet;
@@ -14,10 +9,15 @@ import com.offerdesk.user.vo.CareerDirectionTreeVO;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
+import org.junit.jupiter.api.Test;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 
 /** 用户端方向目录与标签：不泄露样本量，且核心/重要映射成中文标签。 */
 @ExtendWith(MockitoExtension.class)

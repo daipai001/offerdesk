@@ -1,4 +1,4 @@
-package com.offerdesk.user.service;
+package com.offerdesk.user.support;
 
 import java.util.List;
 import java.util.Locale;

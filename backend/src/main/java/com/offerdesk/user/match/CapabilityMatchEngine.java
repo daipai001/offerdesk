@@ -1,7 +1,9 @@
-package com.offerdesk.user.service;
+package com.offerdesk.user.match;
 
 import com.offerdesk.user.entity.CapabilityEntity;
 import com.offerdesk.user.entity.RequirementEntity;
+import com.offerdesk.user.service.CareerMarketService;
+import com.offerdesk.user.support.RequirementSupport;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
