@@ -2,8 +2,13 @@
 
 ## 规则
 
-- 迁移文件按文件名排序执行，只能追加，不要修改已经执行过的文件。
-- 新环境先执行基础 schema，再执行本目录的增量迁移：
+- 迁移文件默认按文件名排序执行，只能追加，不要修改已经执行过的文件。
+- 新环境推荐直接用一键脚本，它会建库、执行基础 schema、补跑全部增量迁移，并在新库灌入职业方向/能力基线：
+  - Windows：`deploy/init-db.ps1`（`-SkipCareerSeed` 可跳过基线）
+  - Linux / macOS：`deploy/init-db.sh`（`SEED_CAREER=false` 可跳过基线）
+  - Docker：`docker compose` 的 `db-init` 服务
+  脚本固定了多简历三件套的执行顺序，并会剥离历史迁移里的 `USE offerdesk;`，支持自定义库名。
+- 手工执行时顺序为：
   1. `docs/schema-v1.8(1).sql`
   2. `docs/schema-v1.9-admin.sql`
   3. `backend/scripts/migrate.ps1`

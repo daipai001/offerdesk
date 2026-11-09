@@ -19,6 +19,7 @@ OfferDesk 求职投递作战台：Spring Boot 3 + MySQL 8 + Redis 后端，微�
 - `docs/contracts/`：接口契约快照（由 `docs/tools/export-api-contract.ps1` 从 `/v3/api-docs/user` 与 `/v3/api-docs/admin` 两个 group 生成）
 - `docs/tools/`：文档与契约工具链（契约导出、接口文档自动生成、Word 正文对照与定点修订、操作手册按内容源重建）
 - `docs/planned/`：规划与设计稿（管理端契约 1.9.5、规则快照与管理员写接口设计稿）
+- `deploy/`：Dockerfile、Docker Compose 辅助脚本、Nginx 配置、数据库初始化和服务器发布脚本
 
 ## 环境要求
 
@@ -28,11 +29,57 @@ OfferDesk 求职投递作战台：Spring Boot 3 + MySQL 8 + Redis 后端，微�
 - Redis 6+
 - 微信开发者工具（前端）
 
+## Docker 一键启动
+
+适合把项目整体交给别人本地运行，或部署到一台演示机。需要 Docker Desktop / Docker Engine + Compose v2。
+
+Windows PowerShell：
+
+```powershell
+.\deploy\docker-up.ps1
+```
+
+如果提示「禁止运行脚本」，先在当前窗口执行 `Set-ExecutionPolicy -Scope Process Bypass`。
+
+Linux / macOS：
+
+```bash
+bash deploy/docker-up.sh
+```
+
+脚本会自动生成 `.env`（随机 MySQL 密码、JWT 密钥），然后执行 `docker compose up -d --build`。启动后：
+
+- 管理端：<http://localhost:8081>
+- 后端 API：<http://localhost:8080>
+- 健康检查：<http://localhost:8080/api/v1/health>
+
+MySQL 默认只映射到本机 `127.0.0.1:13306`，避免和本机已有的 3306 冲突；端口可在 `.env` 中调整。
+
+`db-init` 容器会自动建库、执行基础 schema 和全部增量迁移；迁移失败时后端不会启动。首次启动后还没有管理员账号，按 `docs/deployment.md` 的 Docker 章节执行一次 bootstrap SQL。
+
+手动启动、常用命令和首次管理员步骤见 `docs/deployment.md`。
+
 ## 本地启动
 
 ### 1. 数据库
 
-新数据库依次执行：
+新数据库可以一键初始化（Windows PowerShell）：
+
+```powershell
+.\deploy\init-db.ps1 -Mysql 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe' -Password '你的root密码'
+```
+
+如果提示「禁止运行脚本」，先在当前窗口执行 `Set-ExecutionPolicy -Scope Process Bypass`。
+
+Linux / macOS：
+
+```bash
+MYSQL_ROOT_PASSWORD='你的root密码' MYSQL_HOST=127.0.0.1 SCHEMA_DIR=docs bash deploy/init-db.sh
+```
+
+脚本会建库、执行基础 schema，并按 `schema_migrations` 补跑全部增量迁移，可重复执行。新库会自动灌入职业方向/能力基线，已有库不会重复覆盖；不需要时 PowerShell 加 `-SkipCareerSeed`，bash 设置 `SEED_CAREER=false`。
+
+也可以手工依次执行：
 
 ```powershell
 # 如果 mysql 不在 PATH，先指定完整路径

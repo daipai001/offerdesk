@@ -1,11 +1,103 @@
-# CI / CD
+# 部署与 CI / CD
 
-项目使用 GitHub Actions：
+项目提供两种部署方式：
+
+- **Docker Compose**：本地、演示机或单机部署，一键启动 MySQL / Redis / 后端 / 管理端；
+- **GitHub Actions + SSH**：生产服务器发布，CI 通过后自动发布。
+
+GitHub Actions 工作流：
 
 - `.github/workflows/ci.yml`：持续集成，只读代码、测试和构建，不部署；
 - `.github/workflows/cd.yml`：持续部署，测试通过后打包，通过 SSH 发布到生产服务器。
 
-## 一、CI 做什么
+## 一、Docker 快速启动
+
+适合把整套项目交给别人本地跑起来，或用于一台独立演示机。
+
+### 一键启动
+
+Windows PowerShell：
+
+```powershell
+.\deploy\docker-up.ps1
+```
+
+如果提示「禁止运行脚本」，先在当前窗口执行 `Set-ExecutionPolicy -Scope Process Bypass`。
+
+Linux / macOS：
+
+```bash
+bash deploy/docker-up.sh
+```
+
+脚本会：
+
+- 从 `.env.docker.example` 生成 `.env`；
+- 随机生成 MySQL 密码、数据库密码、JWT / 管理端 JWT 密钥；
+- 执行 `docker compose up -d --build`；
+- 启动 MySQL、Redis、后端、管理端。
+
+启动后：
+
+```text
+管理端：http://localhost:8081
+后端 API：http://localhost:8080
+健康检查：http://localhost:8080/api/v1/health
+MySQL（仅本机调试）：127.0.0.1:13306
+```
+
+端口可在 `.env` 中用 `ADMIN_HOST_PORT` / `BACKEND_HOST_PORT` / `MYSQL_HOST_PORT` 修改；默认把 MySQL 放在 13306，避免和本机已有的 3306 冲突。
+
+`db-init` 容器会自动执行基础 schema 和全部增量迁移，并在新库灌入职业方向/能力基线；迁移失败时后端不会启动。
+
+### 手动启动
+
+```bash
+cp .env.docker.example .env
+# 编辑 .env：替换 __MYSQL_ROOT_PASSWORD__、__DB_PASSWORD__、
+# __JWT_SECRET__、__ADMIN_JWT_SECRET__，不要保留示例占位符
+docker compose up -d --build
+```
+
+首次启动后，数据库还没有管理员账号，需要执行一次 bootstrap：
+
+```bash
+# 1. 生成 BCrypt 哈希（用 Docker 的 htpasswd，避免额外安装工具）
+HASH=$(docker run --rm httpd:2.4-alpine htpasswd -bnBC 10 "" 'YourPassword' \
+  | tr -d ':\r\n' | sed 's/^\$2y\$/\$2a\$/')
+
+# 2. 写入管理员和 OPS_ADMIN 角色
+#    在 mysql 容器内读取 MYSQL_ROOT_PASSWORD，宿主机不需要再写一遍密码。
+docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" offerdesk' <<SQL
+INSERT INTO admin_users (email, password_hash, display_name, status)
+VALUES ('ops@example.com', '$HASH', '运营管理员', 'ACTIVE');
+INSERT INTO admin_user_roles (admin_id, role_id)
+SELECT a.id, r.id FROM admin_users a JOIN admin_roles r ON r.code = 'OPS_ADMIN'
+WHERE a.email = 'ops@example.com';
+SQL
+```
+
+Windows PowerShell 可用 `deploy/docker-up.ps1` 启动后，在 Git Bash 执行上面的命令，或直接把哈希和 SQL 放进 MySQL 客户端执行。
+
+### 常用命令
+
+```bash
+docker compose ps
+docker compose logs -f backend
+docker compose restart backend
+docker compose down
+docker compose down -v   # 同时删除 MySQL/Redis/文件数据，谨慎
+```
+
+`db-init` 是一次性任务；新增迁移后需要重新执行：
+
+```bash
+docker compose run --rm db-init
+```
+
+Docker Hub 无法访问时，构建会卡在拉取 `mysql` / `maven` / `node` / `nginx` 基础镜像；可以先配置 Docker 镜像加速器，或改用服务器上已缓存的镜像。
+
+## 二、CI 做什么
 
 每次 push / pull request（以及手动触发）运行：
 
@@ -25,7 +117,7 @@
 
 CI 不接触生产环境，也不读取部署密钥。
 
-## 二、CD 做什么
+## 三、CD 做什么
 
 `cd.yml` 由以下事件触发：
 
@@ -64,7 +156,7 @@ DEPLOY_ENABLED=true
 
 配置好 secrets / vars 后再打开它。手动 `workflow_dispatch` 不受该变量限制。
 
-## 三、GitHub 配置
+## 四、GitHub 配置
 
 在 GitHub 仓库的 **Settings → Environments** 创建 `production` 环境，然后配置：
 
@@ -93,7 +185,7 @@ DEPLOY_ENABLED=true
 
 `DEPLOY_SSH_KEY` 只放 Secrets，不要写进仓库。
 
-## 四、服务器一次性准备
+## 五、服务器一次性准备
 
 以下示例假定：
 
@@ -203,7 +295,7 @@ sudo env ... bash /tmp/offerdesk-release-<sha>/remote-deploy-admin.sh
 
 如果不想给部署用户 sudo，可以把两个远程脚本预先安装到服务器，改成由 root 或受控的部署代理执行；workflow 里只调用固定入口。
 
-## 五、发布与回滚
+## 六、发布与回滚
 
 ### 正常发布
 
@@ -243,7 +335,7 @@ sudo systemctl reload nginx
 - 生产首次部署前请先备份数据库。
 - 迁移脚本需要 `mysql` 客户端；如果服务器没有，设置 `DEPLOY_RUN_MIGRATIONS=false`，由 DBA 单独执行迁移。
 
-## 六、本地验证
+## 七、本地验证
 
 ```bash
 # 后端

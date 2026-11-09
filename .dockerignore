@@ -1,0 +1,20 @@
+.git
+.github
+.env
+.env.*
+backend/config/application-local.yml
+backend/config/application-local.example.yml
+backend/target
+frontend/admin-web/node_modules
+frontend/admin-web/dist
+frontend/admin-web/.esbuild-temp
+frontend/user-xcx/node_modules
+docs/backups
+docs/tools
+docs/archive
+# 本地临时副本/解压目录
+/1
+*.docx
+*.log
+*.zip
+*.7z

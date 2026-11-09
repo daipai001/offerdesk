@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Mysql = 'mysql',
     [string]$HostName = '127.0.0.1',
     [int]$Port = 3306,
@@ -41,9 +41,29 @@ function Invoke-MysqlFile([string]$path) {
         Write-Host "[dry-run] apply $path"
         return
     }
-    Get-Content -Raw -Encoding UTF8 $path | & $Mysql @mysqlArgs $Database
-    if ($LASTEXITCODE -ne 0) {
-        throw "Failed to apply $path"
+    # 历史迁移里有一条硬编码 USE offerdesk；初始化脚本支持自定义库名时要剥掉它。
+    # 用文件重定向而不是 PowerShell 管道，避免 Windows 把 UTF-8 中文转成 ?。
+    $content = (Get-Content -Raw -Encoding UTF8 $path) -replace '(?im)^\s*USE\s+offerdesk\s*;\s*$', ''
+    $tempFile = [System.IO.Path]::GetTempFileName()
+    try {
+        [System.IO.File]::WriteAllText($tempFile, $content, (New-Object System.Text.UTF8Encoding($false)))
+        $env:MYSQL_PWD = $Password
+        try {
+            $process = Start-Process -FilePath $Mysql -ArgumentList @(
+                "--host=$HostName",
+                "--port=$Port",
+                "--user=$User",
+                '--default-character-set=utf8mb4',
+                $Database
+            ) -RedirectStandardInput $tempFile -NoNewWindow -Wait -PassThru
+            if ($process.ExitCode -ne 0) {
+                throw "Failed to apply $path (mysql exit $($process.ExitCode))"
+            }
+        } finally {
+            Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
+        }
+    } finally {
+        Remove-Item $tempFile -Force -ErrorAction SilentlyContinue
     }
 }
 
@@ -64,7 +84,19 @@ foreach ($name in $existing) {
     }
 }
 
-$files = Get-ChildItem $migrationsDir -Filter '*.sql' -File | Sort-Object Name
+function Get-MigrationSortKey([string]$name) {
+    # 历史文件名中 multi-resume.sql 会和 multi-resume-import-target.sql 排反。
+    # 这里把多简历三件套固定成：主表 -> 清理 -> 导入目标。
+    switch ($name) {
+        '2026-10-27-multi-resume.sql' { return '2026-10-27-01-multi-resume.sql' }
+        '2026-10-27-multi-resume-purge.sql' { return '2026-10-27-02-multi-resume-purge.sql' }
+        '2026-10-27-multi-resume-import-target.sql' { return '2026-10-27-03-multi-resume-import-target.sql' }
+        default { return $name }
+    }
+}
+
+$files = Get-ChildItem $migrationsDir -Filter '*.sql' -File |
+    Sort-Object @{ Expression = { Get-MigrationSortKey $_.Name } }
 foreach ($file in $files) {
     if ($applied.ContainsKey($file.Name)) {
         Write-Host "skip  $($file.Name)"
