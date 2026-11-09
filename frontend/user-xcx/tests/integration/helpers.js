@@ -38,7 +38,7 @@ function readJwtSecret() {
     )
   }
   const text = fs.readFileSync(configFile, 'utf8')
-  const match = text.match(/offerdesk:\s*\n\s*jwt:\s*\n\s*secret:\s*["']([^"']+)["']/)
+  const match = text.match(/offerdesk:[\s\S]*?\n\s{2}jwt:\s*\n\s{4}secret:\s*["']([^"']+)["']/)
   if (!match) {
     throw new Error('application-local.yml 中没有找到 offerdesk.jwt.secret')
   }
