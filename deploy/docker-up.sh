@@ -35,6 +35,7 @@ if [ ! -f "$ENV_FILE" ]; then
     -e "s/__JWT_SECRET__/$jwt_secret/g" \
     -e "s/__ADMIN_JWT_SECRET__/$admin_jwt_secret/g" \
     "$EXAMPLE" > "$ENV_FILE"
+  chmod 600 "$ENV_FILE" 2>/dev/null || true
   echo "Created $ENV_FILE"
   echo "AI_API_KEY is empty by default; edit .env if you want external AI enabled."
 else
