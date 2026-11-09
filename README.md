@@ -204,6 +204,7 @@ npm run dev
 - `application-local.yml` 是本地文件，不要提交；如果密钥曾经出现在共享目录或构建产物中，请立即轮换。
 - 新部署环境如需复用当前模型密钥，把本地 `backend/config/application-local.yml` 里的 `offerdesk.ai.api-key` 配置到目标环境的 `AI_API_KEY`，不要把真实密钥写进仓库。
 - `mvn package` 已排除 `application-local.yml`，不要把旧 `target` 目录直接分发。
+- 打包交付时还要排除 `.env`、`backend/config/application-local.yml`、`backend/target/`、`frontend/admin-web/node_modules/`：这些文件可能含真实数据库/OSS/微信密钥或构建产物。
 - 生产必须使用 HTTPS，并在微信后台配置合法域名。
 
 ### 文件存储
