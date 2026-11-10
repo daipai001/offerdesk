@@ -20,7 +20,7 @@
   <properties>
     <java.version>21</java.version>
     <mybatis.version>3.0.3</mybatis.version>
-    <jjwt.version>0.12.6</jjwt.version>
+    <jjwt.version>0.13.0</jjwt.version>
     <springdoc.version>2.6.0</springdoc.version>
     <poi.version>5.3.0</poi.version>
     <pdfbox.version>2.0.31</pdfbox.version>
