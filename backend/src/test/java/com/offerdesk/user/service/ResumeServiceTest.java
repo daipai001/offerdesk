@@ -225,6 +225,30 @@ class ResumeServiceTest {
     }
 
     @Test
+    void createVersionSkipsArchivedVersionName() {
+        when(resumeMapper.findCurrentResume(9L)).thenReturn(resume(1L));
+        when(resumeMapper.lockResume(9L, 1L)).thenReturn(1L);
+        when(resumeMapper.countVersions(9L, 1L)).thenReturn(0);
+        when(resumeMapper.listItems(9L, 1L)).thenReturn(List.of());
+        when(resumeMapper.findDefaultVersion(9L, 1L)).thenReturn(null);
+        // 历史数据里可能存在已归档但仍叫 v1 的行；新版本必须避开它
+        when(resumeMapper.listVersionNames(9L, 1L)).thenReturn(List.of("v1"));
+        when(resumeMapper.insertVersion(any())).thenAnswer(invocation -> {
+            ResumeVersionEntity version = invocation.getArgument(0);
+            version.id = 600L;
+            version.itemSnapshot = "[]";
+            version.createdAt = java.time.LocalDateTime.now();
+            return 1;
+        });
+
+        resumeService.createVersion();
+
+        ArgumentCaptor<ResumeVersionEntity> captor = ArgumentCaptor.forClass(ResumeVersionEntity.class);
+        verify(resumeMapper).insertVersion(captor.capture());
+        assertEquals("v2", captor.getValue().name);
+    }
+
+    @Test
     void deleteVersionRejectsActiveVersion() {
         ResumeVersionEntity active = version(50L, 1L, "v1", "[]", true);
         when(resumeMapper.findVersion(9L, 50L)).thenReturn(active);

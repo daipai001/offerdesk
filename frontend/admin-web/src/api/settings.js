@@ -20,6 +20,28 @@ export function runSettingsAction(action, confirmText) {
   })
 }
 
+/** 数据库备份：列表与手动触发。 */
+export function getBackups() {
+  return request('/admin/settings/backups')
+}
+
+export function runBackupNow() {
+  return request('/admin/settings/backups', { method: 'POST' })
+}
+
+/** 当前登录管理员的 MFA 绑定 / 关闭。 */
+export function setupMfa() {
+  return request('/admin/auth/mfa/setup', { method: 'POST' })
+}
+
+export function enableMfa(code) {
+  return request('/admin/auth/mfa/enable', { method: 'POST', body: { code } })
+}
+
+export function disableMfa(password) {
+  return request('/admin/auth/mfa/disable', { method: 'POST', body: { password } })
+}
+
 export function listAdmins() {
   return request('/admin/admins')
 }

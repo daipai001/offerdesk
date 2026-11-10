@@ -72,23 +72,33 @@ public class AiClient {
     }
 
     /**
-     * 发起一次 JSON 对话。systemPrompt 约束输出格式，userPrompt 放业务数据。
-     * 返回值是模型原始文本，调用方需要用 {@link #readJson(String)} 提取 JSON。
+     * 发起一次 JSON 对话，返回模型原始文本；不关心 token 用量的调用方使用这个重载。
      */
     public String complete(String systemPrompt, String userPrompt, int maxTokens) {
+        return completeWithUsage(systemPrompt, userPrompt, maxTokens).content();
+    }
+
+    /**
+     * 发起一次 JSON 对话，并带回 token 用量。成本与预算由调用方统一落库，
+     * 客户端只负责把模型返回的 usage 原样带出来。
+     */
+    public AiCompletion completeWithUsage(String systemPrompt, String userPrompt, int maxTokens) {
         SystemSettingsService.ModelRuntime runtime = systemSettingsService.modelRuntime();
         if (!runtime.callable()) {
             throw new AiUnavailableException("AI 未启用或缺少模型 / 接口地址 / api-key 配置");
         }
         int timeoutMs = Math.max(1000, runtime.timeoutSeconds() * 1000);
+        long startedAt = System.nanoTime();
         try {
-            return doComplete(systemPrompt, userPrompt, maxTokens, timeoutMs, runtime);
+            AiCompletion completion = doComplete(systemPrompt, userPrompt, maxTokens, timeoutMs, runtime);
+            return withLatency(completion, startedAt);
         } catch (Exception first) {
             if ("RETRY".equals(runtime.fallback())) {
                 log.warn("ai call failed, retrying once (fallback=RETRY), model={}",
                         runtime.model(), first);
                 try {
-                    return doComplete(systemPrompt, userPrompt, maxTokens, timeoutMs, runtime);
+                    AiCompletion completion = doComplete(systemPrompt, userPrompt, maxTokens, timeoutMs, runtime);
+                    return withLatency(completion, startedAt);
                 } catch (Exception second) {
                     log.warn("ai retry failed, model={}", runtime.model(), second);
                     throw new AiUnavailableException("模型调用失败：" + failureMessage(second));
@@ -99,7 +109,12 @@ public class AiClient {
         }
     }
 
-    private String doComplete(String systemPrompt, String userPrompt, int maxTokens, int timeoutMs,
+    private AiCompletion withLatency(AiCompletion completion, long startedAt) {
+        long latencyMs = Math.max(0, (System.nanoTime() - startedAt) / 1_000_000);
+        return new AiCompletion(completion.content(), completion.tokensIn(), completion.tokensOut(), latencyMs);
+    }
+
+    private AiCompletion doComplete(String systemPrompt, String userPrompt, int maxTokens, int timeoutMs,
             SystemSettingsService.ModelRuntime runtime) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", runtime.model());
@@ -121,11 +136,11 @@ public class AiClient {
         if (content.isMissingNode() || content.asText().isBlank()) {
             throw new AiUnavailableException("模型返回内容为空");
         }
+        int tokensIn = root.path("usage").path("prompt_tokens").asInt(0);
+        int tokensOut = root.path("usage").path("completion_tokens").asInt(0);
         log.info("ai call ok, model={}, tokens_in={}, tokens_out={}",
-                runtime.model(),
-                root.path("usage").path("prompt_tokens").asInt(0),
-                root.path("usage").path("completion_tokens").asInt(0));
-        return content.asText();
+                runtime.model(), tokensIn, tokensOut);
+        return new AiCompletion(content.asText(), tokensIn, tokensOut, 0);
     }
 
     private RestClient client(int timeoutMs, String baseUrl) {
@@ -163,5 +178,8 @@ public class AiClient {
             return "";
         }
         return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+
+    public record AiCompletion(String content, int tokensIn, int tokensOut, long latencyMs) {
     }
 }

@@ -37,7 +37,7 @@ public class AuthController {
     @PostMapping("/wechat/login")
     public ApiResponse<AuthResponse> login(@Valid @RequestBody WechatLoginRequest request,
             HttpServletRequest httpRequest) {
-        rateLimitService.check("login:" + httpRequest.getRemoteAddr(), 20, Duration.ofMinutes(1));
+        rateLimitService.checkStrict("login:" + httpRequest.getRemoteAddr(), 20, Duration.ofMinutes(1));
         AuthService.LoginResult result = authService.login(request.code(), request.agreementVersion());
         JwtService.TokenPair tokens = result.tokens();
         return ApiResponse.ok(new AuthResponse(tokens.accessToken(), tokens.refreshToken(), tokens.expiresIn(),
@@ -53,7 +53,7 @@ public class AuthController {
     @PostMapping("/wechat/profile-preview")
     public ApiResponse<WechatProfilePreviewVO> preview(@Valid @RequestBody WechatPreviewRequest request,
             HttpServletRequest httpRequest) {
-        rateLimitService.check("login-preview:" + httpRequest.getRemoteAddr(), 20, Duration.ofMinutes(1));
+        rateLimitService.checkStrict("login-preview:" + httpRequest.getRemoteAddr(), 20, Duration.ofMinutes(1));
         return ApiResponse.ok(authService.preview(request.code()));
     }
 

@@ -345,7 +345,8 @@ npm run test:integration   # miniprogram-automator + node:test
 
 GitHub Actions 已配置：
 
-- `.github/workflows/ci.yml`：后端测试与打包、管理端测试/生产依赖审计/构建、小程序 JS 语法检查；
+- `.github/workflows/ci.yml`：后端测试与打包、管理端测试/生产依赖审计/构建、数据库初始化冒烟、Docker 镜像构建、小程序 JS 语法检查；自托管 runner 可用时还会跑真实小程序回归；
+- `.github/workflows/security.yml`：每周 OWASP 依赖扫描与 npm 生产依赖审计；`.github/dependabot.yml` 每周检查 Maven/npm/Actions 更新；
 - `.github/workflows/cd.yml`：在测试通过后打包 release，通过 SSH 部署到生产服务器，自动执行未应用的数据库迁移、切换 release 软链、重启后端、reload Nginx，并支持健康检查和失败回滚。
 
 生产部署前请按 [`docs/deployment.md`](docs/deployment.md) 配置 GitHub Secrets / Variables（`DEPLOY_ENABLED`、`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、目录与服务名等）以及服务器的 systemd / Nginx 模板。
@@ -373,10 +374,10 @@ GitHub Actions 已配置：
 验证码 2 分钟有效、一次作废、不区分大小写。同一来源每分钟最多 10 次登录尝试。
 本地联调可用 `offerdesk.admin.captcha.debug-code=true` 让接口一并返回答案（自动化验证用），生产必须保持 false。
 
-MFA（TOTP 动态码，不接短信网关）后端已实现，**本期前端入口暂隐藏**，接口保留在契约中、文档已写明：
+MFA（TOTP 动态码，不接短信网关）已前后端完整接入，入口在「系统设置 → 我的账号安全」：
 
 - 口令通过后若账号已绑定 MFA，不建会话、不发令牌，只返回 5 分钟的 `mfa_ticket`，第二步校验 6 位码后才签发令牌；票据验证成功后立即作废（jti 记录在 Redis），不能重放；
-- `/admin/auth/mfa/setup|enable|disable` 与 `/admin/admins/{id}/mfa/reset` 均可直接调用，后续版本补回「我的账号安全」入口即可启用；
+- 「我的账号安全」可生成密钥并绑定 Authenticator；关闭 MFA 需要再次输入口令，并会吊销全部管理端会话；管理员重置入口仍为 `/admin/admins/{id}/mfa/reset`；
 - 动态码错误计入登录失败次数（5 次锁 15 分钟）；密钥用管理端 JWT 密钥派生的 AES-GCM 密钥加密后存 `admin_users.mfa_secret_ref`，轮换 `offerdesk.admin.jwt.secret` 会让已有绑定解不开，需先重置 MFA 再重新绑定。
 
 计划内的管理端功能已全部实现。
@@ -390,5 +391,11 @@ MFA（TOTP 动态码，不接短信网关）后端已实现，**本期前端入�
 | `wechatPush` | 停止发送微信订阅消息，站内待办照常生成 |
 | `autoRetry` | 停止自动重试失败解析（每 10 分钟一批、最多 3 次），只保留管理端手动重试 |
 | `manualReview` | 新匹配报告直接标记 REVIEWED，不再进入管理端待复核队列 |
+
+数据库备份：每天 03:20 自动执行逻辑备份（`mysqldump` / Docker 内 `mariadb-dump`），
+按「系统设置 → 保留策略 → 备份保留天数」清理旧文件；系统设置页也支持「立即备份」并查看最近文件。
+
+AI 成本：所有文本/视觉模型调用都经统一闸门检查全局开关、用户授权和每日预算；
+token 用量与费用写入 `analyzer_logs`，达到每日预算后自动模式回退规则、显式 LLM 返回预算不足。
 
 `docs/archive/` 中的旧 OpenAPI 仅用于历史对照。

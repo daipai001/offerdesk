@@ -7,6 +7,8 @@ import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.ratelimit.RateLimitService;
 import com.offerdesk.common.web.RequestContext;
 import com.offerdesk.user.support.ai.AiClient;
+import com.offerdesk.user.support.ai.AiGate;
+import com.offerdesk.user.support.ai.AiUsageService;
 import com.offerdesk.user.entity.AiAnalysisEntity;
 import com.offerdesk.user.entity.JobEntity;
 import com.offerdesk.user.entity.MatchReportEntity;
@@ -60,22 +62,25 @@ public class AiAnalysisService {
     private final JobMapper jobMapper;
     private final ResumeMapper resumeMapper;
     private final DesensitizeService desensitizeService;
-    private final AiConsentService aiConsentService;
     private final AiClient aiClient;
+    private final AiGate aiGate;
+    private final AiUsageService aiUsageService;
     private final ObjectMapper objectMapper;
     private final RateLimitService rateLimitService;
 
     public AiAnalysisService(AiAnalysisMapper analysisMapper, MatchReportMapper reportMapper,
             JobMapper jobMapper, ResumeMapper resumeMapper, DesensitizeService desensitizeService,
-            AiConsentService aiConsentService, AiClient aiClient, ObjectMapper objectMapper,
+            AiClient aiClient, AiGate aiGate,
+            AiUsageService aiUsageService, ObjectMapper objectMapper,
             RateLimitService rateLimitService) {
         this.analysisMapper = analysisMapper;
         this.reportMapper = reportMapper;
         this.jobMapper = jobMapper;
         this.resumeMapper = resumeMapper;
         this.desensitizeService = desensitizeService;
-        this.aiConsentService = aiConsentService;
         this.aiClient = aiClient;
+        this.aiGate = aiGate;
+        this.aiUsageService = aiUsageService;
         this.objectMapper = objectMapper;
         this.rateLimitService = rateLimitService;
     }
@@ -93,21 +98,19 @@ public class AiAnalysisService {
      */
     public AiAnalysisVO generate(long reportId) {
         long userId = RequestContext.requireUserId();
-        rateLimitService.checkUser("ai-analysis", userId, 5, Duration.ofMinutes(10));
+        rateLimitService.checkUserStrict("ai-analysis", userId, 5, Duration.ofMinutes(10));
         MatchReportEntity report = requireReport(userId, reportId);
-        if (!aiClient.available()) {
-            throw new BizException(ErrorCode.MODEL_UNAVAILABLE,
-                    "AI 未启用，请先配置 AI_API_KEY 后重试");
-        }
-        aiConsentService.requireEnabled(userId);
+        aiGate.requireText(userId);
         JobEntity job = jobMapper.findById(userId, report.jobId);
         ResumeVersionEntity version = report.resumeVersionId == null ? null
                 : resumeMapper.findVersion(userId, report.resumeVersionId);
 
         String userPrompt = buildPrompt(userId, report, job, version);
-        String output = aiClient.complete(SYSTEM_PROMPT, userPrompt,
-                Math.max(aiClient.maxTokens(), ANALYSIS_MAX_TOKENS));
-        Analysis analysis = parseAnalysis(output);
+        AiClient.AiCompletion completion = aiClient.completeWithUsage(
+                SYSTEM_PROMPT, userPrompt, Math.max(aiClient.maxTokens(), ANALYSIS_MAX_TOKENS));
+        aiUsageService.record(userId, "AI_ANALYSIS", reportId, aiClient.model(),
+                completion, true, null);
+        Analysis analysis = parseAnalysis(completion.content());
         if (analysis.isEmpty()) {
             throw new BizException(ErrorCode.MODEL_UNAVAILABLE, "AI 未返回有效分析，请稍后重试");
         }

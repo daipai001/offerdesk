@@ -7,6 +7,7 @@ import com.offerdesk.admin.dto.AdminSettingsPatch;
 import com.offerdesk.admin.entity.AdminAccountRowEntity;
 import com.offerdesk.admin.mapper.AdminSettingsMapper;
 import com.offerdesk.admin.security.AdminContext;
+import com.offerdesk.admin.vo.AdminBackupVO;
 import com.offerdesk.admin.vo.AdminSettingsVO;
 import com.offerdesk.admin.vo.AdminUserVO;
 import com.offerdesk.admin.vo.AdminUserListVO;
@@ -67,17 +68,19 @@ public class AdminSettingsService {
     private final ObjectMapper objectMapper;
     private final SystemSettingsService systemSettingsService;
     private final SettingsSecretCipher settingsSecretCipher;
+    private final DatabaseBackupService databaseBackupService;
 
     public AdminSettingsService(SystemSettingsMapper systemSettingsMapper,
             AdminSettingsMapper adminSettingsMapper, AdminAuditService adminAuditService,
             ObjectMapper objectMapper, SystemSettingsService systemSettingsService,
-            SettingsSecretCipher settingsSecretCipher) {
+            SettingsSecretCipher settingsSecretCipher, DatabaseBackupService databaseBackupService) {
         this.systemSettingsMapper = systemSettingsMapper;
         this.adminSettingsMapper = adminSettingsMapper;
         this.adminAuditService = adminAuditService;
         this.objectMapper = objectMapper;
         this.systemSettingsService = systemSettingsService;
         this.settingsSecretCipher = settingsSecretCipher;
+        this.databaseBackupService = databaseBackupService;
     }
 
     /** 读取设置：缺字段用默认值补全，updated_at 取最近一次修改时间。 */
@@ -162,6 +165,24 @@ public class AdminSettingsService {
     }
 
     /** 管理员与角色列表（只读，不含任何敏感列）。 */
+    /** 数据库备份列表及当前保留天数。 */
+    public AdminBackupVO backups() {
+        AdminContext.requirePermission("settings.read");
+        return new AdminBackupVO(systemSettingsService.backupRetentionDays(),
+                databaseBackupService.list().stream()
+                        .map(file -> new AdminBackupVO.BackupFile(file.fileName(), file.size(), file.createdAt()))
+                        .toList());
+    }
+
+    /** 手动触发一次数据库备份，并写审计。 */
+    public AdminBackupVO backupNow(String ip) {
+        AdminContext.requirePermission("settings.update");
+        DatabaseBackupService.BackupResult result = databaseBackupService.backupNow("MANUAL");
+        adminAuditService.log(null, "DATABASE_BACKUP", "SYSTEM", null, "SUCCESS",
+                Map.of("file", result.fileName(), "size", result.size()), ip);
+        return backups();
+    }
+
     public AdminUserListVO listAdmins() {
         List<AdminAccountRowEntity> rows = adminSettingsMapper.listAdmins();
         return new AdminUserListVO(rows.stream().map(AdminUserVO::of).toList());

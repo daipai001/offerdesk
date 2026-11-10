@@ -10,7 +10,9 @@ import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.ratelimit.RateLimitService;
 import com.offerdesk.common.web.RequestContext;
 import com.offerdesk.user.support.ai.AiClient;
+import com.offerdesk.user.support.ai.AiGate;
 import com.offerdesk.user.support.ai.AiUnavailableException;
+import com.offerdesk.user.support.ai.AiUsageService;
 import com.offerdesk.user.dto.ResumeOptimizationAcceptRequest;
 import com.offerdesk.user.dto.ResumeOptimizationRequest;
 import com.offerdesk.user.entity.JobEntity;
@@ -92,24 +94,26 @@ public class ResumeOptimizationService {
     private final ResumeMapper resumeMapper;
     private final MatchReportMapper reportMapper;
     private final DesensitizeService desensitizeService;
-    private final AiConsentService aiConsentService;
     private final AiClient aiClient;
+    private final AiGate aiGate;
+    private final AiUsageService aiUsageService;
     private final ObjectMapper objectMapper;
     private final RateLimitService rateLimitService;
     private final ResumeService resumeService;
 
     public ResumeOptimizationService(ResumeOptimizationMapper optimizationMapper, JobMapper jobMapper,
             ResumeMapper resumeMapper, MatchReportMapper reportMapper,
-            DesensitizeService desensitizeService, AiConsentService aiConsentService,
-            AiClient aiClient, ObjectMapper objectMapper,
-            RateLimitService rateLimitService, ResumeService resumeService) {
+            DesensitizeService desensitizeService,
+            AiClient aiClient, AiGate aiGate, AiUsageService aiUsageService,
+            ObjectMapper objectMapper, RateLimitService rateLimitService, ResumeService resumeService) {
         this.optimizationMapper = optimizationMapper;
         this.jobMapper = jobMapper;
         this.resumeMapper = resumeMapper;
         this.reportMapper = reportMapper;
         this.desensitizeService = desensitizeService;
-        this.aiConsentService = aiConsentService;
         this.aiClient = aiClient;
+        this.aiGate = aiGate;
+        this.aiUsageService = aiUsageService;
         this.objectMapper = objectMapper;
         this.rateLimitService = rateLimitService;
         this.resumeService = resumeService;
@@ -121,7 +125,7 @@ public class ResumeOptimizationService {
      */
     public ResumeOptimizationVO create(ResumeOptimizationRequest request) {
         long userId = RequestContext.requireUserId();
-        rateLimitService.checkUser("resume-optimization", userId, 5, Duration.ofMinutes(10));
+        rateLimitService.checkUserStrict("resume-optimization", userId, 5, Duration.ofMinutes(10));
         long jobId = parseId(request.jobId(), "job_id");
         long sourceVersionId = parseId(request.sourceResumeVersionId(), "source_resume_version_id");
         JobEntity job = jobMapper.findById(userId, jobId);
@@ -143,30 +147,31 @@ public class ResumeOptimizationService {
         }
         List<Gap> gaps = gaps(report.items);
         String requested = normalizeEngine(request.engine());
-        if ("LLM".equals(requested) && !aiClient.available()) {
-            throw new BizException(ErrorCode.MODEL_UNAVAILABLE,
-                    "AI 未启用，请先配置 AI_API_KEY，或改用规则模式");
-        }
-        if ("LLM".equals(requested) && !aiConsentService.enabled(userId)) {
-            throw new BizException(ErrorCode.AI_CONSENT_REQUIRED,
-                    "尚未开启外部 AI 解析，请先在「我的 → 数据与隐私」中授权");
+        if ("LLM".equals(requested)) {
+            aiGate.requireText(userId);
         }
 
         String actualEngine = "RULE";
         String engineVersion = RULE_VERSION;
         String summary;
         List<ResumeOptimizationVO.Suggestion> suggestions = List.of();
-        if (!"RULE".equals(requested) && aiClient.available() && aiConsentService.enabled(userId)) {
+        if (!"RULE".equals(requested) && aiGate.textAvailable(userId)) {
+            long startedAt = System.nanoTime();
             try {
                 // 发送给模型前按用户设置脱敏；接受时仍使用原始条目正文。
                 List<Map<String, Object>> aiResumeItems = readMapList(
                         desensitizeService.maskForUser(userId, source.itemSnapshot));
                 AiOutcome outcome = aiSuggest(userId, job, report, gaps, aiResumeItems);
+                aiUsageService.record(userId, "RESUME_OPT", jobId, aiClient.model(),
+                        outcome.usage(), true, null);
                 summary = outcome.summary();
                 suggestions = restoreOriginals(outcome.suggestions(), resumeItems);
                 actualEngine = "LLM";
                 engineVersion = AI_VERSION;
             } catch (AiUnavailableException ex) {
+                long latencyMs = (System.nanoTime() - startedAt) / 1_000_000;
+                aiUsageService.recordFailure(userId, "RESUME_OPT", jobId, aiClient.model(),
+                        latencyMs, ex.getClass().getSimpleName());
                 if ("LLM".equals(requested)) {
                     throw new BizException(ErrorCode.MODEL_UNAVAILABLE,
                             "AI 优化失败：" + ex.getMessage());
@@ -382,9 +387,9 @@ public class ResumeOptimizationService {
         payload.put("report", reportPayload);
         payload.put("resume_items", resumeItems);
         String userPrompt = writeJson(payload);
-        JsonNode root = aiClient.readJson(
-                aiClient.complete(SYSTEM_PROMPT, userPrompt,
-                        Math.max(aiClient.maxTokens(), OPTIMIZATION_MAX_TOKENS)));
+        AiClient.AiCompletion completion = aiClient.completeWithUsage(
+                SYSTEM_PROMPT, userPrompt, Math.max(aiClient.maxTokens(), OPTIMIZATION_MAX_TOKENS));
+        JsonNode root = aiClient.readJson(completion.content());
         String summary = truncate(root.path("summary").asText(""), MAX_SUMMARY_LENGTH);
         List<ResumeOptimizationVO.Suggestion> suggestions = parseAiSuggestions(
                 root.get("suggestions"), resumeItems, gaps);
@@ -393,7 +398,7 @@ public class ResumeOptimizationService {
                     ? "当前没有可以安全改写的已有证据，请先补充缺口对应的经历。"
                     : "已根据现有证据生成 " + suggestions.size() + " 条改写建议。";
         }
-        return new AiOutcome(summary, suggestions);
+        return new AiOutcome(summary, suggestions, completion);
     }
 
     private List<ResumeOptimizationVO.Suggestion> parseAiSuggestions(JsonNode array,
@@ -761,7 +766,8 @@ public class ResumeOptimizationService {
     private record Gap(String requirementId, String content, String judgement, int weight, String reason) {
     }
 
-    private record AiOutcome(String summary, List<ResumeOptimizationVO.Suggestion> suggestions) {
+    private record AiOutcome(String summary, List<ResumeOptimizationVO.Suggestion> suggestions,
+            AiClient.AiCompletion usage) {
     }
 
     private record RuleOutcome(String summary, List<ResumeOptimizationVO.Suggestion> suggestions) {

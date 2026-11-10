@@ -4,6 +4,9 @@ import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.ratelimit.RateLimitService;
 import com.offerdesk.common.web.RequestContext;
+import com.offerdesk.user.support.ai.AiGate;
+import com.offerdesk.user.support.ai.AiUnavailableException;
+import com.offerdesk.user.support.ai.AiUsageService;
 import com.offerdesk.user.support.ai.AiVisionClient;
 import com.offerdesk.user.dto.JobLinkImportRequest;
 import com.offerdesk.user.vo.JobTextImportResponse;
@@ -46,14 +49,16 @@ public class JobImportService {
             "image/png", "image/jpeg", "image/webp");
 
     private final AiVisionClient visionClient;
-    private final AiConsentService aiConsentService;
+    private final AiGate aiGate;
+    private final AiUsageService aiUsageService;
     private final RateLimitService rateLimitService;
     private final HttpClient httpClient;
 
-    public JobImportService(AiVisionClient visionClient, AiConsentService aiConsentService,
-            RateLimitService rateLimitService) {
+    public JobImportService(AiVisionClient visionClient, AiGate aiGate,
+            AiUsageService aiUsageService, RateLimitService rateLimitService) {
         this.visionClient = visionClient;
-        this.aiConsentService = aiConsentService;
+        this.aiGate = aiGate;
+        this.aiUsageService = aiUsageService;
         this.rateLimitService = rateLimitService;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
@@ -115,18 +120,13 @@ public class JobImportService {
     /** 截图 OCR：走视觉模型，返回可编辑文本。 */
     public JobTextImportResponse importImage(MultipartFile file) {
         long userId = RequestContext.requireUserId();
-        rateLimitService.checkUser("job-image-import", userId, 10, Duration.ofHours(1));
-        aiConsentService.requireEnabled(userId);
+        rateLimitService.checkUserStrict("job-image-import", userId, 10, Duration.ofHours(1));
+        aiGate.requireVision(userId);
         if (file == null || file.isEmpty()) {
             throw new BizException(ErrorCode.INVALID_PARAM, "请选择一张招聘截图");
         }
         if (file.getSize() > MAX_IMAGE_BYTES) {
             throw new BizException(ErrorCode.FILE_TOO_LARGE, "截图不能超过 8MB");
-        }
-        if (!visionClient.available()) {
-            throw new BizException(ErrorCode.MODEL_UNAVAILABLE,
-                    "截图 OCR 需要先配置视觉模型：AI_VISION_ENABLED=true、AI_VISION_MODEL 和密钥；"
-                    + "DeepSeek 文本模型不支持图片");
         }
         String mime = detectImageType(file);
         byte[] bytes;
@@ -138,7 +138,22 @@ public class JobImportService {
         if (!matchesMagic(bytes, mime)) {
             throw new BizException(ErrorCode.FILE_TYPE_UNSUPPORTED, "截图格式与文件内容不一致");
         }
-        String raw = visionClient.extractText(bytes, mime);
+        long startedAt = System.nanoTime();
+        String raw;
+        try {
+            AiVisionClient.VisionResult result = visionClient.extractText(bytes, mime);
+            aiUsageService.record(userId, "JOB_OCR", 0, visionClient.model(),
+                    result.tokensIn(), result.tokensOut(), result.latencyMs(), true, null);
+            raw = result.text();
+        } catch (Exception ex) {
+            long latencyMs = (System.nanoTime() - startedAt) / 1_000_000;
+            aiUsageService.recordFailure(userId, "JOB_OCR", 0, visionClient.model(),
+                    latencyMs, ex.getClass().getSimpleName());
+            if (ex instanceof AiUnavailableException aiEx) {
+                throw aiEx;
+            }
+            throw new AiUnavailableException("视觉 OCR 调用失败：" + ex.getMessage());
+        }
         String text = cleanModelText(raw);
         if (text.length() < 20) {
             throw new BizException(ErrorCode.PARSE_FAILED, "没有识别到有效招聘文字，请换一张更清晰的截图");

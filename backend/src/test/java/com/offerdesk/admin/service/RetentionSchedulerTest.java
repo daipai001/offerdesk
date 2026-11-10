@@ -40,13 +40,15 @@ class RetentionSchedulerTest {
     private CareerEventMapper careerEventMapper;
     @Mock
     private SystemSettingsService systemSettingsService;
+    @Mock
+    private DatabaseBackupService databaseBackupService;
 
     private RetentionScheduler scheduler;
 
     @BeforeEach
     void setUp() {
         scheduler = new RetentionScheduler(adminAuditMapper, analyzerLogMapper, adminSessionMapper,
-                careerEventMapper, systemSettingsService);
+                careerEventMapper, systemSettingsService, databaseBackupService);
     }
 
     @Test

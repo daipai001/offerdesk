@@ -13,6 +13,7 @@ import com.offerdesk.user.mapper.JobMapper;
 import com.offerdesk.user.mapper.UserProfileMapper;
 import com.offerdesk.user.support.CitySupport;
 import com.offerdesk.user.support.JobFamilySupport;
+import com.offerdesk.user.support.match.SalaryParser;
 import com.offerdesk.user.vo.CareerCapabilitySet;
 import com.offerdesk.user.vo.CareerCapabilityStat;
 import com.offerdesk.user.vo.CareerDirectionMatchVO;
@@ -34,8 +35,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,10 +56,6 @@ public class CareerDirectionMatchService {
     private static final int MAX_NEIGHBORS = 3;
     private static final Set<String> PROGRESSED_STATUSES = Set.of(
             "VIEWED", "ASSESSMENT", "TECH1", "TECH2", "HR", "OFFER", "ACCEPTED");
-    private static final Pattern SALARY_RANGE = Pattern.compile(
-            "(\\d+(?:\\.\\d+)?)\\s*([kK千万]?)\\s*[-~—]\\s*(\\d+(?:\\.\\d+)?)\\s*([kK千万]?)");
-    private static final Pattern SALARY_SINGLE = Pattern.compile(
-            "(\\d+(?:\\.\\d+)?)\\s*([kK千万])");
 
     private final CareerMarketMapper careerMarketMapper;
     private final CareerMarketQueryService careerMarketQueryService;
@@ -374,14 +369,14 @@ public class CareerDirectionMatchService {
     }
 
     private double salaryScore(String expectedSalary, List<ClassifiedJob> jobs) {
-        SalaryRange expected = parseSalary(expectedSalary);
+        SalaryParser.Range expected = SalaryParser.parse(expectedSalary);
         if (expected == null || jobs.isEmpty()) {
             return 0.5;
         }
         boolean found = false;
         double best = 0.25;
         for (ClassifiedJob item : jobs) {
-            SalaryRange actual = parseSalary(item.job().salaryRange);
+            SalaryParser.Range actual = SalaryParser.parse(item.job().salaryRange);
             if (actual == null) {
                 continue;
             }
@@ -435,42 +430,6 @@ public class CareerDirectionMatchService {
         };
     }
 
-    private static SalaryRange parseSalary(String text) {
-        if (text == null || text.isBlank()) {
-            return null;
-        }
-        Matcher range = SALARY_RANGE.matcher(text);
-        if (range.find()) {
-            double first = Double.parseDouble(range.group(1));
-            double second = Double.parseDouble(range.group(3));
-            String firstUnit = range.group(2);
-            String secondUnit = range.group(4);
-            if ((firstUnit == null || firstUnit.isBlank()) && secondUnit != null) {
-                firstUnit = secondUnit;
-            }
-            if ((secondUnit == null || secondUnit.isBlank()) && firstUnit != null) {
-                secondUnit = firstUnit;
-            }
-            return new SalaryRange(Math.min(first, second) * salaryUnitFactor(firstUnit),
-                    Math.max(first, second) * salaryUnitFactor(secondUnit));
-        }
-        Matcher single = SALARY_SINGLE.matcher(text);
-        if (single.find()) {
-            double value = Double.parseDouble(single.group(1)) * salaryUnitFactor(single.group(2));
-            return new SalaryRange(value * 0.9, value * 1.1);
-        }
-        return null;
-    }
-
-    private static double salaryUnitFactor(String unit) {
-        if (unit == null || unit.isBlank()) {
-            return 1.0;
-        }
-        return switch (unit) {
-            case "万" -> 10.0;
-            default -> 1.0;
-        };
-    }
 
     private static Set<String> legacyCodes(String directionCode, String familyCode) {
         return switch (directionCode) {
@@ -668,8 +627,6 @@ public class CareerDirectionMatchService {
     private record PreferenceResult(double score, String note) {
     }
 
-    private record SalaryRange(double min, double max) {
-    }
 
     private record ClassifiedJob(JobEntity job,
             CareerMarketService.JobClassification classification) {

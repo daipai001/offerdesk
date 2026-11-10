@@ -69,6 +69,9 @@ public class AuthService {
         if (user == null) {
             throw new BizException(ErrorCode.INTERNAL_ERROR, "用户创建失败");
         }
+        if (!"ACTIVE".equals(user.status)) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "账号已被禁用或正在注销，请联系管理员");
+        }
 
         if (!agreementVersion.equals(user.agreementVersion)) {
             userMapper.updateAgreement(user.id, agreementVersion);

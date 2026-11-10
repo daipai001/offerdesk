@@ -25,6 +25,10 @@ public class AiProperties {
     private int maxTokens = 1600;
     /** 采样温度；抽取与分析都用低温，减少随机性。 */
     private double temperature = 0.2;
+    /** 输入 token 单价（元/百万 token），用于成本估算与预算拦截。 */
+    private String inputPricePerMillionCny = "2.0";
+    /** 输出 token 单价（元/百万 token），用于成本估算与预算拦截。 */
+    private String outputPricePerMillionCny = "8.0";
     /** 是否启用截图 OCR；需要单独的视觉模型，DeepSeek 文本模型不支持图片。 */
     private boolean visionEnabled = false;
     /** 视觉模型接口地址；为空时回退 base-url。 */
@@ -90,6 +94,22 @@ public class AiProperties {
 
     public void setTemperature(double temperature) {
         this.temperature = temperature;
+    }
+
+    public java.math.BigDecimal getInputPricePerMillionCny() {
+        return new java.math.BigDecimal(inputPricePerMillionCny);
+    }
+
+    public void setInputPricePerMillionCny(String inputPricePerMillionCny) {
+        this.inputPricePerMillionCny = inputPricePerMillionCny;
+    }
+
+    public java.math.BigDecimal getOutputPricePerMillionCny() {
+        return new java.math.BigDecimal(outputPricePerMillionCny);
+    }
+
+    public void setOutputPricePerMillionCny(String outputPricePerMillionCny) {
+        this.outputPricePerMillionCny = outputPricePerMillionCny;
     }
 
     public boolean isVisionEnabled() {

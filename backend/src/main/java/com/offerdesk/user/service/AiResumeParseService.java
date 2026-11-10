@@ -69,7 +69,7 @@ public class AiResumeParseService {
     /**
      * 调用模型抽取简历条目。输出不合法时抛 AiUnavailableException，不返回半成品。
      */
-    public List<ResumeImportItem> parse(String text) {
+    public Result parse(String text) {
         if (!available()) {
             throw new AiUnavailableException("AI 未启用或缺少 api-key 配置");
         }
@@ -79,7 +79,9 @@ public class AiResumeParseService {
         }
         String userPrompt = "简历原文（已脱敏）：\n" + content;
         int maxTokens = Math.max(properties.getMaxTokens(), MIN_RESUME_TOKENS);
-        JsonNode node = aiClient.readJson(aiClient.complete(SYSTEM_PROMPT, userPrompt, maxTokens));
+        AiClient.AiCompletion completion = aiClient.completeWithUsage(
+                SYSTEM_PROMPT, userPrompt, maxTokens);
+        JsonNode node = aiClient.readJson(completion.content());
 
         JsonNode itemsNode = node.get("items");
         if (itemsNode == null || !itemsNode.isArray()) {
@@ -107,7 +109,14 @@ public class AiResumeParseService {
             throw new AiUnavailableException("模型未返回有效能力条目");
         }
         log.info("ai resume parse raw items={}", items.size());
-        return items;
+        return new Result(items, completion);
+    }
+
+    public String model() {
+        return aiClient.model();
+    }
+
+    public record Result(List<ResumeImportItem> items, AiClient.AiCompletion usage) {
     }
 
     /** 供 AI 与规则解析共用：把同一次导入里拆碎的条目合并回完整经历，并控制最终条数。 */

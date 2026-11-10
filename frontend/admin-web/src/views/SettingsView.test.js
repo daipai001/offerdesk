@@ -2,6 +2,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ replace: vi.fn() })
+}))
+
 vi.mock('../utils/feedback', () => ({
   confirmAction: vi.fn().mockResolvedValue(true),
   promptAction: vi.fn().mockResolvedValue('确认执行'),
@@ -36,6 +40,11 @@ vi.mock('../api/settings', () => ({
     retention: {}
   }),
   runSettingsAction: vi.fn(),
+  getBackups: vi.fn().mockResolvedValue({ retention_days: 30, files: [] }),
+  runBackupNow: vi.fn(),
+  setupMfa: vi.fn(),
+  enableMfa: vi.fn(),
+  disableMfa: vi.fn(),
   listAdmins: vi.fn().mockResolvedValue({ items: [] }),
   listRoles: vi.fn().mockResolvedValue({ items: [] }),
   createAdmin: vi.fn(),
@@ -54,7 +63,7 @@ describe('SettingsView', () => {
   })
 
   it('keeps save disabled for a read-only settings viewer', async () => {
-    setProfile({ id: '1', permissions: ['settings.read', 'admin.read'] })
+    setProfile({ id: '1', permissions: ['settings.read', 'admin.read'], mfa_enabled: false })
     const wrapper = mount(SettingsView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
@@ -65,13 +74,24 @@ describe('SettingsView', () => {
   })
 
   it('enables save for settings.update and shows admin section', async () => {
-    setProfile({ id: '1', permissions: ['settings.read', 'settings.update', 'admin.read'] })
+    setProfile({ id: '1', permissions: ['settings.read', 'settings.update', 'admin.read'], mfa_enabled: false })
     const wrapper = mount(SettingsView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
     const save = wrapper.find('.save-row button')
     expect(save.attributes('disabled')).toBeUndefined()
     expect(wrapper.text()).toContain('管理员')
+    wrapper.unmount()
+  })
+
+  it('shows the account security card and MFA status', async () => {
+    setProfile({ id: '1', permissions: ['settings.read'], mfa_enabled: false })
+    const wrapper = mount(SettingsView, { global: { plugins: [ElementPlus] } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('我的账号安全')
+    expect(wrapper.text()).toContain('MFA 未开启')
+    expect(wrapper.text()).toContain('开启 MFA')
     wrapper.unmount()
   })
 
@@ -89,7 +109,7 @@ describe('SettingsView', () => {
       },
       retention: { auditDays: 730, analyzerDays: 30, backupDays: 30 }
     })
-    setProfile({ id: '1', permissions: ['settings.read', 'settings.update'] })
+    setProfile({ id: '1', permissions: ['settings.read', 'settings.update'], mfa_enabled: false })
     const wrapper = mount(SettingsView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 

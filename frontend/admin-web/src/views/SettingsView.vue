@@ -1,27 +1,33 @@
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { authState, can } from '../stores/auth'
+import { useRouter } from 'vue-router'
+import { authState, can, clearProfile, loadProfile } from '../stores/auth'
+import { clearToken } from '../api/client'
 import { confirmAction, notifySuccess, promptAction } from '../utils/feedback'
 import {
   createAdmin,
   deleteAdmin,
+  disableMfa,
+  enableMfa,
+  getBackups,
   getSettings,
   listAdmins,
   listRoles,
   patchSettings,
   resetAdminPassword,
+  runBackupNow,
   runSettingsAction,
+  setupMfa,
   updateAdmin
 } from '../api/settings'
 
 /**
- * 系统设置。
- *
+ * 系统设置页。
  * 三段式：功能开关 / 模型配置 / 保留策略，保存时整体提交（后端按节合并）。
  * 危险操作要求输入「确认执行」，且只做关闭类动作，恢复用普通保存打开开关。
  * 管理员与角色：读要 admin.read，写要 admin.manage；出参不含口令哈希。
  * 安全护栏由后端强制：不能操作自己、系统至少保留一个 ACTIVE 的 OPS_ADMIN。
- * MFA 后端已实现但界面暂不开放，需要时在后续版本加回「我的账号安全」入口。
+ * 「我的账号安全」支持绑定 / 关闭 TOTP MFA；关闭会吊销全部管理端会话。
  */
 const FLAG_LABELS = [
   { key: 'externalParse', label: '外部解析', note: '关闭后所有解析强制走规则引擎' },
@@ -106,6 +112,15 @@ const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
 const message = ref('')
+const backupBusy = ref(false)
+const backupError = ref('')
+const backups = ref([])
+const mfaSetup = ref(null)
+const mfaCode = ref('')
+const mfaBusy = ref(false)
+const mfaError = ref('')
+const router = useRouter()
+const mfaEnabled = computed(() => Boolean(authState.profile?.mfa_enabled))
 const admins = ref([])
 const adminsError = ref('')
 const roles = ref([])
@@ -144,6 +159,9 @@ async function load() {
     Object.assign(form.retention, data.retention || {})
     clearApiKey.value = false
     syncApiKeyField()
+    if (can('settings.read')) {
+      await loadBackups()
+    }
     if (can('admin.read')) {
       await loadAdmins()
       if (can('admin.manage')) {
@@ -154,6 +172,85 @@ async function load() {
     error.value = err.message
   } finally {
     loading.value = false
+  }
+}
+
+async function loadBackups() {
+  backupError.value = ''
+  try {
+    const data = await getBackups()
+    backups.value = data.files || []
+  } catch (err) {
+    backupError.value = err.message
+  }
+}
+
+async function runBackup() {
+  if (backupBusy.value) return
+  backupBusy.value = true
+  backupError.value = ''
+  try {
+    const data = await runBackupNow()
+    backups.value = data.files || []
+    notifySuccess('数据库备份已完成')
+  } catch (err) {
+    backupError.value = err.message
+  } finally {
+    backupBusy.value = false
+  }
+}
+
+async function startMfaSetup() {
+  mfaError.value = ''
+  mfaBusy.value = true
+  try {
+    mfaSetup.value = await setupMfa()
+    mfaCode.value = ''
+  } catch (err) {
+    mfaError.value = err.message
+  } finally {
+    mfaBusy.value = false
+  }
+}
+
+async function confirmMfa() {
+  if (!/^\d{6}$/.test(mfaCode.value.trim())) {
+    mfaError.value = '请输入 6 位动态码'
+    return
+  }
+  mfaBusy.value = true
+  mfaError.value = ''
+  try {
+    await enableMfa(mfaCode.value.trim())
+    await loadProfile(true)
+    mfaSetup.value = null
+    mfaCode.value = ''
+    notifySuccess('MFA 已开启，下次登录需要输入动态码')
+  } catch (err) {
+    mfaError.value = err.message
+  } finally {
+    mfaBusy.value = false
+  }
+}
+
+async function turnOffMfa() {
+  const password = await promptAction(
+    '关闭 MFA 会吊销当前账号的全部管理端会话，需要重新登录。请输入当前口令确认。',
+    '关闭 MFA',
+    { inputType: 'password', inputPlaceholder: '当前口令' }
+  )
+  if (password === null) return
+  mfaBusy.value = true
+  mfaError.value = ''
+  try {
+    await disableMfa(password)
+    clearToken()
+    clearProfile()
+    await router.replace({ name: 'login' })
+  } catch (err) {
+    mfaError.value = err.message
+  } finally {
+    mfaBusy.value = false
   }
 }
 
@@ -459,6 +556,48 @@ onMounted(load)
     <section class="card">
       <header class="card-head">
         <div>
+          <h2>我的账号安全</h2>
+          <p class="hint">
+            MFA 使用 TOTP 动态码（Authenticator / 1Password 等），开启后登录需要二次验证。
+          </p>
+        </div>
+        <span class="runtime-status" :class="mfaEnabled ? 'runtime-status--ok' : 'runtime-status--warn'">
+          {{ mfaEnabled ? 'MFA 已开启' : 'MFA 未开启' }}
+        </span>
+      </header>
+
+      <div v-if="mfaError" class="alert">{{ mfaError }}</div>
+
+      <template v-if="!mfaEnabled">
+        <p class="hint">开启后请妥善保存密钥；密钥只展示一次，丢失后需要管理员重置 MFA。</p>
+        <button class="btn btn--primary" type="button" :disabled="mfaBusy" @click="startMfaSetup">
+          {{ mfaBusy ? '生成中…' : '开启 MFA' }}
+        </button>
+        <div v-if="mfaSetup" class="mfa-setup">
+          <p class="hint">在 Authenticator 中手动输入以下密钥：</p>
+          <code class="mfa-secret">{{ mfaSetup.secret }}</code>
+          <a class="mfa-link" :href="mfaSetup.otpauth_url">打开 otpauth 链接</a>
+          <label class="field">
+            <span>输入 6 位动态码确认</span>
+            <input v-model="mfaCode" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" />
+          </label>
+          <button class="btn btn--primary" type="button" :disabled="mfaBusy" @click="confirmMfa">
+            {{ mfaBusy ? '校验中…' : '确认开启' }}
+          </button>
+        </div>
+      </template>
+
+      <template v-else>
+        <p class="hint">当前账号已开启 MFA。关闭会吊销全部管理端会话，并要求重新登录。</p>
+        <button class="btn btn--danger" type="button" :disabled="mfaBusy" @click="turnOffMfa">
+          {{ mfaBusy ? '处理中…' : '关闭 MFA' }}
+        </button>
+      </template>
+    </section>
+
+<section class="card">
+      <header class="card-head">
+        <div>
           <h2>模型配置</h2>
           <p class="hint">
             模型、接口地址和密钥可在这里修改；密钥保存后不会回显，页面只显示来源。
@@ -544,9 +683,9 @@ onMounted(load)
           <small>RULE 失败后直接切规则引擎；RETRY 再试一次后才切规则引擎。</small>
         </label>
         <label class="field">
-          <span>每日预算告警（元）</span>
+          <span>每日预算（元）</span>
           <input v-model.number="form.model.dailyBudgetCny" type="number" min="0" step="1" :disabled="!canUpdate" />
-          <small>只用于运营总览的成本告警，不阻断模型调用；0 表示不告警。</small>
+          <small>达到预算后 AI 自动回退规则；显式 LLM 会返回预算不足。0 表示不限制。</small>
         </label>
       </div>
 
@@ -563,8 +702,8 @@ onMounted(load)
     <section class="card">
       <h2>保留策略</h2>
       <p class="hint">
-        审计与解析日志由清理任务每天按这里的天数物理删除过期记录；备份保留天数是运维参考值，
-        应用不会自动删除备份文件。「清理任务」开关关闭时，这些清理一并暂停。
+        审计与解析日志由清理任务每天按这里的天数物理删除过期记录；数据库每天 03:20 自动备份，并按备份保留天数清理旧文件。
+        「清理任务」开关关闭时，这些清理一并暂停。
       </p>
       <div class="grid-form">
         <label class="field">
@@ -585,6 +724,25 @@ onMounted(load)
           {{ saving ? '保存中…' : '保存设置' }}
         </button>
         <span class="hint">保存只提交本页的改动，后端按节合并写入并记审计。</span>
+      </div>
+      <div class="backup-panel">
+        <div class="backup-head">
+          <div>
+            <strong>数据库备份</strong>
+            <p class="hint">每天 03:20 自动执行；保留 {{ form.retention.backupDays }} 天。</p>
+          </div>
+          <button class="btn" type="button" :disabled="backupBusy || !canUpdate" @click="runBackup">
+            {{ backupBusy ? '备份中…' : '立即备份' }}
+          </button>
+        </div>
+        <p v-if="backupError" class="alert">{{ backupError }}</p>
+        <ul v-if="backups.length" class="backup-list">
+          <li v-for="file in backups.slice(0, 5)" :key="file.file_name">
+            <span class="mono">{{ file.file_name }}</span>
+            <span class="hint">{{ (file.size / 1024 / 1024).toFixed(2) }} MB · {{ fmt(file.created_at) }}</span>
+          </li>
+        </ul>
+        <p v-else class="hint">还没有备份文件。</p>
       </div>
     </section>
 
@@ -845,6 +1003,64 @@ h2 {
   color: var(--text-muted);
   font-size: 12px;
   white-space: nowrap;
+}
+
+.mfa-setup {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fafbf9;
+}
+
+.mfa-secret {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #eef4ef;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.mfa-link {
+  color: var(--brand);
+  font-size: 12px;
+}
+
+.backup-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border);
+}
+
+.backup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.backup-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backup-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
 }
 
 .runtime-status--ok {

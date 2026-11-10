@@ -43,4 +43,12 @@ class RateLimitServiceTest {
 
         assertDoesNotThrow(() -> service.check("test", 1, Duration.ofMinutes(1)));
     }
+
+    @Test
+    void strictModeFailsClosedWhenRedisIsUnavailable() {
+        when(valueOperations.increment(anyString())).thenThrow(new IllegalStateException("redis down"));
+
+        assertThrows(BizException.class,
+                () -> service.checkStrict("test", 1, Duration.ofMinutes(1)));
+    }
 }

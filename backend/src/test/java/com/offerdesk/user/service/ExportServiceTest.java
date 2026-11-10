@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -87,6 +88,20 @@ class ExportServiceTest {
 
         assertThrows(BizException.class, () -> exportService.create(new ExportRequest("ALL", "JSON")));
         verify(exportMapper).updateTask(any(ExportTaskEntity.class));
+    }
+
+    @Test
+    void generateFailsWhenAccountExceedsExportRowLimit() {
+        ExportTaskEntity task = runningTask();
+        when(exportMapper.findById(9L, 42L)).thenReturn(task);
+        when(exportMapper.countExportRows(9L)).thenReturn(50_001L);
+
+        exportService.generate(9L, 42L, "ALL", "CSV");
+
+        verify(exportMapper).updateTask(any(ExportTaskEntity.class));
+        assertEquals("FAILED", task.status);
+        assertEquals("IllegalStateException", task.errorType);
+        verify(exportStorage, org.mockito.Mockito.never()).put(any(), any(), anyLong(), any());
     }
 
     @Test

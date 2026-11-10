@@ -15,7 +15,10 @@ import org.springframework.core.env.Environment;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -50,6 +53,19 @@ class AuthServiceTest {
         assertTrue(preview.exists());
         assertEquals("张三", preview.nickname());
         assertEquals("/media/avatars/9/a.png", preview.avatarUrl());
+    }
+
+    @Test
+    void loginRejectsDisabledUser() {
+        UserEntity user = new UserEntity();
+        user.id = 9L;
+        user.status = "DISABLED";
+        user.agreementVersion = "v1";
+        when(userMapper.findByOpenid("mock_disabled")).thenReturn(user);
+
+        assertThrows(com.offerdesk.common.api.BizException.class,
+                () -> authService.login("disabled", "v1"));
+        verify(jwtService, never()).issue(9L);
     }
 
     @Test

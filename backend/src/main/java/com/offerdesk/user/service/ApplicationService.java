@@ -184,6 +184,10 @@ public class ApplicationService {
         if (job == null) {
             throw new BizException(ErrorCode.NOT_FOUND);
         }
+        if ("ABANDONED".equals(job.decision)) {
+            throw new BizException(ErrorCode.ILLEGAL_TRANSITION,
+                    "该岗位已放弃，不能直接记录投递；请先从岗位详情恢复为暂存或已投");
+        }
         if (applicationMapper.findIdByJob(userId, jobId) != null) {
             throw new BizException(ErrorCode.DUPLICATE_RESOURCE, "该岗位已有投递");
         }
@@ -346,9 +350,7 @@ public class ApplicationService {
         }
 
         String note = blankToNull(request.note());
-        int seq = applicationMapper.maxSeq(userId, id) + 1;
-        applicationMapper.insertEvent(id, userId, seq, "STATUS_CHANGE", fromStatus, toStatus,
-                "USER", note, occurredAt);
+        appendEvent(userId, id, "STATUS_CHANGE", fromStatus, toStatus, "USER", note, occurredAt);
         if ("WITHDRAWN".equals(toStatus)) {
             applicationMapper.cancelPendingByApplication(userId, id);
         } else {
@@ -393,8 +395,7 @@ public class ApplicationService {
                 application.version, now) == 0) {
             throw new BizException(ErrorCode.VERSION_CONFLICT);
         }
-        int seq = applicationMapper.maxSeq(userId, id) + 1;
-        applicationMapper.insertEvent(id, userId, seq, "REVERT", last.toStatus, last.fromStatus,
+        appendEvent(userId, id, "REVERT", last.toStatus, last.fromStatus,
                 "USER", "撤销最近一次状态变更", now);
         List<ApplicationEventEntity> after = applicationMapper.listEvents(userId, id);
         ApplicationEventVO event = after.isEmpty() ? null : toEvent(after.get(after.size() - 1));
@@ -428,9 +429,8 @@ public class ApplicationService {
             throw new BizException(ErrorCode.VERSION_CONFLICT);
         }
 
-        int seq = applicationMapper.maxSeq(userId, id) + 1;
         String eventNote = note == null ? reason : note;
-        applicationMapper.insertEvent(id, userId, seq, "WITHDRAWN", fromStatus, "WITHDRAWN",
+        appendEvent(userId, id, "WITHDRAWN", fromStatus, "WITHDRAWN",
                 "USER", eventNote, occurredAt);
         applicationMapper.cancelPendingByApplication(userId, id);
 
@@ -491,8 +491,7 @@ public class ApplicationService {
             if (applicationMapper.reopen(userId, applicationId, occurredAt) == 0) {
                 throw new BizException(ErrorCode.VERSION_CONFLICT);
             }
-            int seq = applicationMapper.maxSeq(userId, applicationId) + 1;
-            applicationMapper.insertEvent(applicationId, userId, seq, "STATUS_CHANGE",
+            appendEvent(userId, applicationId, "STATUS_CHANGE",
                     "WITHDRAWN", "APPLIED", "USER", blankToNull(note), occurredAt);
             return true;
         }
@@ -514,6 +513,26 @@ public class ApplicationService {
      */
     public static boolean isWithdrawable(String status) {
         return status != null && WITHDRAWABLE.contains(status);
+    }
+
+    /**
+     * 追加事件。seq 由 max+1 计算；并发下唯一键 uk_app_seq 可能先被另一个事务占用，
+     * 这里做有限重试，避免把一次正常状态流转变成 500。
+     */
+    private void appendEvent(long userId, long applicationId, String eventType, String fromStatus,
+            String toStatus, String actor, String note, LocalDateTime occurredAt) {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            int seq = applicationMapper.maxSeq(userId, applicationId) + 1;
+            try {
+                applicationMapper.insertEvent(applicationId, userId, seq, eventType, fromStatus,
+                        toStatus, actor, note, occurredAt);
+                return;
+            } catch (DuplicateKeyException ex) {
+                if (attempt == 2) {
+                    throw ex;
+                }
+            }
+        }
     }
 
     private ApplicationSummary summary(long userId, long id) {

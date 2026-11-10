@@ -91,6 +91,11 @@ public class SystemSettingsService {
         return retentionDays("analyzerDays", DEFAULT_ANALYZER_DAYS);
     }
 
+    /** 数据库备份保留天数；由备份清理任务消费。 */
+    public int backupRetentionDays() {
+        return retentionDays("backupDays", 30);
+    }
+
     /**
      * 模型运行的生效配置。
      *

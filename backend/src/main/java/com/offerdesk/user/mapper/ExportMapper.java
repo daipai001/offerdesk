@@ -37,6 +37,20 @@ public interface ExportMapper {
     @Select("SELECT " + COLUMNS + "FROM exports WHERE user_id = #{userId} ORDER BY id DESC LIMIT #{limit}")
     List<ExportTaskEntity> listByUser(@Param("userId") long userId, @Param("limit") int limit);
 
+    /** 导出前先估算总行数，避免一次性把超大账号全部加载进内存。 */
+    @Select("SELECT (SELECT COUNT(*) FROM jobs WHERE user_id = #{userId} AND deleted_at IS NULL) "
+            + "+ (SELECT COUNT(*) FROM job_requirements WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM applications WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM application_events WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM interviews WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM follow_up_tasks WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM resumes WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM resume_versions WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM resume_items WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM match_reports WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM reviews WHERE user_id = #{userId})")
+    long countExportRows(@Param("userId") long userId);
+
     @Select("SELECT id, nickname, avatar_url, city, status, agreement_version, "
             + "DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%sZ') AS created_at FROM users WHERE id = #{userId}")
     Map<String, Object> findUser(@Param("userId") long userId);

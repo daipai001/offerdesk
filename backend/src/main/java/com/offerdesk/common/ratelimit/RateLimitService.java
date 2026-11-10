@@ -11,7 +11,8 @@ import org.springframework.stereotype.Service;
 /**
  * 固定窗口限流：用于登录、AI、文件导入和导出等成本较高的入口。
  *
- * <p>限流依赖 Redis，但 Redis 异常时选择 fail-open，避免基础设施抖动直接把业务全部拒绝。</p>
+ * <p>{@link #check} 在 Redis 异常时 fail-open，适合可降级的普通入口；
+ * {@link #checkStrict} 在 Redis 异常时 fail-closed，用于登录、AI 等安全敏感入口。
  */
 @Service
 public class RateLimitService {
@@ -30,8 +31,22 @@ public class RateLimitService {
         check(scope + ":u:" + userId, limit, window);
     }
 
+    /** 按用户维度严格限流：Redis 不可用时拒绝请求。 */
+    public void checkUserStrict(String scope, long userId, int limit, Duration window) {
+        checkStrict(scope + ":u:" + userId, limit, window);
+    }
+
     /** 按任意稳定维度限流，例如登录 IP。 */
     public void check(String key, int limit, Duration window) {
+        doCheck(key, limit, window, true);
+    }
+
+    /** 严格限流：Redis 不可用时拒绝请求，避免登录/AI 保护静默失效。 */
+    public void checkStrict(String key, int limit, Duration window) {
+        doCheck(key, limit, window, false);
+    }
+
+    private void doCheck(String key, int limit, Duration window, boolean failOpen) {
         long windowMillis = Math.max(1_000L, window.toMillis());
         long bucket = System.currentTimeMillis() / windowMillis;
         String redisKey = PREFIX + key + ":" + bucket;
@@ -49,7 +64,12 @@ public class RateLimitService {
         } catch (BizException ex) {
             throw ex;
         } catch (Exception ex) {
-            log.warn("rate limit check failed, key={}, fail-open: {}", key, ex.getMessage());
+            if (failOpen) {
+                log.warn("rate limit check failed, key={}, fail-open: {}", key, ex.getMessage());
+                return;
+            }
+            log.error("rate limit check failed, key={}, fail-closed: {}", key, ex.getMessage());
+            throw new BizException(ErrorCode.SERVICE_UNAVAILABLE, "限流服务暂不可用，请稍后重试");
         }
     }
 }

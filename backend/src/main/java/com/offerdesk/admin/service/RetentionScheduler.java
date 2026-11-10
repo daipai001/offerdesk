@@ -38,15 +38,17 @@ public class RetentionScheduler {
     private final AdminSessionMapper adminSessionMapper;
     private final CareerEventMapper careerEventMapper;
     private final SystemSettingsService systemSettingsService;
+    private final DatabaseBackupService databaseBackupService;
 
     public RetentionScheduler(AdminAuditMapper adminAuditMapper, AnalyzerLogMapper analyzerLogMapper,
             AdminSessionMapper adminSessionMapper, CareerEventMapper careerEventMapper,
-            SystemSettingsService systemSettingsService) {
+            SystemSettingsService systemSettingsService, DatabaseBackupService databaseBackupService) {
         this.adminAuditMapper = adminAuditMapper;
         this.analyzerLogMapper = analyzerLogMapper;
         this.adminSessionMapper = adminSessionMapper;
         this.careerEventMapper = careerEventMapper;
         this.systemSettingsService = systemSettingsService;
+        this.databaseBackupService = databaseBackupService;
     }
 
     /** 默认每天 03:40 执行，可用 offerdesk.retention.cron 覆盖。 */
@@ -66,7 +68,8 @@ public class RetentionScheduler {
                     now.minusDays(CAREER_EVENT_RETENTION_DAYS), BATCH_SIZE));
             // 会话行不参与「保留天数」配置：过期一天后直接清掉，避免表无限增长
             int sessions = adminSessionMapper.deleteExpired(now.minusDays(1));
-            if (audits > 0 || analyzers > 0 || careerEvents > 0 || sessions > 0) {
+            int backups = databaseBackupService.cleanupExpired();
+            if (audits > 0 || analyzers > 0 || careerEvents > 0 || sessions > 0 || backups > 0) {
                 log.info("retention purge done: audit_logs={}, analyzer_logs={}, career_events={}, admin_sessions={}",
                         audits, analyzers, careerEvents, sessions);
             }

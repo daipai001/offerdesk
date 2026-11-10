@@ -13,13 +13,13 @@ RUN mvn -B -DskipTests package
 
 FROM eclipse-temurin:21-jre-alpine
 
-RUN apk add --no-cache fontconfig ttf-dejavu \
+RUN apk add --no-cache fontconfig ttf-dejavu mariadb-client \
     && addgroup -S offerdesk \
     && adduser -S offerdesk -G offerdesk
 
 WORKDIR /app
 COPY --from=build /build/target/offerdesk-backend-*.jar /app/offerdesk-backend.jar
-RUN mkdir -p /data/avatars /data/exports /data/resumes \
+RUN mkdir -p /data/avatars /data/exports /data/resumes /data/backups \
     && chown -R offerdesk:offerdesk /app /data
 
 USER offerdesk

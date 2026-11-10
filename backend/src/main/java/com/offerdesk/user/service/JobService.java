@@ -4,8 +4,12 @@ import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.paging.CursorCodec;
 import com.offerdesk.common.paging.CursorPage;
+import com.offerdesk.common.ratelimit.RateLimitService;
 import com.offerdesk.common.web.RequestContext;
+import com.offerdesk.user.support.ai.AiClient;
+import com.offerdesk.user.support.ai.AiGate;
 import com.offerdesk.user.support.ai.AiUnavailableException;
+import com.offerdesk.user.support.ai.AiUsageService;
 import com.offerdesk.user.dto.CreateApplicationRequest;
 import com.offerdesk.user.dto.CreateJobRequest;
 import com.offerdesk.user.dto.JobAbandonRequest;
@@ -36,6 +40,7 @@ import com.offerdesk.user.vo.RequirementVO;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -78,10 +83,11 @@ public class JobService {
     private final AiJobParseService aiParseService;
     private final MatchReportMapper matchReportMapper;
     private final DesensitizeService desensitizeService;
-    private final AiConsentService aiConsentService;
+    private final AiGate aiGate;
+    private final AiUsageService aiUsageService;
+    private final RateLimitService rateLimitService;
     private final ApplicationService applicationService;
     private final AnalyzerLogMapper analyzerLogMapper;
-    private final SystemSettingsService systemSettingsService;
     private final CareerMarketService careerMarketService;
     private final JobCapabilityExtractionService jobCapabilityExtractionService;
     private final TransactionTemplate transactionTemplate;
@@ -90,9 +96,9 @@ public class JobService {
 
     public JobService(JobMapper jobMapper, RequirementMapper requirementMapper, JobParseService parseService,
             AiJobParseService aiParseService, MatchReportMapper matchReportMapper,
-            DesensitizeService desensitizeService, AiConsentService aiConsentService,
+            DesensitizeService desensitizeService,
+            AiGate aiGate, AiUsageService aiUsageService, RateLimitService rateLimitService,
             ApplicationService applicationService, AnalyzerLogMapper analyzerLogMapper,
-            SystemSettingsService systemSettingsService,
             CareerMarketService careerMarketService,
             JobCapabilityExtractionService jobCapabilityExtractionService,
             PlatformTransactionManager transactionManager,
@@ -103,10 +109,11 @@ public class JobService {
         this.aiParseService = aiParseService;
         this.matchReportMapper = matchReportMapper;
         this.desensitizeService = desensitizeService;
-        this.aiConsentService = aiConsentService;
+        this.aiGate = aiGate;
+        this.aiUsageService = aiUsageService;
+        this.rateLimitService = rateLimitService;
         this.applicationService = applicationService;
         this.analyzerLogMapper = analyzerLogMapper;
-        this.systemSettingsService = systemSettingsService;
         this.careerMarketService = careerMarketService;
         this.jobCapabilityExtractionService = jobCapabilityExtractionService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
@@ -119,6 +126,7 @@ public class JobService {
      */
     public JobCreatedResponse create(CreateJobRequest request) {
         long userId = RequestContext.requireUserId();
+        rateLimitService.checkUser("job-create", userId, 60, Duration.ofHours(1));
         String dedupeHash = sha1Hex(normalize(request.jdRaw()));
         Long duplicateId = jobMapper.findDuplicateId(userId, dedupeHash);
         if (duplicateId != null && !Boolean.TRUE.equals(request.ignoreDuplicate())) {
@@ -141,25 +149,20 @@ public class JobService {
             jobMapper.insert(job);
             jobMapper.insertSource(userId, job.id, sourceType, job.sourceUrl, job.jdRaw,
                     sha256Hex(request.jdRaw()));
+            // 岗位与初始归属同一事务：投递创建失败时不能留下“接口成功但没有投递”的半成品
+            if ("APPLIED".equals(initialDecision)) {
+                applicationService.create(new CreateApplicationRequest(
+                        Long.toString(job.id), job.channel, OffsetDateTime.now(ZoneOffset.UTC), null, null));
+            } else if ("ABANDONED".equals(initialDecision)) {
+                String reason = request.abandonReason() == null ? "OTHER" : request.abandonReason();
+                if (jobMapper.markAbandoned(userId, job.id, reason, null) == 0) {
+                    throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "岗位状态已变化，无法标记为放弃");
+                }
+            }
         });
 
         String status = parseInternal(userId, job.id, normalizeParseEngine(analyzerMode));
 
-        // 用户在导入时选择“已投岗”时，同步创建投递记录、状态事件和跟进任务。
-        if ("APPLIED".equals(initialDecision)) {
-            try {
-                applicationService.create(new CreateApplicationRequest(
-                        Long.toString(job.id), job.channel, OffsetDateTime.now(ZoneOffset.UTC), null, null));
-            } catch (Exception ex) {
-                // 岗位已保存，投递记录创建失败时仍保留岗位；用户可在详情页手动记录投递。
-                log.error("create initial application failed, job_id={}", job.id, ex);
-            }
-        } else if ("ABANDONED".equals(initialDecision)) {
-            String reason = request.abandonReason() == null ? "OTHER" : request.abandonReason();
-            if (jobMapper.markAbandoned(userId, job.id, reason, null) == 0) {
-                log.warn("mark imported job abandoned failed, job_id={}", job.id);
-            }
-        }
         JobEntity parsed = jobMapper.findById(userId, job.id);
         LocalDateTime createdAt = jobMapper.findCreatedAt(job.id);
         return new JobCreatedResponse(
@@ -436,15 +439,10 @@ public class JobService {
         if (!force && "PARSED".equals(job.parseStatus)) {
             return new ParseStatusVO(null, "PARSED", 100, "DONE", 0);
         }
+        rateLimitService.checkUserStrict("job-parse", userId, 30, Duration.ofHours(1));
         String engine = normalizeParseEngine(request == null ? null : request.engine());
-        // 明确指定 LLM 但没有配置密钥或没有用户授权时直接报错，避免用户以为已经走了 AI。
-        if ("LLM".equals(engine) && !aiParseService.available()) {
-            throw new BizException(ErrorCode.MODEL_UNAVAILABLE,
-                    "AI 未启用，请先配置 AI_API_KEY，或改用规则解析");
-        }
-        if ("LLM".equals(engine) && !aiConsentService.enabled(userId)) {
-            throw new BizException(ErrorCode.AI_CONSENT_REQUIRED,
-                    "尚未开启外部 AI 解析，请先在「我的 → 数据与隐私」中授权");
+        if ("LLM".equals(engine)) {
+            aiGate.requireText(userId);
         }
         String status = parseInternal(userId, jobId, engine);
         boolean parsed = "PARSED".equals(status);
@@ -634,13 +632,14 @@ public class JobService {
                     job.jdRaw == null ? "" : job.jdRaw);
             String actualEngine = "RULE";
             JobParseService.ParseResult result = null;
-            if (!"RULE".equals(requested) && aiParseService.available()
-                    && aiConsentService.enabled(userId) && systemSettingsService.externalParseEnabled()) {
+            AiClient.AiCompletion usage = null;
+            if (!"RULE".equals(requested) && aiGate.textAvailable(userId)) {
                 try {
-                    result = aiParseService.parse(parseText, job.title);
+                    AiJobParseService.Result aiResult = aiParseService.parse(parseText, job.title);
+                    result = aiResult.parsed();
+                    usage = aiResult.usage();
                     actualEngine = "LLM";
                 } catch (AiUnavailableException ex) {
-                    // 模型超时或输出不合法时降级，不阻断岗位录入。
                     log.warn("ai parse fallback to rule, job_id={}, reason={}", jobId, ex.getMessage());
                 }
             } else if ("LLM".equals(requested)) {
@@ -651,15 +650,15 @@ public class JobService {
             }
             String resolvedEngine = actualEngine;
             JobParseService.ParseResult resolved = result;
+            AiClient.AiCompletion resolvedUsage = usage;
             transactionTemplate.executeWithoutResult(status -> applyParseResult(userId, jobId, resolved,
                     resolvedEngine));
-            // 公共库写入单独开事务；失败只记日志，不能把已经成功的私人岗位解析回滚掉。
             try {
                 careerMarketService.ingestParsedJob(jobId);
             } catch (Exception marketEx) {
                 log.warn("career market ingest failed, job_id={}: {}", jobId, marketEx.getMessage());
             }
-            recordAnalyzerLog(userId, jobId, resolvedEngine, true, startedAtNanos, null);
+            recordAnalyzerLog(userId, jobId, resolvedEngine, true, startedAtNanos, resolvedUsage, null);
             return "PARSED";
         } catch (Exception ex) {
             log.error("parse job failed, user_id={}, job_id={}", userId, jobId, ex);
@@ -669,7 +668,7 @@ public class JobService {
                 log.warn("mark parse failed error, job_id={}", jobId, markEx);
             }
             recordAnalyzerLog(userId, jobId, "LLM".equals(requested) ? "LLM" : "RULE", false,
-                    startedAtNanos, ex.getClass().getSimpleName());
+                    startedAtNanos, null, ex.getClass().getSimpleName());
             return "FAILED";
         }
     }
@@ -687,15 +686,20 @@ public class JobService {
      * 耗时、错误类型与重试次数；日志写失败只告警，不影响解析结果本身。
      */
     private void recordAnalyzerLog(long userId, long jobId, String engine, boolean success,
-            long startedAtNanos, String errorType) {
+            long startedAtNanos, AiClient.AiCompletion usage, String errorType) {
         try {
             int latencyMs = (int) Math.min(Integer.MAX_VALUE, (System.nanoTime() - startedAtNanos) / 1_000_000);
             String taskId = "pt_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
             String errorTypeValue = errorType == null || errorType.length() <= 32
                     ? errorType : errorType.substring(0, 32);
-            analyzerLogMapper.insert(userId, jobId, engine, success, latencyMs,
+            int tokensIn = usage == null ? 0 : Math.max(0, usage.tokensIn());
+            int tokensOut = usage == null ? 0 : Math.max(0, usage.tokensOut());
+            java.math.BigDecimal cost = usage == null ? java.math.BigDecimal.ZERO
+                    : aiUsageService.costOf(usage);
+            analyzerLogMapper.insert(userId, "JOB", jobId, engine, success, latencyMs,
+                    tokensIn, tokensOut, errorTypeValue, cost,
                     analyzerLogMapper.countAttempts(userId, jobId), taskId,
-                    RequestContext.currentRequestId(), errorTypeValue);
+                    RequestContext.currentRequestId());
         } catch (RuntimeException ex) {
             log.warn("write analyzer log failed, job_id={}: {}", jobId, ex.getMessage());
         }

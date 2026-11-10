@@ -26,6 +26,7 @@ import com.offerdesk.user.mapper.ResumeMapper;
 import com.offerdesk.user.mapper.UserMapper;
 import com.offerdesk.user.mapper.UserProfileMapper;
 import com.offerdesk.user.support.match.CapabilityMatchEngine;
+import com.offerdesk.user.support.match.SalaryParser;
 import com.offerdesk.user.support.CitySupport;
 import com.offerdesk.user.support.JobFamilySupport;
 import com.offerdesk.user.support.RequirementSupport;
@@ -62,9 +63,6 @@ public class MatchService {
     private static final String ENGINE = "RULE";
     private static final int REPORT_HISTORY_LIMIT = 20;
     private static final Pattern YEAR_PATTERN = Pattern.compile("(\\d{1,2}(?:\\.\\d+)?)\\s*年");
-    private static final Pattern SALARY_RANGE = Pattern.compile(
-            "(\\d+(?:\\.\\d+)?)\\s*([kK千]|万)?\\s*[-~—至]\\s*(\\d+(?:\\.\\d+)?)\\s*([kK千]|万)?");
-    private static final Pattern SALARY_SINGLE = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*([kK千]|万)");
     private static final List<String> EDUCATION_WORDS =
             List.of("学历", "本科", "硕士", "博士", "大专", "专科", "统招", "985", "211");
     private static final List<String> LANGUAGE_WORDS =
@@ -533,8 +531,8 @@ public class MatchService {
             return gates;
         }
 
-        SalaryRange jobSalary = parseSalary(job.salaryRange);
-        SalaryRange expectedSalary = parseSalary(profile.expectedSalary);
+        SalaryParser.Range jobSalary = SalaryParser.parse(job.salaryRange);
+        SalaryParser.Range expectedSalary = SalaryParser.parse(profile.expectedSalary);
         if (jobSalary != null && expectedSalary != null) {
             gates.add(salaryGate(job, jobSalary, expectedSalary));
         }
@@ -589,10 +587,10 @@ public class MatchService {
         return gates;
     }
 
-    private GateResult salaryGate(JobEntity job, SalaryRange jobSalary, SalaryRange expected) {
+    private GateResult salaryGate(JobEntity job, SalaryParser.Range jobSalary, SalaryParser.Range expected) {
         double overlapMin = Math.max(jobSalary.min(), expected.min());
         double overlapMax = Math.min(jobSalary.max(), expected.max());
-        String note = "JD 薪资「" + safe(job.salaryRange) + "」，画像期望「" + safe(expected.expectedText()) + "」";
+        String note = "JD 薪资「" + safe(job.salaryRange) + "」，画像期望「" + safe(expected.text()) + "」";
         if (overlapMin <= overlapMax) {
             return new GateResult("薪资", "MET", note + "，存在重叠", null, null, null);
         }
@@ -609,37 +607,6 @@ public class MatchService {
     }
 
     /** 把「20-35K」「20-40万」统一折算成月薪 K。 */
-    private SalaryRange parseSalary(String text) {
-        if (text == null || text.isBlank()) {
-            return null;
-        }
-        Matcher range = SALARY_RANGE.matcher(text);
-        if (range.find()) {
-            String firstUnit = range.group(2);
-            String secondUnit = range.group(4) == null ? firstUnit : range.group(4);
-            double first = monthlyK(Double.parseDouble(range.group(1)), firstUnit);
-            double second = monthlyK(Double.parseDouble(range.group(3)), secondUnit);
-            double min = Math.min(first, second);
-            double max = Math.max(first, second);
-            return new SalaryRange(min, max, text);
-        }
-        Matcher single = SALARY_SINGLE.matcher(text);
-        if (single.find()) {
-            double value = monthlyK(Double.parseDouble(single.group(1)), single.group(2));
-            return new SalaryRange(value * 0.9, value * 1.1, text);
-        }
-        return null;
-    }
-
-    private double monthlyK(double value, String unit) {
-        if (unit == null) {
-            return value;
-        }
-        if ("万".equals(unit)) {
-            return value * 10 / 12;
-        }
-        return value;
-    }
 
     private String inferSeniority(String title) {
         if (title == null) {
@@ -1185,6 +1152,4 @@ public class MatchService {
     }
 
     /** 统一折算成月薪 K 的薪资区间。 */
-    private record SalaryRange(double min, double max, String expectedText) {
-    }
 }

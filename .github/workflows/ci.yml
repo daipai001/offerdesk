@@ -67,6 +67,84 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  db-init:
+    name: Database init smoke
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: offerdesk
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MySQL client
+        run: sudo apt-get update && sudo apt-get install -y mysql-client
+      - name: Initialize schema and migrations
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: 3306
+          MYSQL_ROOT_USER: root
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: offerdesk
+          SCHEMA_DIR: ${{ github.workspace }}/docs
+          SEED_CAREER: 'true'
+        run: |
+          chmod +x deploy/init-db.sh
+          bash deploy/init-db.sh
+      - name: Assert seed data
+        env:
+          MYSQL_PWD: root
+        run: |
+          set -e
+          tables=$(mysql -h127.0.0.1 -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='offerdesk'")
+          capabilities=$(mysql -h127.0.0.1 -uroot -N offerdesk -e "SELECT COUNT(*) FROM capability_taxonomy")
+          aliases=$(mysql -h127.0.0.1 -uroot -N offerdesk -e "SELECT COUNT(*) FROM capability_aliases")
+          echo "tables=$tables capabilities=$capabilities aliases=$aliases"
+          test "$tables" -ge 49
+          test "$capabilities" -ge 88
+          test "$aliases" -ge 259
+
+  docker-build:
+    name: Docker image build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build backend image
+        run: docker build -f deploy/backend.Dockerfile -t offerdesk-backend:ci .
+      - name: Build admin image
+        run: docker build -f deploy/admin.Dockerfile -t offerdesk-admin:ci .
+
+  xcx-regression:
+    name: Real WeChat mini program regression
+    if: vars.XCX_REGRESSION_ENABLED == 'true'
+    runs-on: [self-hosted, windows, xcx]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        working-directory: frontend/user-xcx
+        run: npm ci
+      - name: Run integration tests
+        working-directory: frontend/user-xcx
+        env:
+          OFFERDESK_AUTOMATION_WS: ${{ vars.OFFERDESK_AUTOMATION_WS }}
+          OFFERDESK_API_BASE_URL: ${{ vars.OFFERDESK_API_BASE_URL }}
+          OFFERDESK_TEST_JWT_SECRET: ${{ secrets.OFFERDESK_TEST_JWT_SECRET }}
+          OFFERDESK_TEST_USER_ID: ${{ vars.OFFERDESK_TEST_USER_ID }}
+          OFFERDESK_TEST_JOB_ID: ${{ vars.OFFERDESK_TEST_JOB_ID }}
+        run: npm test
+
   miniprogram-syntax:
     name: Mini program syntax
     runs-on: ubuntu-latest

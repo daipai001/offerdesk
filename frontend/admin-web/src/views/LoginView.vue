@@ -5,12 +5,8 @@ import { ApiError, request, setTokens } from '../api/client'
 import { setProfile } from '../stores/auth'
 
 /**
- * 管理端登录页：邮箱 + 口令 + 图形验证码，一步完成
- * （验证码一次有效、2 分钟过期、不区分大小写）。
- *
- * MFA 暂不开放：后端 /admin/auth/mfa/verify 已实现，界面按当前阶段先隐藏，
- * 账号也未绑定动态口令。若后端仍返回 mfa_required，这里给出明确提示，
- * 而不是把用户卡在没有入口的第二步。后续开放时在 submit() 里补回分支。
+ * 管理端登录页：邮箱 + 口令 + 图形验证码；已绑定 MFA 的账号进入第二步动态码校验。
+ * （验证码一次有效、2 分钟过期、不区分大小写）
  *
  * 与小程序端登录完全独立：没有微信授权、没有注册入口，
  * 账号由受控流程写入 admin_users，前端只负责提交凭证。
@@ -25,6 +21,9 @@ const captchaCode = ref('')
 const captchaLoading = ref(false)
 const error = ref('')
 const submitting = ref(false)
+const mfaStep = ref(false)
+const mfaTicket = ref('')
+const mfaCode = ref('')
 
 /**
  * 左侧文案轮播：按运营后台四条核心链路循环高亮，配合标题流光与伪终端脉搏行，
@@ -320,8 +319,10 @@ async function submit() {
       }
     })
     if (data.mfa_required) {
-      error.value = '该账号已开启二次验证，当前版本暂未开放 MFA，请先在系统设置里关闭该账号的动态口令。'
-      await loadCaptcha()
+      mfaTicket.value = data.mfa_ticket
+      mfaCode.value = ''
+      mfaStep.value = true
+      error.value = ''
       submitting.value = false
       return
     }
@@ -335,6 +336,35 @@ async function submit() {
     await loadCaptcha()
     submitting.value = false
   }
+}
+
+async function submitMfa() {
+  if (submitting.value) {
+    return
+  }
+  error.value = ''
+  submitting.value = true
+  try {
+    const data = await request('/admin/auth/mfa/verify', {
+      method: 'POST',
+      body: { mfa_ticket: mfaTicket.value, code: mfaCode.value.trim() }
+    })
+    setTokens(data.access_token, data.refresh_token)
+    setProfile(data.profile)
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/overview'
+    await router.replace(redirect)
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : '动态码校验失败，请重试'
+    submitting.value = false
+  }
+}
+
+function backToPassword() {
+  mfaStep.value = false
+  mfaTicket.value = ''
+  mfaCode.value = ''
+  error.value = ''
+  loadCaptcha()
 }
 
 onMounted(() => {
@@ -435,69 +465,96 @@ onBeforeUnmount(() => {
 
     <!-- 右侧：登录表单 -->
     <section class="panel">
-      <form class="form" @submit.prevent="submit">
+      <form class="form" @submit.prevent="mfaStep ? submitMfa() : submit()">
         <div class="form-head">
-          <h2>管理员登录</h2>
-          <p>仅限受控流程创建的运营账号。</p>
+          <h2>{{ mfaStep ? '二次验证' : '管理员登录' }}</h2>
+          <p>{{ mfaStep ? '请输入 Authenticator 中的 6 位动态码' : '仅限受控流程创建的运营账号。' }}</p>
         </div>
 
         <p v-if="error" class="alert">{{ error }}</p>
 
-        <div class="field">
-          <label for="login-email">账号</label>
-          <input
-            id="login-email"
-            v-model="email"
-            type="text"
-            autocomplete="username"
-            placeholder="offerdesk"
-          />
-        </div>
-
-        <div class="field">
-          <label for="login-password">口令</label>
-          <input
-            id="login-password"
-            v-model="password"
-            type="password"
-            autocomplete="current-password"
-            placeholder="请输入口令"
-          />
-        </div>
-
-        <div class="field">
-          <label for="login-captcha">图形验证码</label>
-          <div class="captcha">
+        <template v-if="!mfaStep">
+          <div class="field">
+            <label for="login-email">账号</label>
             <input
-              id="login-captcha"
-              v-model="captchaCode"
+              id="login-email"
+              v-model="email"
               type="text"
-              autocomplete="off"
-              maxlength="4"
-              placeholder="4 位字符"
+              autocomplete="username"
+              placeholder="offerdesk"
             />
-            <img
-              v-if="captcha.image"
-              :key="captcha.id"
-              class="captcha-img"
-              :src="captcha.image"
-              alt="图形验证码"
-              title="看不清？点击换一张"
-              @click="loadCaptcha"
-            />
-            <button v-else class="captcha-refresh" type="button" :disabled="captchaLoading" @click="loadCaptcha">
-              {{ captchaLoading ? '加载中…' : '获取验证码' }}
-            </button>
           </div>
-        </div>
 
-        <button class="submit" type="submit" :disabled="submitting || !email || !password || !captchaCode">
-          {{ submitting ? '登录中…' : '登录' }}
-        </button>
+          <div class="field">
+            <label for="login-password">口令</label>
+            <input
+              id="login-password"
+              v-model="password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="请输入口令"
+            />
+          </div>
 
-        <p class="hint">
-          连续输错 5 次会锁定 15 分钟。验证码不区分大小写、一次有效，看不清可点击图片换一张。
-        </p>
+          <div class="field">
+            <label for="login-captcha">图形验证码</label>
+            <div class="captcha">
+              <input
+                id="login-captcha"
+                v-model="captchaCode"
+                type="text"
+                autocomplete="off"
+                maxlength="4"
+                placeholder="4 位字符"
+              />
+              <img
+                v-if="captcha.image"
+                :key="captcha.id"
+                class="captcha-img"
+                :src="captcha.image"
+                alt="图形验证码"
+                title="看不清？点击换一张"
+                @click="loadCaptcha"
+              />
+              <button v-else class="captcha-refresh" type="button" :disabled="captchaLoading" @click="loadCaptcha">
+                {{ captchaLoading ? '加载中…' : '获取验证码' }}
+              </button>
+            </div>
+          </div>
+
+          <button class="submit" type="submit" :disabled="submitting || !email || !password || !captchaCode">
+            {{ submitting ? '登录中…' : '登录' }}
+          </button>
+
+          <p class="hint">
+            连续输错 5 次会锁定 15 分钟。验证码不区分大小写、一次有效，看不清可点击图片换一张。
+          </p>
+        </template>
+
+        <template v-else>
+          <div class="field">
+            <label for="login-mfa">6 位动态码</label>
+            <input
+              id="login-mfa"
+              v-model="mfaCode"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+              placeholder="000000"
+            />
+          </div>
+
+          <button class="submit" type="submit" :disabled="submitting || mfaCode.trim().length !== 6">
+            {{ submitting ? '校验中…' : '验证并登录' }}
+          </button>
+
+          <button class="link-button" type="button" @click="backToPassword">返回账号密码登录</button>
+
+          <p class="hint">
+            动态码每 30 秒更新一次；连续输错会计入登录失败次数，5 次后锁定 15 分钟。
+          </p>
+        </template>
       </form>
     </section>
   </div>
@@ -1034,6 +1091,22 @@ onBeforeUnmount(() => {
   background: rgba(22, 24, 29, 0.1);
   color: rgba(22, 24, 29, 0.4);
   cursor: not-allowed;
+}
+
+.link-button {
+  width: 100%;
+  margin-top: 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link-button:hover {
+  color: var(--text);
 }
 
 .alert {

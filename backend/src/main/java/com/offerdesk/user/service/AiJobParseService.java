@@ -72,7 +72,7 @@ public class AiJobParseService {
     /**
      * 调用模型抽取 JD 结构化字段。失败时抛 AiUnavailableException，不吞异常。
      */
-    public JobParseService.ParseResult parse(String rawText, String titleHint) {
+    public Result parse(String rawText, String titleHint) {
         if (!available()) {
             throw new AiUnavailableException("AI 未启用或缺少 api-key 配置");
         }
@@ -82,9 +82,9 @@ public class AiJobParseService {
         }
         String userPrompt = "岗位标题提示：" + (titleHint == null || titleHint.isBlank() ? "无" : titleHint)
                 + "\nJD 原文：\n" + text;
-        JsonNode node = aiClient.readJson(
-                aiClient.complete(SYSTEM_PROMPT, userPrompt,
-                        Math.max(properties.getMaxTokens(), JD_PARSE_MAX_TOKENS)));
+        AiClient.AiCompletion completion = aiClient.completeWithUsage(
+                SYSTEM_PROMPT, userPrompt, Math.max(properties.getMaxTokens(), JD_PARSE_MAX_TOKENS));
+        JsonNode node = aiClient.readJson(completion.content());
 
         String company = textOf(node, "company", 128);
         String title = textOf(node, "title", 200);
@@ -125,8 +125,11 @@ public class AiJobParseService {
         requirements.forEach(item -> confidences.add(item.confidence().doubleValue()));
         BigDecimal avg = average(confidences);
         log.info("ai job parse ok, title={}, requirements={}", title, requirements.size());
-        return new JobParseService.ParseResult(company, title, city, salary, deadline, jobFamily,
-                avg, requirements);
+        return new Result(new JobParseService.ParseResult(company, title, city, salary, deadline, jobFamily,
+                avg, requirements), completion);
+    }
+
+    public record Result(JobParseService.ParseResult parsed, AiClient.AiCompletion usage) {
     }
 
     private List<JobParseService.ParsedRequirement> requirementsOf(JsonNode array) {

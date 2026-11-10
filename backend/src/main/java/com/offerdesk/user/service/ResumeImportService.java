@@ -18,6 +18,8 @@ import com.offerdesk.user.entity.ResumeVersionEntity;
 import com.offerdesk.user.entity.UserEntity;
 import com.offerdesk.user.mapper.ResumeImportMapper;
 import com.offerdesk.user.mapper.UserMapper;
+import com.offerdesk.user.support.ai.AiGate;
+import com.offerdesk.user.support.ai.AiUsageService;
 import com.offerdesk.user.support.parser.ResumeFileTextExtractor;
 import com.offerdesk.user.support.parser.ResumeTextParser;
 import com.offerdesk.user.vo.ResumeImportConfirmResponse;
@@ -65,7 +67,8 @@ public class ResumeImportService {
     private final ResumeFileTextExtractor textExtractor;
     private final ResumeTextParser textParser;
     private final AiResumeParseService aiResumeParseService;
-    private final AiConsentService aiConsentService;
+    private final AiGate aiGate;
+    private final AiUsageService aiUsageService;
     private final DesensitizeService desensitizeService;
     private final ObjectMapper objectMapper;
     private final RateLimitService rateLimitService;
@@ -74,7 +77,8 @@ public class ResumeImportService {
     public ResumeImportService(ResumeImportMapper importMapper, UserMapper userMapper,
             ResumeService resumeService, ResumeFileTextExtractor textExtractor,
             ResumeTextParser textParser, AiResumeParseService aiResumeParseService,
-            AiConsentService aiConsentService, DesensitizeService desensitizeService,
+            AiGate aiGate, AiUsageService aiUsageService,
+            DesensitizeService desensitizeService,
             ObjectMapper objectMapper, RateLimitService rateLimitService,
             @Qualifier("resumeFileStorage") FileStorage resumeStorage) {
         this.importMapper = importMapper;
@@ -83,7 +87,8 @@ public class ResumeImportService {
         this.textExtractor = textExtractor;
         this.textParser = textParser;
         this.aiResumeParseService = aiResumeParseService;
-        this.aiConsentService = aiConsentService;
+        this.aiGate = aiGate;
+        this.aiUsageService = aiUsageService;
         this.desensitizeService = desensitizeService;
         this.objectMapper = objectMapper;
         this.rateLimitService = rateLimitService;
@@ -92,7 +97,7 @@ public class ResumeImportService {
 
     public ResumeImportVO upload(MultipartFile file) {
         long userId = RequestContext.requireUserId();
-        rateLimitService.checkUser("resume-import", userId, 10, Duration.ofHours(1));
+        rateLimitService.checkUserStrict("resume-import", userId, 10, Duration.ofHours(1));
         if (file == null || file.isEmpty()) {
             throw new BizException(ErrorCode.INVALID_PARAM, "请选择简历文件");
         }
@@ -224,13 +229,19 @@ public class ResumeImportService {
      * AI 未启用、超时或输出非法时回退到确定性规则解析，保证导入不中断。
      */
     private ParseOutcome parseItems(long userId, String masked) {
-        if (aiConsentService.enabled(userId) && aiResumeParseService.available()) {
+        if (aiGate.textAvailable(userId)) {
+            long startedAt = System.nanoTime();
             try {
-                List<ResumeImportItem> items = aiResumeParseService.parse(masked);
-                if (!items.isEmpty()) {
-                    return new ParseOutcome(aiResumeParseService.consolidateForImport(items), "AI");
+                AiResumeParseService.Result result = aiResumeParseService.parse(masked);
+                aiUsageService.record(userId, "RESUME_IMP", 0,
+                        aiResumeParseService.model(), result.usage(), true, null);
+                if (!result.items().isEmpty()) {
+                    return new ParseOutcome(aiResumeParseService.consolidateForImport(result.items()), "AI");
                 }
             } catch (Exception ex) {
+                long latencyMs = (System.nanoTime() - startedAt) / 1_000_000;
+                aiUsageService.recordFailure(userId, "RESUME_IMP", 0,
+                        aiResumeParseService.model(), latencyMs, ex.getClass().getSimpleName());
                 log.warn("AI 简历解析失败，回退规则解析：{}", ex.getMessage());
             }
         }

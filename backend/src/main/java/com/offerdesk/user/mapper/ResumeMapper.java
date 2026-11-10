@@ -162,8 +162,12 @@ public interface ResumeMapper {
     int countVersionsByName(@Param("userId") long userId, @Param("resumeId") long resumeId,
             @Param("name") String name);
 
-    @Select("SELECT name FROM resume_versions WHERE user_id = #{userId} AND resume_id = #{resumeId} "
-            + "AND archived_at IS NULL")
+    /**
+     * 生成新版本名时要避开所有历史版本名，而不只是未归档版本。
+     * 归档逻辑虽然会把名称改成 archived-{id}，但历史数据/手工数据不一定遵守；
+     * 这里按全量名称判断，避免再次撞上 uk_resume_name(resume_id, name)。
+     */
+    @Select("SELECT name FROM resume_versions WHERE user_id = #{userId} AND resume_id = #{resumeId}")
     List<String> listVersionNames(@Param("userId") long userId, @Param("resumeId") long resumeId);
 
     @Update("UPDATE resume_versions SET is_default = 0 WHERE user_id = #{userId} "

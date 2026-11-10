@@ -13,6 +13,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.offerdesk.user.support.JobFamilySupport;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -21,6 +23,18 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class JobParseService {
+
+    private final JobFamilySupport familySupport;
+
+    /** 测试与纯规则调用使用无参构造；Spring 运行时注入数据库规则。 */
+    public JobParseService() {
+        this(null);
+    }
+
+    @Autowired
+    public JobParseService(JobFamilySupport familySupport) {
+        this.familySupport = familySupport;
+    }
 
     private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final Pattern FULL_DATE = Pattern.compile("(20\\d{2})[-/年](\\d{1,2})[-/月](\\d{1,2})日?");
@@ -156,6 +170,12 @@ public class JobParseService {
      */
     public String classifyJobFamily(String title) {
         String text = title == null ? "" : title;
+        if (familySupport != null) {
+            String resolved = familySupport.resolve(text);
+            if (resolved != null) {
+                return resolved;
+            }
+        }
         if (containsAny(text, List.of("数据分析", "数据科学", "商业分析", "BI"))) {
             return "DATA";
         }

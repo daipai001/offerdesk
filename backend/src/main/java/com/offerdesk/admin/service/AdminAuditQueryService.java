@@ -3,6 +3,7 @@ package com.offerdesk.admin.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.offerdesk.admin.entity.AuditLogEntity;
 import com.offerdesk.admin.mapper.AdminAuditQueryMapper;
+import com.offerdesk.common.csv.CsvWriter;
 import com.offerdesk.admin.security.AdminContext;
 import com.offerdesk.admin.vo.AuditLogPageVO;
 import com.offerdesk.admin.vo.AuditLogVO;
@@ -150,17 +151,17 @@ public class AdminAuditQueryService {
         csv.append('\uFEFF');
         csv.append("id,at_utc,actor,role,action,resource,user_id,request_id,ip,result,meta\r\n");
         for (AuditLogEntity row : rows) {
-            csv.append(csvCell(Long.toString(row.id))).append(',')
-                    .append(csvCell(row.createdAt == null ? "" : row.createdAt.format(CSV_TIME))).append(',')
-                    .append(csvCell(AuditLogVO.actorOf(row))).append(',')
-                    .append(csvCell(row.adminRole)).append(',')
-                    .append(csvCell(row.action)).append(',')
-                    .append(csvCell(AuditLogVO.resourceOf(row))).append(',')
-                    .append(csvCell(row.userId == null ? "" : Long.toString(row.userId))).append(',')
-                    .append(csvCell(row.requestId)).append(',')
-                    .append(csvCell(row.ip)).append(',')
-                    .append(csvCell(row.result)).append(',')
-                    .append(csvCell(row.meta)).append("\r\n");
+            csv.append(CsvWriter.cell(Long.toString(row.id))).append(',')
+                    .append(CsvWriter.cell(row.createdAt == null ? "" : row.createdAt.format(CSV_TIME))).append(',')
+                    .append(CsvWriter.cell(AuditLogVO.actorOf(row))).append(',')
+                    .append(CsvWriter.cell(row.adminRole)).append(',')
+                    .append(CsvWriter.cell(row.action)).append(',')
+                    .append(CsvWriter.cell(AuditLogVO.resourceOf(row))).append(',')
+                    .append(CsvWriter.cell(row.userId == null ? "" : Long.toString(row.userId))).append(',')
+                    .append(CsvWriter.cell(row.requestId)).append(',')
+                    .append(CsvWriter.cell(row.ip)).append(',')
+                    .append(CsvWriter.cell(row.result)).append(',')
+                    .append(CsvWriter.cell(row.meta)).append("\r\n");
         }
         return csv.toString().getBytes(StandardCharsets.UTF_8);
     }
@@ -169,16 +170,6 @@ public class AdminAuditQueryService {
      * 含逗号/引号/换行的字段一律加引号，内部引号翻倍（RFC 4180）。
      * 以 = + - @ 或制表符开头的值前面补一个单引号，防止 Excel 把审计数据当公式执行（CSV 注入）。
      */
-    private static String csvCell(String value) {
-        String text = value == null ? "" : value;
-        if (!text.isEmpty() && "=+-@\t\r".indexOf(text.charAt(0)) >= 0) {
-            text = "'" + text;
-        }
-        if (text.contains(",") || text.contains("\"") || text.contains("\n") || text.contains("\r")) {
-            return "\"" + text.replace("\"", "\"\"") + "\"";
-        }
-        return text;
-    }
 
     private String validateResult(String result) {
         String filter = blankToNull(result);

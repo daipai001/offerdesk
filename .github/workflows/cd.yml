@@ -64,6 +64,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  deployment-gate:
+    name: Deployment configuration
+    if: github.event_name == 'push' && vars.DEPLOY_ENABLED != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain skipped deployment
+        run: |
+          echo "::warning::DEPLOY_ENABLED is not 'true'; production deploy was skipped."
+          echo "### Production deploy skipped" >> "$GITHUB_STEP_SUMMARY"
+          echo "Set repository variable DEPLOY_ENABLED=true and the DEPLOY_* secrets to enable CD deployment." >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
     name: Deploy production
     needs: build

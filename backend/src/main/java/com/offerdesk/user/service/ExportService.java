@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
+import com.offerdesk.common.csv.CsvWriter;
 import com.offerdesk.common.ratelimit.RateLimitService;
 import com.offerdesk.common.storage.FileStorage;
 import com.offerdesk.common.storage.StorageException;
@@ -49,6 +50,7 @@ public class ExportService {
     private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final int TASK_LIMIT = 20;
     private static final int EXPIRES_HOURS = 24;
+    private static final long MAX_EXPORT_ROWS = 50_000L;
 
     private final ExportMapper exportMapper;
     private final ObjectMapper objectMapper;
@@ -194,6 +196,11 @@ public class ExportService {
     }
 
     private ExportBundle buildBundle(long userId, String scope) {
+        long totalRows = exportMapper.countExportRows(userId);
+        if (totalRows > MAX_EXPORT_ROWS) {
+            throw new IllegalStateException("导出数据超过 " + MAX_EXPORT_ROWS
+                    + " 行，请缩小导出范围后重试");
+        }
         boolean includeApplications = "ALL".equals(scope) || "APPLICATIONS".equals(scope);
         boolean includeJobs = "ALL".equals(scope) || "JOBS".equals(scope);
 
@@ -348,7 +355,7 @@ public class ExportService {
             if (index > 0) {
                 line.append(',');
             }
-            line.append(csv(values.get(index)));
+            line.append(CsvWriter.cell(values.get(index)));
         }
         writer.write(line.toString());
         writer.write("\r\n");
@@ -357,14 +364,6 @@ public class ExportService {
     private String value(Map<String, Object> row, String key) {
         Object value = row.get(key);
         return value == null ? "" : String.valueOf(value);
-    }
-
-    private String csv(String value) {
-        String text = value == null ? "" : value;
-        if (text.contains(",") || text.contains("\"") || text.contains("\n") || text.contains("\r")) {
-            return "\"" + text.replace("\"", "\"\"") + "\"";
-        }
-        return text;
     }
 
     private void deleteQuietly(Path file) {

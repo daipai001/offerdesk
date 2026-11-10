@@ -732,6 +732,7 @@ public class ResumeService {
 
     /** 版本名固定为 v1/v2/v3，删除一个后可以复用空出来的名字。 */
     private String nextVersionName(long userId, long resumeId) {
+        // 包含已归档版本：历史数据可能仍保留 v1/v2/v3，不能只看 active 行
         Set<String> used = new LinkedHashSet<>(resumeMapper.listVersionNames(userId, resumeId));
         for (int i = 1; i <= MAX_VERSIONS; i++) {
             String candidate = "v" + i;

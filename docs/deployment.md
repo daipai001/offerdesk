@@ -52,6 +52,13 @@ MySQL（仅本机调试）：127.0.0.1:13306
 
 `db-init` 容器会自动执行基础 schema 和全部增量迁移，并在新库灌入职业方向/能力基线；迁移失败时后端不会启动。
 
+数据库备份由后端每天 03:20 自动执行，文件写入 `offerdesk-data` 卷的 `/data/backups`，默认保留天数取管理端「系统设置 → 保留策略 → 备份保留」。Docker 后端镜像已安装 `mariadb-client`，Compose 默认使用 `mariadb-dump`；手动部署可用 `DB_BACKUP_DUMP_COMMAND=/usr/bin/mysqldump` 覆盖。系统设置页支持「立即备份」并查看最近文件。恢复示例：
+
+```bash
+# 备份文件是 gzip 压缩的 SQL
+gunzip -c /data/backups/offerdesk-YYYYMMDD-HHMMSS.sql.gz | mysql -uroot -p offerdesk
+```
+
 ### 手动启动
 
 ```bash
@@ -114,8 +121,15 @@ Docker Hub 无法访问时，构建会卡在拉取 `mysql` / `maven` / `node` / 
    - `npm test`
    - `npm run build`
    - 上传 `admin-dist` artifact
-3. **Mini program syntax**
+3. **Database init smoke**
+   - 用 MySQL 8.4 service 执行 `deploy/init-db.sh`
+   - 断言表数量、88 个能力、259 个别名
+4. **Docker image build**
+   - 构建后端与管理端镜像，防止 Dockerfile 漂移
+5. **Mini program syntax**
    - 对所有小程序 `.js` 执行 `node --check`
+6. **Real mini program regression**
+   - 配置 `XCX_REGRESSION_ENABLED=true` 与自托管 Windows runner 后执行 18 项真实集成测试
 
 CI 不接触生产环境，也不读取部署密钥。
 
@@ -400,6 +414,7 @@ sudo systemctl reload nginx
 - 已执行的迁移记录在 `schema_migrations`，不会重复执行。
 - 生产首次部署前请先备份数据库。
 - 迁移脚本需要 `mysql` 客户端；如果服务器没有，设置 `DEPLOY_RUN_MIGRATIONS=false`，由 DBA 单独执行迁移。
+- 已有库升级到能力字典版本时，`docs/migrations/manual/seed-match-aliases.sql` 不会自动执行；需手动执行一次并确认 `capability_aliases` 至少 259 行，否则匹配别名会缺失。
 
 ## 七、本地验证
 

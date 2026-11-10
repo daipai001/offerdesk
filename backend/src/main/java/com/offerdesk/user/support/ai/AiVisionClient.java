@@ -70,10 +70,11 @@ public class AiVisionClient {
     /**
      * 把图片以 data URL 传给视觉模型，返回提取到的纯文本。
      */
-    public String extractText(byte[] image, String mimeType) {
+    public VisionResult extractText(byte[] image, String mimeType) {
         if (!available()) {
             throw new AiUnavailableException("视觉 OCR 未配置");
         }
+        long startedAt = System.nanoTime();
         String dataUrl = "data:" + mimeType + ";base64,"
                 + Base64.getEncoder().encodeToString(image);
         Map<String, Object> imageUrl = Map.of("url", dataUrl);
@@ -108,9 +109,11 @@ public class AiVisionClient {
             if (text.isMissingNode() || text.asText().isBlank()) {
                 throw new AiUnavailableException("视觉模型返回内容为空");
             }
-            log.info("ai vision ocr ok, model={}, tokens_out={}", model,
-                    root.path("usage").path("completion_tokens").asInt(0));
-            return text.asText();
+            int tokensIn = root.path("usage").path("prompt_tokens").asInt(0);
+            int tokensOut = root.path("usage").path("completion_tokens").asInt(0);
+            long latencyMs = Math.max(0, (System.nanoTime() - startedAt) / 1_000_000);
+            log.info("ai vision ocr ok, model={}, tokens_in={}, tokens_out={}", model, tokensIn, tokensOut);
+            return new VisionResult(text.asText(), tokensIn, tokensOut, latencyMs);
         } catch (AiUnavailableException ex) {
             throw ex;
         } catch (Exception ex) {
@@ -143,5 +146,8 @@ public class AiVisionClient {
 
     private boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    public record VisionResult(String text, int tokensIn, int tokensOut, long latencyMs) {
     }
 }

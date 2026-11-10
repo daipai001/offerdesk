@@ -54,7 +54,7 @@ public class AdminAuthController {
     /** 登录页的图形验证码：返回 data URL 图片，答案存 Redis 2 分钟且一次有效。 */
     @GetMapping("/captcha")
     public ApiResponse<AdminCaptchaVO> captcha(HttpServletRequest httpRequest) {
-        rateLimitService.check("admin-captcha:" + httpRequest.getRemoteAddr(), 30, Duration.ofMinutes(1));
+        rateLimitService.checkStrict("admin-captcha:" + httpRequest.getRemoteAddr(), 30, Duration.ofMinutes(1));
         return ApiResponse.ok(adminCaptchaService.issue());
     }
 
@@ -62,7 +62,7 @@ public class AdminAuthController {
     public ApiResponse<AdminLoginVO> login(@Valid @RequestBody AdminLoginRequest request,
             HttpServletRequest httpRequest) {
         // 与用户端登录共用同一套限流组件，按来源地址限速，抵御口令爆破
-        rateLimitService.check("admin-login:" + httpRequest.getRemoteAddr(), 10, Duration.ofMinutes(1));
+        rateLimitService.checkStrict("admin-login:" + httpRequest.getRemoteAddr(), 10, Duration.ofMinutes(1));
         // 验证码先于口令校验：校验一次即作废，脚本重放同一张图拿不到第二次机会
         if (!adminCaptchaService.verify(request.captchaId(), request.captchaCode())) {
             throw new BizException(ErrorCode.INVALID_PARAM, "图形验证码不正确或已过期，请刷新后重试");
@@ -76,7 +76,7 @@ public class AdminAuthController {
     @PostMapping("/mfa/verify")
     public ApiResponse<AdminLoginVO> verifyMfa(@Valid @RequestBody AdminMfaVerifyRequest request,
             HttpServletRequest httpRequest) {
-        rateLimitService.check("admin-mfa:" + httpRequest.getRemoteAddr(), 20, Duration.ofMinutes(1));
+        rateLimitService.checkStrict("admin-mfa:" + httpRequest.getRemoteAddr(), 20, Duration.ofMinutes(1));
         AdminAuthService.LoginResult result = adminAuthService.verifyMfa(request.mfaTicket(), request.code(),
                 httpRequest.getRemoteAddr());
         return ApiResponse.ok(loginVO(result));
@@ -107,7 +107,7 @@ public class AdminAuthController {
     @PostMapping("/refresh")
     public ApiResponse<AdminLoginVO> refresh(@Valid @RequestBody AdminRefreshRequest request,
             HttpServletRequest httpRequest) {
-        rateLimitService.check("admin-refresh:" + httpRequest.getRemoteAddr(), 30, Duration.ofMinutes(1));
+        rateLimitService.checkStrict("admin-refresh:" + httpRequest.getRemoteAddr(), 30, Duration.ofMinutes(1));
         AdminAuthService.LoginResult result = adminAuthService.refresh(request.refreshToken(),
                 httpRequest.getRemoteAddr());
         return ApiResponse.ok(loginVO(result));
