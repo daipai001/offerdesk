@@ -13,7 +13,7 @@ RUN mvn -B -DskipTests package
 
 FROM eclipse-temurin:21-jre-alpine
 
-RUN apk add --no-cache fontconfig ttf-dejavu mariadb-client \
+RUN apk add --no-cache fontconfig ttf-dejavu mariadb-client mariadb-connector-c \
     && addgroup -S offerdesk \
     && adduser -S offerdesk -G offerdesk
 
