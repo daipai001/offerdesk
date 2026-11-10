@@ -46,6 +46,7 @@ public class DatabaseBackupService {
     private final String dumpCommand;
     private final Path backupDir;
     private final int timeoutSeconds;
+    private final boolean disableSsl;
 
     public DatabaseBackupService(SystemSettingsService systemSettingsService,
             @Value("${spring.datasource.url}") String jdbcUrl,
@@ -55,7 +56,8 @@ public class DatabaseBackupService {
             @Value("${offerdesk.backup.password:}") String backupPassword,
             @Value("${offerdesk.backup.dump-command:mysqldump}") String dumpCommand,
             @Value("${offerdesk.backup.dir:./data/backups}") String backupDir,
-            @Value("${offerdesk.backup.timeout-seconds:600}") int timeoutSeconds) {
+            @Value("${offerdesk.backup.timeout-seconds:600}") int timeoutSeconds,
+            @Value("${offerdesk.backup.disable-ssl:true}") boolean disableSsl) {
         this.systemSettingsService = systemSettingsService;
         this.jdbcUrl = jdbcUrl;
         this.dbUser = dbUser;
@@ -66,6 +68,7 @@ public class DatabaseBackupService {
         this.dumpCommand = dumpCommand;
         this.backupDir = Path.of(backupDir);
         this.timeoutSeconds = Math.max(30, timeoutSeconds);
+        this.disableSsl = disableSsl;
     }
 
     public synchronized BackupResult backupNow(String trigger) {
@@ -88,8 +91,13 @@ public class DatabaseBackupService {
             command.add("--events");
             command.add("--triggers");
             command.add("--no-tablespaces");
+            String lowerCommand = dumpCommand.toLowerCase(java.util.Locale.ROOT);
+            if (disableSsl) {
+                // Docker/内网 MySQL 常用自签证书；需要 TLS 的环境可设 DB_BACKUP_DISABLE_SSL=false
+                command.add(lowerCommand.contains("mariadb") ? "--skip-ssl" : "--ssl-mode=DISABLED");
+            }
             // mysqldump 的 GTID 参数在 mariadb-dump 上不存在，Docker 默认用后者
-            if (dumpCommand.toLowerCase(java.util.Locale.ROOT).contains("mysqldump")) {
+            if (lowerCommand.contains("mysqldump")) {
                 command.add("--set-gtid-purged=OFF");
             }
             command.add("--default-character-set=utf8mb4");

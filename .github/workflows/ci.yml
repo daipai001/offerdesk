@@ -150,7 +150,7 @@ jobs:
             MYSQL_PWD="$DB_BACKUP_PASSWORD" mariadb-dump \
               --host=mysql --user="$DB_BACKUP_USER" \
               --single-transaction --quick --routines --events --triggers \
-              --no-tablespaces --default-character-set=utf8mb4 offerdesk > /tmp/backup-smoke.sql
+              --no-tablespaces --skip-ssl --default-character-set=utf8mb4 offerdesk > /tmp/backup-smoke.sql
             test -s /tmp/backup-smoke.sql
             grep -q "CREATE TABLE" /tmp/backup-smoke.sql
             grep -q "PROCEDURE" /tmp/backup-smoke.sql
