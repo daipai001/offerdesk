@@ -4,24 +4,29 @@ OfferDesk 求职投递作战台：Spring Boot 3 + MySQL 8 + Redis 后端，微�
 
 ## 目录
 
-- `backend/`：Java 21 / Spring Boot 后端。`com.offerdesk` 下按端分包：
-  - `common/`：两端共用（统一响应、异常、分页、限流、请求上下文）
+> 后端详细结构与新增模块规范见 [`docs/architecture.md`](docs/architecture.md)。
+
+- `backend/`：Java 21 / Spring Boot 后端。`com.offerdesk` 按“端 → 业务模块 → 三层 + domain”组织：
+  - `common/`：两端共用基础设施（统一响应、异常、分页、限流、存储、请求上下文、AI 客户端、微信客户端、系统设置、跨模块观测 Mapper）
   - `config/`：应用级配置（`OpenApiConfig` 声明两份契约的 group）
-  - `user/`：用户端，按职责分包：
-    - `controller · service`：接口层和业务编排
-    - `support/`：非核心层支撑组件，避免和 controller/service 平铺
-      - `ai/`：AI / 视觉模型客户端和 AI 不可用异常
-      - `match/`：能力匹配引擎
-      - `storage/`：头像文件存储适配
-      - `parser/`：简历文本提取和解析
-      - `event/`：导出事件和异步监听
-      - `scheduler/`：提醒、解析重试、注销清理等定时任务
-      - `integration/wechat/`：微信接口客户端
-      - `bootstrap/`：启动时的一次性兼容迁移
-      - `support/` 根目录：城市、岗位族、要求项等无状态规则
-    - `mapper · entity · dto · vo · security · config`：数据访问、模型、传输对象和安全/配置
-  - `admin/`：管理端，与 `user/` 保持同样的 controller/service/mapper/entity/dto/vo/security/config 分层，独立管理端令牌
+  - `module/user/`：用户端，按业务模块拆分：
+    - `auth/`：微信登录、JWT、用户协议版本
+    - `ai/`：统一 AI 准入、用量预算、用户授权
+    - `account/`：账号、资料、隐私授权、注销清理
+    - `job/`：岗位录入、JD 解析、链接/截图导入、要求项与能力抽取
+    - `resume/`：简历、版本、导入、优化
+    - `application/`：投递、面试、复盘
+    - `match/`：匹配评分、报告、AI 解读
+    - `career/`：职业方向、公共岗位市场、推荐
+    - `capability/`：用户能力画像与覆盖项
+    - `task/`：跟办任务、提醒
+    - `export/`、`notification/`、`stats/`、`storage/`：导出、订阅消息、统计、文件生命周期
+    - 每个模块固定为 `controller / service（接口） / service/impl（实现） / mapper / domain(entity|dto|vo)`；模块专属的 `config/support/scheduler/event` 放在模块内
+  - `module/admin/`：管理端，按业务模块拆分：
+    - `auth/`、`admins/`、`users/`、`settings/`、`rules/`、`matches/`、`parses/`、`career/`、`overview/`、`audit/`、`requests/`
+    - 同样使用 `controller / service（接口） / service/impl（实现） / mapper / domain(实体/DTO/VO)`
   - 两端共用同一个 Spring 容器与数据源，靠包边界、路径前缀（`/api/v1/**` vs `/admin/**`）和独立令牌隔离，不拆服务
+  - 数据库不使用物理外键；归属关系由应用层校验，发布后用 `docs/sql/check-orphans.sql` 巡检
 - `frontend/`：前端工程总目录，两端前端平级放在这里
   - `frontend/user-xcx/`：原生微信小程序（用户端）
   - `frontend/admin-web/`：Vue 3 + Vite 运营管理后台（桌面端）
@@ -91,7 +96,7 @@ Linux / macOS：
 MYSQL_ROOT_PASSWORD='你的root密码' MYSQL_HOST=127.0.0.1 SCHEMA_DIR=docs bash deploy/init-db.sh
 ```
 
-脚本会建库、执行基础 schema，并按 `schema_migrations` 补跑全部增量迁移，可重复执行。新库会自动灌入职业方向/能力基线，已有库不会重复覆盖；不需要时 PowerShell 加 `-SkipCareerSeed`，bash 设置 `SEED_CAREER=false`。
+脚本会建库、执行基础 schema，并按 `schema_migrations` 补跑全部增量迁移，可重复执行。新库会自动灌入职业方向/能力基线，已有库不会重复覆盖；不需要时 PowerShell 加 `-SkipCareerSeed`，bash 设置 `SEED_CAREER=false`。迁移完成后脚本会校验物理外键数量必须为 0；基础 schema 是历史文件，最终结构以迁移链为准。发布后可用 `docs/sql/check-orphans.sql` 巡检应用层归属关系。
 
 也可以手工依次执行：
 
@@ -200,10 +205,10 @@ npm run dev
 
 岗位匹配报告不是简单文本包含，而是“能力字典 + 可配置规则”：
 
-- `backend/src/main/java/com/offerdesk/user/service/MatchService.java`
+- `backend/src/main/java/com/offerdesk/module/user/match/service/impl/MatchServiceImpl.java`
   - 负责城市、学历、经验、语言、薪资、岗位族、职级等硬门槛/偏好门槛
   - 负责覆盖率、门槛分、封顶分和最终分数
-- `backend/src/main/java/com/offerdesk/user/service/CapabilityMatchEngine.java`
+- `backend/src/main/java/com/offerdesk/module/user/match/support/CapabilityMatchEngine.java`
   - 把 JD 要求项和简历证据都映射到 `capability_taxonomy`
   - 只比较能力交集，不再用写死的关键词表
   - 支持 `Java` 与 `JavaScript` 的边界、`K8s/Kubernetes` 等别名、`至少一门语言（Java/Python）` 的 OR 语义
@@ -365,7 +370,7 @@ GitHub Actions 已配置：
 
 用户端：后端与小程序已实现，当前契约以 `/v3/api-docs/user` 为准。
 
-管理端：数据库（`schema-v1.9-admin.sql`）、后端（`com.offerdesk.admin`）与前端（`frontend/admin-web/`）已实现，
+管理端：数据库（`schema-v1.9-admin.sql`）、后端（`com.offerdesk.module.admin`）与前端（`frontend/admin-web/`）已实现，
 覆盖认证、总览、用户与账号状态、解析任务、匹配质量、规则版本与发布（草稿行级编辑 + CSV 导入导出）、审计、数据工单、系统设置、管理员与角色。
 规划契约 `docs/planned/openapi-admin-v1.9.yaml`（1.9.5）已全部实现（含 refresh / logout、会话即时吊销、图形验证码、MFA 接口与规则草稿编辑）。
 管理端会话：access 2 小时、refresh 30 天且每次刷新轮换；退出登录吊销当前会话，禁用账号 / 重置口令 / 删除账号吊销该管理员全部会话。

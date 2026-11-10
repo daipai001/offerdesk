@@ -114,4 +114,13 @@ if ($fresh -and -not $SkipCareerSeed) {
     }
 }
 
+$fkCount = (& $Mysql @mysqlArgs $Database --batch --skip-column-names -e "SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='$Database';").Trim()
+if ($LASTEXITCODE -ne 0) {
+    throw 'Failed to inspect physical foreign keys'
+}
+if ($fkCount -ne '0') {
+    throw "Physical foreign keys remain: $fkCount (expected 0)"
+}
+Write-Host 'Physical foreign keys: 0'
+
 Write-Host 'Database initialization complete.'

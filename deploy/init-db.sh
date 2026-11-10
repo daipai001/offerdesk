@@ -147,4 +147,12 @@ if [ "$FRESH_DB" = "true" ] && [ "$SEED_CAREER" = "true" ] && [ -d "$MANUAL_DIR"
   done
 fi
 
+fk_count="$(run_mysql "$MYSQL_DATABASE" --batch --skip-column-names -e \
+  "SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='$MYSQL_DATABASE';")"
+if [ "$fk_count" != "0" ]; then
+  echo "ERROR: physical foreign keys remain: $fk_count (expected 0)" >&2
+  exit 1
+fi
+echo "Physical foreign keys: 0"
+
 echo "Database initialization complete."

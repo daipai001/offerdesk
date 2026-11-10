@@ -2,6 +2,8 @@
 
 ## 规则
 
+- 物理外键：`2026-11-10-drop-physical-foreign-keys.sql` 会统一删除全部 FOREIGN KEY；后续新增表不要再写物理外键，归属关系由应用层校验，并定期执行 `docs/sql/check-orphans.sql`。
+
 - 迁移文件默认按文件名排序执行，只能追加，不要修改已经执行过的文件。
 - 新环境推荐直接用一键脚本，它会建库、执行基础 schema、补跑全部增量迁移，并在新库灌入职业方向/能力基线：
   - Windows：`deploy/init-db.ps1`（`-SkipCareerSeed` 可跳过基线）

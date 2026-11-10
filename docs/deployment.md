@@ -415,6 +415,7 @@ sudo systemctl reload nginx
 - 生产首次部署前请先备份数据库。
 - 迁移脚本需要 `mysql` 客户端；如果服务器没有，设置 `DEPLOY_RUN_MIGRATIONS=false`，由 DBA 单独执行迁移。
 - 已有库升级到能力字典版本时，`docs/migrations/manual/seed-match-aliases.sql` 不会自动执行；需手动执行一次并确认 `capability_aliases` 至少 259 行，否则匹配别名会缺失。
+- `2026-11-10-drop-physical-foreign-keys.sql` 会删除所有物理外键，保留字段和索引；发布后执行 `docs/sql/check-orphans.sql`，所有查询应返回 0 行。新库通过 `init-db.sh` / `init-db.ps1` 创建后也会自动校验外键数量必须为 0。
 
 ## 七、本地验证
 

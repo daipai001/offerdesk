@@ -1,7 +1,7 @@
 # 规划中：管理端
 
 `openapi-admin-v1.9.yaml`（1.9.5）是运营管理端的契约，**当前已实现**：
-管理端控制器在 `backend/src/main/java/com/offerdesk/admin`，页面在 `frontend/admin-web`，
+管理端控制器在 `backend/src/main/java/com/offerdesk/module/admin`，页面在 `frontend/admin-web`，
 数据库表见 `docs/schema-v1.9-admin.sql`。
 
 已实现范围：认证（图形验证码、refresh / 退出 / 会话即时吊销、MFA 两步验证接口）、总览、用户与账号状态、解析、匹配、规则版本与发布（行级编辑 + CSV 导入导出）、审计、数据工单、系统设置、管理员账号写接口与角色选项。

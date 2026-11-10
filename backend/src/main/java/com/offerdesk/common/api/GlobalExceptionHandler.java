@@ -1,7 +1,7 @@
 package com.offerdesk.common.api;
 
 import com.offerdesk.common.web.RequestContext;
-import com.offerdesk.user.support.ai.AiUnavailableException;
+import com.offerdesk.common.ai.AiUnavailableException;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import java.util.Map;
