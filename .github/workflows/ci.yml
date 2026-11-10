@@ -122,6 +122,31 @@ jobs:
         run: docker build -f deploy/backend.Dockerfile -t offerdesk-backend:ci .
       - name: Build admin image
         run: docker build -f deploy/admin.Dockerfile -t offerdesk-admin:ci .
+      - name: Start full compose stack
+        run: |
+          cp .env.docker.example .env
+          sed -i 's/__MYSQL_ROOT_PASSWORD__/rootpass/; s/__DB_PASSWORD__/dbpass/; s/__JWT_SECRET__/0123456789abcdef0123456789abcdef0123456789abcdef/; s/__ADMIN_JWT_SECRET__/abcdef0123456789abcdef0123456789abcdef0123456789/' .env
+          docker compose up -d --build
+      - name: Wait for backend and admin
+        run: |
+          ok=0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/api/v1/health >/dev/null \
+              && curl -fsS http://127.0.0.1:8081/ >/dev/null; then
+              ok=1
+              break
+            fi
+            sleep 3
+          done
+          docker compose ps
+          if [ "$ok" != "1" ]; then
+            docker compose logs --tail=120 backend
+            docker compose logs --tail=60 db-init
+            exit 1
+          fi
+      - name: Stop compose stack
+        if: always()
+        run: docker compose down -v
 
   xcx-regression:
     name: Real WeChat mini program regression
