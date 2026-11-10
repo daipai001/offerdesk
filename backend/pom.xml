@@ -24,7 +24,7 @@
     <springdoc.version>2.6.0</springdoc.version>
     <poi.version>5.3.0</poi.version>
     <pdfbox.version>2.0.31</pdfbox.version>
-    <jsoup.version>1.18.3</jsoup.version>
+    <jsoup.version>1.24.1</jsoup.version>
     <aliyun-oss.version>3.18.4</aliyun-oss.version>
   </properties>
 
