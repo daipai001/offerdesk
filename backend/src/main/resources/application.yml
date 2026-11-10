@@ -125,6 +125,9 @@ offerdesk:
     cron: ${DB_BACKUP_CRON:0 20 3 * * *}
     dir: ${BACKUP_DIR:./data/backups}
     dump-command: ${DB_BACKUP_DUMP_COMMAND:mysqldump}
+    # 备份账号默认复用业务数据源账号；生产建议单独账号并授予 SHOW_ROUTINE
+    username: ${DB_BACKUP_USER:}
+    password: ${DB_BACKUP_PASSWORD:}
     timeout-seconds: ${DB_BACKUP_TIMEOUT_SECONDS:600}
   storage:
     # local：本地磁盘；oss：阿里云 OSS

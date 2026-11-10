@@ -31,7 +31,7 @@ class DatabaseBackupServiceTest {
         when(settings.backupRetentionDays()).thenReturn(7);
         DatabaseBackupService service = new DatabaseBackupService(settings,
                 "jdbc:mysql://127.0.0.1:3306/offerdesk", "root", "secret",
-                "mysqldump", tempDir.toString(), 30);
+                "", "", "mysqldump", tempDir.toString(), 30);
 
         int deleted = service.cleanupExpired();
 

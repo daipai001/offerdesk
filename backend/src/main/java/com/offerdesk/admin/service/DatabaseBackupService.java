@@ -41,6 +41,8 @@ public class DatabaseBackupService {
     private final String jdbcUrl;
     private final String dbUser;
     private final String dbPassword;
+    private final String backupUser;
+    private final String backupPassword;
     private final String dumpCommand;
     private final Path backupDir;
     private final int timeoutSeconds;
@@ -49,6 +51,8 @@ public class DatabaseBackupService {
             @Value("${spring.datasource.url}") String jdbcUrl,
             @Value("${spring.datasource.username}") String dbUser,
             @Value("${spring.datasource.password:}") String dbPassword,
+            @Value("${offerdesk.backup.username:}") String backupUser,
+            @Value("${offerdesk.backup.password:}") String backupPassword,
             @Value("${offerdesk.backup.dump-command:mysqldump}") String dumpCommand,
             @Value("${offerdesk.backup.dir:./data/backups}") String backupDir,
             @Value("${offerdesk.backup.timeout-seconds:600}") int timeoutSeconds) {
@@ -56,6 +60,9 @@ public class DatabaseBackupService {
         this.jdbcUrl = jdbcUrl;
         this.dbUser = dbUser;
         this.dbPassword = dbPassword;
+        this.backupUser = backupUser == null || backupUser.isBlank() ? dbUser : backupUser;
+        this.backupPassword = backupPassword == null || backupPassword.isBlank()
+                ? dbPassword : backupPassword;
         this.dumpCommand = dumpCommand;
         this.backupDir = Path.of(backupDir);
         this.timeoutSeconds = Math.max(30, timeoutSeconds);
@@ -74,7 +81,7 @@ public class DatabaseBackupService {
             command.add(dumpCommand);
             command.add("--host=" + spec.host());
             command.add("--port=" + spec.port());
-            command.add("--user=" + dbUser);
+            command.add("--user=" + backupUser);
             command.add("--single-transaction");
             command.add("--quick");
             command.add("--routines");
@@ -91,8 +98,8 @@ public class DatabaseBackupService {
             ProcessBuilder builder = new ProcessBuilder(command);
             builder.redirectErrorStream(true);
             builder.redirectOutput(temp.toFile());
-            if (dbPassword != null && !dbPassword.isEmpty()) {
-                builder.environment().put("MYSQL_PWD", dbPassword);
+            if (backupPassword != null && !backupPassword.isEmpty()) {
+                builder.environment().put("MYSQL_PWD", backupPassword);
             }
             Process process = builder.start();
             boolean finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS);

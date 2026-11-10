@@ -144,6 +144,17 @@ jobs:
             docker compose logs --tail=60 db-init
             exit 1
           fi
+      - name: Verify dump command inside image
+        run: |
+          docker compose exec -T backend sh -c '
+            MYSQL_PWD="$DB_BACKUP_PASSWORD" mariadb-dump \
+              --host=mysql --user="$DB_BACKUP_USER" \
+              --single-transaction --quick --routines --events --triggers \
+              --no-tablespaces --default-character-set=utf8mb4 offerdesk > /tmp/backup-smoke.sql
+            test -s /tmp/backup-smoke.sql
+            grep -q "CREATE TABLE" /tmp/backup-smoke.sql
+            grep -q "PROCEDURE" /tmp/backup-smoke.sql
+          '
       - name: Stop compose stack
         if: always()
         run: docker compose down -v
