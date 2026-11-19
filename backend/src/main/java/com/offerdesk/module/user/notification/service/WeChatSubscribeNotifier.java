@@ -32,6 +32,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import com.offerdesk.common.settings.service.SystemSettingsService;
 
+import com.offerdesk.common.util.UserTime;
 /**
  * 微信订阅消息发送器。
  * 只发送已到期、未推送、用户仍授权且有额度的待办；静默时段与每日上限在此生效。
@@ -41,7 +42,6 @@ import com.offerdesk.common.settings.service.SystemSettingsService;
 public class WeChatSubscribeNotifier {
 
     private static final Logger log = LoggerFactory.getLogger(WeChatSubscribeNotifier.class);
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final String SEND_URL = "https://api.weixin.qq.com/cgi-bin/message/subscribe/send";
     private static final String DAILY_KEY_PREFIX = "notify:daily:";
@@ -184,7 +184,7 @@ public class WeChatSubscribeNotifier {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put(properties.getTitleKey(), Map.of("value", truncate(title(task), 20)));
         data.put(properties.getTimeKey(), Map.of("value",
-                task.planAt.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).format(TIME_FORMAT)));
+                task.planAt.atOffset(ZoneOffset.UTC).atZoneSameInstant(UserTime.ZONE).format(TIME_FORMAT)));
         data.put(properties.getRemarkKey(), Map.of("value", truncate(remark(task), 20)));
 
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -237,7 +237,7 @@ public class WeChatSubscribeNotifier {
         if (start == end) {
             return false;
         }
-        int hour = LocalTime.now(USER_ZONE).getHour();
+        int hour = LocalTime.now(UserTime.ZONE).getHour();
         return start > end ? (hour >= start || hour < end) : (hour >= start && hour < end);
     }
 
@@ -256,7 +256,7 @@ public class WeChatSubscribeNotifier {
     }
 
     private String dailyKey(long userId) {
-        return DAILY_KEY_PREFIX + userId + ":" + LocalDate.now(USER_ZONE);
+        return DAILY_KEY_PREFIX + userId + ":" + LocalDate.now(UserTime.ZONE);
     }
 
     /** 没有设置行的用户按 PRD 默认值处理。 */

@@ -1,4 +1,5 @@
 <script setup>
+import { fmt } from '../utils/format'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { can } from '../stores/auth'
 import AdminDrawer from '../components/AdminDrawer.vue'
@@ -51,12 +52,6 @@ const actionBusy = ref(false)
 
 const state = computed(() => (activeTab.value === 'exports' ? exportState : deletionState))
 const statusText = computed(() => (activeTab.value === 'exports' ? EXPORT_STATUS_TEXT : DELETION_STATUS_TEXT))
-
-function fmt(value) {
-  if (!value) return '—'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
-}
 
 function pillClass(status) {
   if (GREEN.includes(status)) return 'pill--ok'

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.offerdesk.module.admin.audit.domain.vo.CsvFile;
 
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端审计日志接口（契约 tag: admin-audit）。
  *
@@ -34,7 +35,7 @@ public class AdminAuditController {
     }
 
     @GetMapping
-    @AdminPermission("audit.read")
+    @AdminPermission(AdminPermissions.AUDIT_READ)
     public ApiResponse<AuditLogPageVO> list(
             @RequestParam(value = "q", required = false) String q,
             @RequestParam(value = "action", required = false) String action,
@@ -48,14 +49,14 @@ public class AdminAuditController {
     }
 
     @GetMapping("/{id}")
-    @AdminPermission("audit.read")
+    @AdminPermission(AdminPermissions.AUDIT_READ)
     public ApiResponse<AuditLogVO> detail(@PathVariable("id") long id) {
         return ApiResponse.ok(adminAuditQueryService.detail(id));
     }
 
     /** CSV 直接返回文件流，不套 {code,message,data} 外壳（契约声明 text/csv）。 */
     @GetMapping("/export")
-    @AdminPermission("audit.export")
+    @AdminPermission(AdminPermissions.AUDIT_EXPORT)
     public ResponseEntity<byte[]> export(
             @RequestParam(value = "q", required = false) String q,
             @RequestParam(value = "action", required = false) String action,

@@ -43,6 +43,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.offerdesk.module.admin.audit.service.AdminAuditService;
 
+import com.offerdesk.common.util.Strings;
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /** 管理端公共岗位能力库维护。 */
 @Service
 public class AdminCareerServiceImpl implements AdminCareerService {
@@ -75,13 +77,13 @@ public class AdminCareerServiceImpl implements AdminCareerService {
 
     /** 筛选器使用的职业大类 → 方向目录。 */
     public CareerDirectionTreeVO directions() {
-        AdminContext.requirePermission("career.read");
+        AdminContext.requirePermission(AdminPermissions.CAREER_READ);
         return careerCatalogService.tree();
     }
 
     /** 能力下拉选项。 */
     public List<CareerCapabilityOptionVO> capabilities() {
-        AdminContext.requirePermission("career.read");
+        AdminContext.requirePermission(AdminPermissions.CAREER_READ);
         return careerMarketMapper.listCapabilityCatalog().stream()
                 .map(item -> new CareerCapabilityOptionVO(item.code, item.name))
                 .toList();
@@ -89,7 +91,7 @@ public class AdminCareerServiceImpl implements AdminCareerService {
 
     /** 回填所有已解析岗位的私人能力抽取。 */
     public CareerExtractionRebuildVO rebuildExtractions(String ip) {
-        AdminContext.requirePermission("career.manage");
+        AdminContext.requirePermission(AdminPermissions.CAREER_MANAGE);
         CareerExtractionRebuildVO result = runExtractionRebuild(null);
         adminAuditService.log(null, "CAREER_EXTRACTION_REBUILD", "JOB_CAPABILITY", null, "SUCCESS",
                 Map.of("scanned", result.scanned(), "succeeded", result.succeeded(),
@@ -120,7 +122,7 @@ public class AdminCareerServiceImpl implements AdminCareerService {
     /** 把别名映射到标准能力；已有同名别名会被重新指向目标能力。 */
     @Transactional
     public CareerAliasVO mergeAlias(CareerAliasMergeRequest request, String ip) {
-        AdminContext.requirePermission("career.manage");
+        AdminContext.requirePermission(AdminPermissions.CAREER_MANAGE);
         if (request == null || request.alias() == null || request.alias().isBlank()) {
             throw new BizException(ErrorCode.INVALID_PARAM, "别名不能为空");
         }
@@ -141,20 +143,20 @@ public class AdminCareerServiceImpl implements AdminCareerService {
     /** 岗位标题簇列表：标题、职业大类、方向、最小样本量筛选。 */
     public CareerClusterPageVO list(String q, String familyCode, String directionCode,
             Integer minSamples, Boolean unclassified, Integer limit, Integer offset) {
-        AdminContext.requirePermission("career.read");
+        AdminContext.requirePermission(AdminPermissions.CAREER_READ);
         int pageSize = limit == null || limit <= 0 ? 50 : Math.min(limit, MAX_LIST_SIZE);
         int pageOffset = offset == null || offset < 0 ? 0 : offset;
-        List<CareerClusterVO> items = adminCareerMapper.list(blankToNull(q), blankToNull(familyCode),
-                        blankToNull(directionCode), minSamples, unclassified, pageSize, pageOffset)
+        List<CareerClusterVO> items = adminCareerMapper.list(Strings.blankToNull(q), Strings.blankToNull(familyCode),
+                        Strings.blankToNull(directionCode), minSamples, unclassified, pageSize, pageOffset)
                 .stream().map(AdminCareerServiceImpl::toVO).toList();
-        long total = adminCareerMapper.count(blankToNull(q), blankToNull(familyCode),
-                blankToNull(directionCode), minSamples, unclassified);
+        long total = adminCareerMapper.count(Strings.blankToNull(q), Strings.blankToNull(familyCode),
+                Strings.blankToNull(directionCode), minSamples, unclassified);
         return new CareerClusterPageVO(items, total);
     }
 
     /** 岗位标题簇详情：即使样本不足 10 个，也通过基线返回可用标签。 */
     public CareerClusterDetailVO detail(long id) {
-        AdminContext.requirePermission("career.read");
+        AdminContext.requirePermission(AdminPermissions.CAREER_READ);
         return detailInternal(id);
     }
 
@@ -173,7 +175,7 @@ public class AdminCareerServiceImpl implements AdminCareerService {
     /** 修正标题簇所属职业大类/方向，并同步该簇下所有去标识化样本。 */
     @Transactional
     public CareerClusterDetailVO updateCluster(long id, CareerClusterUpdateRequest request, String ip) {
-        AdminContext.requirePermission("career.manage");
+        AdminContext.requirePermission(AdminPermissions.CAREER_MANAGE);
         CareerClusterRow row = adminCareerMapper.findById(id);
         if (row == null) {
             throw new BizException(ErrorCode.NOT_FOUND);
@@ -212,7 +214,7 @@ public class AdminCareerServiceImpl implements AdminCareerService {
     /** 排除 / 恢复异常公共样本，并重算该标题簇统计。 */
     @Transactional
     public CareerClusterDetailVO updateSample(long id, CareerSampleUpdateRequest request, String ip) {
-        AdminContext.requirePermission("career.manage");
+        AdminContext.requirePermission(AdminPermissions.CAREER_MANAGE);
         CareerSampleRow sample = adminCareerMapper.findSampleById(id);
         if (sample == null) {
             throw new BizException(ErrorCode.NOT_FOUND);
@@ -236,7 +238,7 @@ public class AdminCareerServiceImpl implements AdminCareerService {
     /** 把来源标题簇的样本并入目标标题簇，然后删除空的来源簇。 */
     @Transactional
     public CareerClusterDetailVO mergeCluster(long sourceId, long targetId, String ip) {
-        AdminContext.requirePermission("career.manage");
+        AdminContext.requirePermission(AdminPermissions.CAREER_MANAGE);
         if (sourceId == targetId) {
             throw new BizException(ErrorCode.INVALID_PARAM, "不能合并到自身");
         }
@@ -263,7 +265,7 @@ public class AdminCareerServiceImpl implements AdminCareerService {
     @Transactional
     public CareerClusterDetailVO splitCluster(long sourceId, CareerClusterSplitRequest request,
             String ip) {
-        AdminContext.requirePermission("career.manage");
+        AdminContext.requirePermission(AdminPermissions.CAREER_MANAGE);
         CareerClusterRow source = adminCareerMapper.findById(sourceId);
         if (source == null) {
             throw new BizException(ErrorCode.NOT_FOUND);
@@ -345,7 +347,7 @@ public class AdminCareerServiceImpl implements AdminCareerService {
      * 已有样本会更新标题、公司、方向和能力项。
      */
     public CareerRebuildVO rebuild(String ip) {
-        AdminContext.requirePermission("career.manage");
+        AdminContext.requirePermission(AdminPermissions.CAREER_MANAGE);
         CareerMarketService.RebuildResult result = careerMarketService.rebuildAll();
         adminAuditService.log(null, "CAREER_REBUILD", "CAREER_MARKET", null, "SUCCESS",
                 Map.of("scanned", result.scanned(),
@@ -387,11 +389,7 @@ public class AdminCareerServiceImpl implements AdminCareerService {
                 row.lastSeenAt);
     }
 
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
-
-    private static String truncate(String value, int maxLength) {
+private static String truncate(String value, int maxLength) {
         if (value == null) {
             return "";
         }

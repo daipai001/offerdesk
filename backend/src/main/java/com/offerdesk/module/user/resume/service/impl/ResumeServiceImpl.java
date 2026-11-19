@@ -39,6 +39,8 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.offerdesk.common.util.UserTime;
+import com.offerdesk.common.util.Strings;
 /**
  * 能力库服务：简历管理（最多 3 份，可切换）+ 条目增删改查 + 每次变更自动生成版本快照。
  * 能力条目和版本都挂在某一份简历下，能力库的所有写操作都作用于「当前简历」，
@@ -47,7 +49,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ResumeServiceImpl implements ResumeService {
 
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final Set<String> CATEGORIES = Set.of("PROJECT", "INTERNSHIP", "SKILL", "AWARD");
     private static final int MAX_TAGS = 10;
     private static final int MAX_TAG_LENGTH = 64;
@@ -182,7 +183,7 @@ public class ResumeServiceImpl implements ResumeService {
         item.category = category;
         item.title = request.title().trim();
         item.content = request.content().trim();
-        item.metrics = blankToNull(request.metrics());
+        item.metrics = Strings.blankToNull(request.metrics());
         item.skillTags = writeJson(normalizedTags);
         item.rawTags = writeJson(rawTags);
         resumeMapper.insertItem(item);
@@ -225,7 +226,7 @@ public class ResumeServiceImpl implements ResumeService {
             item.content = content;
         }
         if (request.metrics() != null) {
-            item.metrics = blankToNull(request.metrics());
+            item.metrics = Strings.blankToNull(request.metrics());
         }
         if (request.skillTags() != null) {
             List<String> rawTags = cleanTags(request.skillTags());
@@ -319,7 +320,7 @@ public class ResumeServiceImpl implements ResumeService {
             item.category = category;
             item.title = title.length() > 200 ? title.substring(0, 200) : title;
             item.content = content;
-            item.metrics = blankToNull(draft.metrics());
+            item.metrics = Strings.blankToNull(draft.metrics());
             item.skillTags = writeJson(normalizeTags(rawTags));
             item.rawTags = writeJson(rawTags);
             resumeMapper.insertItem(item);
@@ -387,7 +388,7 @@ public class ResumeServiceImpl implements ResumeService {
                 version.name,
                 Boolean.TRUE.equals(version.isDefault),
                 snapshotItemCount(version.itemSnapshot),
-                toOffset(version.createdAt),
+                UserTime.toOffset(version.createdAt),
                 parseSnapshotItems(version.itemSnapshot));
     }
 
@@ -630,7 +631,7 @@ public class ResumeServiceImpl implements ResumeService {
                 defaultVersion == null ? null : Long.toString(defaultVersion.id),
                 defaultVersion == null ? null : defaultVersion.name,
                 versionCount,
-                toOffset(resume.updatedAt));
+                UserTime.toOffset(resume.updatedAt));
     }
 
     private ResumeItemEntity requireItem(long userId, long id) {
@@ -774,7 +775,7 @@ public class ResumeServiceImpl implements ResumeService {
                 readTags(item.skillTags),
                 readTags(item.rawTags),
                 item.version == null ? 1 : item.version,
-                toOffset(item.updatedAt));
+                UserTime.toOffset(item.updatedAt));
     }
 
     private ResumeItemMutationResponse toMutation(ResumeItemEntity item, String snapshotId) {
@@ -790,7 +791,7 @@ public class ResumeServiceImpl implements ResumeService {
                 normalizedTags,
                 item.version == null ? 1 : item.version,
                 snapshotId,
-                toOffset(item.updatedAt));
+                UserTime.toOffset(item.updatedAt));
     }
 
     private ResumeVersionVO toVersionVO(ResumeVersionEntity version) {
@@ -802,7 +803,7 @@ public class ResumeServiceImpl implements ResumeService {
                 version.name,
                 Boolean.TRUE.equals(version.isDefault),
                 snapshotItemCount(version.itemSnapshot),
-                toOffset(version.createdAt));
+                UserTime.toOffset(version.createdAt));
     }
 
     private int snapshotItemCount(String snapshot) {
@@ -837,12 +838,4 @@ public class ResumeServiceImpl implements ResumeService {
         }
     }
 
-    private String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
-
-    private OffsetDateTime toOffset(LocalDateTime value) {
-        return value == null ? null
-                : value.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toOffsetDateTime();
-    }
 }

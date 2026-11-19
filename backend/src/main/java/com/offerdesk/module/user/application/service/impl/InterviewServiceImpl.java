@@ -27,13 +27,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.offerdesk.module.user.task.service.ReminderService;
 
+import com.offerdesk.common.util.UserTime;
+import com.offerdesk.common.util.Strings;
 /**
  * 面试服务：创建计划、改期、完成，并在首次完成时生成感谢信和复盘任务。
  */
 @Service
 public class InterviewServiceImpl implements InterviewService {
-
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
 
     private final InterviewMapper interviewMapper;
     private final ApplicationMapper applicationMapper;
@@ -63,7 +63,7 @@ public class InterviewServiceImpl implements InterviewService {
         interview.seq = seq;
         interview.scheduledAt = toUtc(request.scheduledAt());
         interview.result = "PENDING";
-        interview.note = blankToNull(request.note());
+        interview.note = Strings.blankToNull(request.note());
         try {
             interviewMapper.insert(interview);
         } catch (DuplicateKeyException ex) {
@@ -86,7 +86,7 @@ public class InterviewServiceImpl implements InterviewService {
                 throw new BizException(ErrorCode.VERSION_CONFLICT, "已完成的面试不可再改结果");
             }
             if (request.note() != null) {
-                interview.note = blankToNull(request.note());
+                interview.note = Strings.blankToNull(request.note());
                 interviewMapper.update(interview);
             }
             return toVO(requireInterview(userId, interviewId));
@@ -102,7 +102,7 @@ public class InterviewServiceImpl implements InterviewService {
             interview.result = request.result().trim().toUpperCase(Locale.ROOT);
         }
         if (request.note() != null) {
-            interview.note = blankToNull(request.note());
+            interview.note = Strings.blankToNull(request.note());
         }
         if (interviewMapper.update(interview) == 0) {
             throw new BizException(ErrorCode.NOT_FOUND);
@@ -134,9 +134,9 @@ public class InterviewServiceImpl implements InterviewService {
                     completedAt.plusHours(settings.thanksHours()), baseKey + ":THANKS");
         }
         LocalDate completedDay = completedAt.atOffset(ZoneOffset.UTC)
-                .atZoneSameInstant(USER_ZONE).toLocalDate();
+                .atZoneSameInstant(UserTime.ZONE).toLocalDate();
         LocalDateTime reviewAt = completedDay.plusDays(1).atTime(settings.reviewHour(), 0)
-                .atZone(USER_ZONE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+                .atZone(UserTime.ZONE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
         insertTask(userId, application, "REVIEW", reviewAt, baseKey + ":REVIEW");
     }
 
@@ -166,27 +166,11 @@ public class InterviewServiceImpl implements InterviewService {
     }
 
     private InterviewVO toVO(InterviewEntity interview) {
-        return new InterviewVO(
-                Long.toString(interview.id),
-                Long.toString(interview.applicationId),
-                interview.round,
-                interview.seq == null ? 1 : interview.seq,
-                toOffset(interview.scheduledAt),
-                toOffset(interview.completedAt),
-                interview.result,
-                interview.note);
+        return InterviewVO.of(interview);
     }
 
     private LocalDateTime toUtc(OffsetDateTime value) {
         return value == null ? null : value.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
 
-    private OffsetDateTime toOffset(LocalDateTime value) {
-        return value == null ? null
-                : value.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toOffsetDateTime();
-    }
-
-    private String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
 }

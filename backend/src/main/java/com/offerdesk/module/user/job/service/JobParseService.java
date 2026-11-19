@@ -17,6 +17,7 @@ import com.offerdesk.module.user.job.support.JobFamilySupport;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.offerdesk.common.util.UserTime;
 /**
  * P0 规则解析器：只做确定性抽取，不调用外部模型。
  * 解析失败不能影响原文保存，调用方负责兜底。
@@ -36,7 +37,6 @@ public class JobParseService {
         this.familySupport = familySupport;
     }
 
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final Pattern FULL_DATE = Pattern.compile("(20\\d{2})[-/年](\\d{1,2})[-/月](\\d{1,2})日?");
     private static final Pattern MONTH_DAY = Pattern.compile("(\\d{1,2})月(\\d{1,2})日");
     private static final Pattern SALARY_PATTERN = Pattern.compile(
@@ -469,7 +469,7 @@ public class JobParseService {
             return null;
         }
         LocalDateTime endOfDay = date.atTime(23, 59, 59);
-        LocalDateTime utc = endOfDay.atZone(USER_ZONE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        LocalDateTime utc = endOfDay.atZone(UserTime.ZONE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
         return new Deadline(utc, labeled == null ? 0.55 : labeled.confidence());
     }
 
@@ -481,7 +481,7 @@ public class JobParseService {
         }
         Matcher shortDate = MONTH_DAY.matcher(text);
         if (shortDate.find()) {
-            LocalDate today = LocalDate.now(USER_ZONE);
+            LocalDate today = LocalDate.now(UserTime.ZONE);
             LocalDate date = LocalDate.of(today.getYear(), Integer.parseInt(shortDate.group(1)),
                     Integer.parseInt(shortDate.group(2)));
             if (date.isBefore(today.minusDays(1))) {

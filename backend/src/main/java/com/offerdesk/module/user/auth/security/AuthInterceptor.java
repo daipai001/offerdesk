@@ -42,7 +42,8 @@ public class AuthInterceptor implements HandlerInterceptor {
         Claims claims = jwtService.parseAccessToken(token);
         long userId = Long.parseLong(claims.getSubject());
         UserEntity user = userMapper.findById(userId);
-        if (user == null || "DELETED".equals(user.status) || "DISABLED".equals(user.status)) {
+        // 只有 ACTIVE 可以访问；PENDING_DELETE 在冷静期内也不能继续写数据。
+        if (user == null || !"ACTIVE".equals(user.status)) {
             throw new BizException(ErrorCode.UNAUTHORIZED);
         }
         RequestContext.setUserId(userId);

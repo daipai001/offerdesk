@@ -1,6 +1,7 @@
 package com.offerdesk.module.admin.rules.domain.vo;
 
 import com.offerdesk.module.admin.rules.domain.entity.RuleVersionRowEntity;
+import com.offerdesk.common.util.AdminTime;
 import java.time.OffsetDateTime;
 
 /**
@@ -30,12 +31,9 @@ public record RuleVersionVO(
                 row.note,
                 row.createdBy,
                 row.publishedBy,
-                toOffset(row.createdAt),
-                toOffset(row.publishedAt),
-                toOffset(row.updatedAt));
+                AdminTime.toOffset(row.createdAt),
+                AdminTime.toOffset(row.publishedAt),
+                AdminTime.toOffset(row.updatedAt));
     }
 
-    static OffsetDateTime toOffset(java.time.LocalDateTime value) {
-        return value == null ? null : value.atOffset(java.time.ZoneOffset.UTC);
-    }
 }

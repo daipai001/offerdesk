@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import com.offerdesk.module.user.account.service.PurgeService;
 
+import com.offerdesk.common.util.UserTime;
 /**
  * 账号注销：提交后立即物理删除账号与业务数据，不再保留 7 天冷静期。
  *
@@ -34,7 +35,6 @@ import com.offerdesk.module.user.account.service.PurgeService;
 public class AccountServiceImpl implements AccountService {
 
     private static final Logger log = LoggerFactory.getLogger(AccountService.class);
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final String CONFIRM_TEXT = "确认注销";
 
     private final DeletionMapper deletionMapper;
@@ -58,8 +58,8 @@ public class AccountServiceImpl implements AccountService {
         if (latest == null || !"COOLING".equals(latest.status)) {
             return new DeletionStatusVO("ACTIVE", null, null, false);
         }
-        return new DeletionStatusVO("PENDING_DELETE", toOffset(latest.createdAt),
-                toOffset(latest.purgeAt), true);
+        return new DeletionStatusVO("PENDING_DELETE", UserTime.toOffset(latest.createdAt),
+                UserTime.toOffset(latest.purgeAt), true);
     }
 
     public DeletionStatusVO request(DeleteAccountRequest request) {
@@ -121,8 +121,4 @@ public class AccountServiceImpl implements AccountService {
         return status();
     }
 
-    private OffsetDateTime toOffset(LocalDateTime value) {
-        return value == null ? null
-                : value.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toOffsetDateTime();
-    }
 }

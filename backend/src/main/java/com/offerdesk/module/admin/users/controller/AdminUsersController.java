@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import com.offerdesk.module.admin.auth.security.AdminAuthInterceptor;
 
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端用户与账号状态接口（契约 tag: admin-users）。
  *
@@ -43,7 +44,7 @@ public class AdminUsersController {
     }
 
     @GetMapping
-    @AdminPermission("user.read")
+    @AdminPermission(AdminPermissions.USER_READ)
     public ApiResponse<UserPageVO> list(
             @RequestParam(value = "q", required = false) String q,
             @RequestParam(value = "status", required = false) String status,
@@ -55,13 +56,13 @@ public class AdminUsersController {
     }
 
     @GetMapping("/{id}")
-    @AdminPermission("user.read")
+    @AdminPermission(AdminPermissions.USER_READ)
     public ApiResponse<UserDetailVO> detail(@PathVariable("id") long id) {
         return ApiResponse.ok(adminUsersService.detail(id));
     }
 
     @PatchMapping("/{id}/status")
-    @AdminPermission("user.status")
+    @AdminPermission(AdminPermissions.USER_STATUS)
     public ApiResponse<UserSummaryVO> updateStatus(@PathVariable("id") long id,
             @Valid @RequestBody UserStatusUpdateRequest request, HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminUsersService.updateStatus(id, request.status(), request.reason(),
@@ -70,7 +71,7 @@ public class AdminUsersController {
 
     @PostMapping("/{id}/exports")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    @AdminPermission("user.export")
+    @AdminPermission(AdminPermissions.USER_EXPORT)
     public ApiResponse<ExportRequestVO> createExport(@PathVariable("id") long id,
             @RequestBody(required = false) ExportCreateRequest request, HttpServletRequest httpRequest) {
         String format = request == null ? null : request.format();
@@ -79,7 +80,7 @@ public class AdminUsersController {
 
     @PostMapping("/{id}/deletions")
     @ResponseStatus(HttpStatus.CREATED)
-    @AdminPermission("user.delete")
+    @AdminPermission(AdminPermissions.USER_DELETE)
     public ApiResponse<DeletionRequestVO> createDeletion(@PathVariable("id") long id,
             @RequestBody(required = false) DeletionCreateRequest request, HttpServletRequest httpRequest) {
         String reason = request == null ? null : request.reason();

@@ -29,6 +29,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.offerdesk.common.util.UserTime;
 /**
  * 跟办任务。数据库统一存 UTC，展示与“今天”的边界按用户时区 Asia/Shanghai 计算。
  */
@@ -110,10 +111,10 @@ public class TaskServiceImpl implements TaskService {
                 toId(task.jobId),
                 task.company,
                 task.title,
-                toOffsetDateTime(task.planAt),
+                UserTime.toOffset(task.planAt),
                 overdueDays,
                 task.status,
-                toOffsetDateTime(task.doneAt),
+                UserTime.toOffset(task.doneAt),
                 task.result,
                 task.note,
                 task.suggestedMessage,
@@ -154,7 +155,7 @@ public class TaskServiceImpl implements TaskService {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "任务已处理");
         }
 
-        return new TaskUpdateResponse(Long.toString(taskId), status, toOffsetDateTime(doneAt), null);
+        return new TaskUpdateResponse(Long.toString(taskId), status, UserTime.toOffset(doneAt), null);
     }
 
     /**
@@ -182,7 +183,7 @@ public class TaskServiceImpl implements TaskService {
         if (taskMapper.snooze(userId, taskId, untilUtc) == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "任务已处理");
         }
-        return new TaskSnoozeResponse(Long.toString(taskId), toOffsetDateTime(untilUtc), snoozeCount + 1);
+        return new TaskSnoozeResponse(Long.toString(taskId), UserTime.toOffset(untilUtc), snoozeCount + 1);
     }
 
     /**
@@ -197,19 +198,19 @@ public class TaskServiceImpl implements TaskService {
                 toId(row.applicationId),
                 toId(row.jobId),
                 row.company,
-                toOffsetDateTime(row.planAt),
+                UserTime.toOffset(row.planAt),
                 overdueDays,
                 row.status);
     }
 
     /** 把上海时区的当天 00:00 换算成 UTC，供数据库比较。 */
     public LocalDateTime startOfDayUtc(LocalDate day) {
-        return day.atStartOfDay(USER_ZONE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        return day.atStartOfDay(UserTime.ZONE).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
 
     /** 当前用户时区下的今天。 */
     public LocalDate today() {
-        return LocalDate.now(USER_ZONE);
+        return LocalDate.now(UserTime.ZONE);
     }
 
     private LocalDate parseDate(String date) {
@@ -235,14 +236,10 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private LocalDate localDate(LocalDateTime utc) {
-        return utc == null ? null : utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toLocalDate();
+        return utc == null ? null : utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(UserTime.ZONE).toLocalDate();
     }
 
-    private OffsetDateTime toOffsetDateTime(LocalDateTime utc) {
-        return utc == null ? null : utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toOffsetDateTime();
-    }
-
-    private String toId(Long id) {
+private String toId(Long id) {
         return id == null ? null : Long.toString(id);
     }
 }

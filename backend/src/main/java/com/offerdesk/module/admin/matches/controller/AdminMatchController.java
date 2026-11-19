@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端匹配质量接口（契约 tag: admin-matches）。
  *
@@ -34,7 +35,7 @@ public class AdminMatchController {
     }
 
     @GetMapping
-    @AdminPermission("match.read")
+    @AdminPermission(AdminPermissions.MATCH_READ)
     public ApiResponse<MatchReportPageVO> list(
             @RequestParam(value = "q", required = false) String q,
             @RequestParam(value = "user_id", required = false) Long userId,
@@ -47,13 +48,13 @@ public class AdminMatchController {
     }
 
     @GetMapping("/{id}")
-    @AdminPermission("match.read")
+    @AdminPermission(AdminPermissions.MATCH_READ)
     public ApiResponse<MatchReportDetailVO> detail(@PathVariable("id") long id) {
         return ApiResponse.ok(adminMatchService.detail(id));
     }
 
     @PatchMapping("/{id}/review")
-    @AdminPermission("match.review")
+    @AdminPermission(AdminPermissions.MATCH_REVIEW)
     public ApiResponse<MatchReportVO> review(@PathVariable("id") long id,
             @Valid @RequestBody MatchReviewRequest request, HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminMatchService.review(id, request.reviewStatus(), request.note(),

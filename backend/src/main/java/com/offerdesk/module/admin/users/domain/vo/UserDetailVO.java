@@ -4,7 +4,6 @@ import com.offerdesk.module.admin.users.domain.entity.UserRowEntity;
 import java.time.OffsetDateTime;
 import java.util.List;
 import com.offerdesk.module.admin.audit.domain.vo.AuditLogVO;
-import com.offerdesk.module.user.account.domain.vo.UserSummary;
 
 /**
  * 用户详情出参（契约 UserDetail = UserSummary + 附加字段）。

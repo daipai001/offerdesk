@@ -25,17 +25,4 @@ public class ExportAsyncConfig {
         return executor;
     }
 
-    /** 管理端重建任务单独隔离，避免长时间扫描占用导出线程。 */
-    @Bean(name = "adminTaskExecutor")
-    public ThreadPoolTaskExecutor adminTaskExecutor() {
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(1);
-        executor.setMaxPoolSize(2);
-        executor.setQueueCapacity(10);
-        executor.setThreadNamePrefix("offerdesk-admin-task-");
-        executor.setWaitForTasksToCompleteOnShutdown(true);
-        executor.setAwaitTerminationSeconds(30);
-        executor.initialize();
-        return executor;
-    }
 }

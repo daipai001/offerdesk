@@ -2,6 +2,7 @@ package com.offerdesk.module.admin.auth.security;
 
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
+import com.offerdesk.common.security.SecretValidation;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -42,6 +43,8 @@ public class AdminTokenService {
     public AdminTokenService(@Value("${offerdesk.admin.jwt.secret}") String secret,
             @Value("${offerdesk.admin.jwt.ttl-seconds}") long ttlSeconds,
             @Value("${offerdesk.jwt.secret}") String userSecret) {
+        SecretValidation.rejectPlaceholder(secret, "offerdesk.admin.jwt.secret");
+        SecretValidation.rejectPlaceholder(userSecret, "offerdesk.jwt.secret");
         byte[] secretBytes = secret == null ? new byte[0] : secret.getBytes(StandardCharsets.UTF_8);
         if (secretBytes.length < 32) {
             throw new IllegalStateException(

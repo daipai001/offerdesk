@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import com.offerdesk.module.user.career.service.CareerMarketService;
 
 /**
@@ -36,6 +37,7 @@ public class JobCapabilityExtractionService {
         this.careerMarketService = careerMarketService;
     }
 
+    @Transactional
     public void extract(long userId, long jobId) {
         List<RequirementEntity> requirements = requirementMapper.listByJob(userId, jobId);
         List<String> texts = requirements.stream()
@@ -96,12 +98,4 @@ public class JobCapabilityExtractionService {
                 row.source);
     }
 
-    private static boolean isAlternative(String content) {
-        if (content == null || content.isBlank()) {
-            return false;
-        }
-        return content.contains("或") || content.contains("至少一门")
-                || content.contains("至少一种") || content.contains("任选")
-                || content.contains("之一");
-    }
 }

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端系统设置接口（契约 tag: admin-settings）。
  *
@@ -33,20 +34,20 @@ public class AdminSettingsController {
     }
 
     @GetMapping
-    @AdminPermission("settings.read")
+    @AdminPermission(AdminPermissions.SETTINGS_READ)
     public ApiResponse<AdminSettingsVO> read() {
         return ApiResponse.ok(adminSettingsService.read());
     }
 
     @PatchMapping
-    @AdminPermission("settings.update")
+    @AdminPermission(AdminPermissions.SETTINGS_UPDATE)
     public ApiResponse<AdminSettingsVO> patch(@RequestBody AdminSettingsPatch patch,
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminSettingsService.patch(patch, httpRequest.getRemoteAddr()));
     }
 
     @PostMapping("/actions")
-    @AdminPermission("settings.update")
+    @AdminPermission(AdminPermissions.SETTINGS_UPDATE)
     public ApiResponse<AdminSettingsVO> action(@Valid @RequestBody SettingsActionRequest request,
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminSettingsService.action(request.action(), request.confirmText(),
@@ -54,13 +55,13 @@ public class AdminSettingsController {
     }
 
     @GetMapping("/backups")
-    @AdminPermission("settings.read")
+    @AdminPermission(AdminPermissions.SETTINGS_READ)
     public ApiResponse<AdminBackupVO> backups() {
         return ApiResponse.ok(adminSettingsService.backups());
     }
 
     @PostMapping("/backups")
-    @AdminPermission("settings.update")
+    @AdminPermission(AdminPermissions.SETTINGS_UPDATE)
     public ApiResponse<AdminBackupVO> backupNow(HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminSettingsService.backupNow(httpRequest.getRemoteAddr()));
     }

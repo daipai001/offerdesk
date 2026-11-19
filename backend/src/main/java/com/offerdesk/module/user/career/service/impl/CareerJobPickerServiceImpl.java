@@ -26,6 +26,7 @@ import com.offerdesk.module.user.career.service.CareerDirectionMatchService;
 import com.offerdesk.module.user.career.service.CareerJobRecommendationService;
 import com.offerdesk.module.user.career.service.CareerMarketService;
 
+import com.offerdesk.common.util.Strings;
 /**
  * 用户选择匹配岗位时的三级选择器：职业大类 → 细分方向 → 具体岗位。
  *
@@ -55,9 +56,9 @@ public class CareerJobPickerServiceImpl implements CareerJobPickerService {
     }
 
     public CareerJobOptionsVO options(String familyCode, String directionCode, String q) {        long userId = RequestContext.requireUserId();
-        String familyFilter = blankToNull(familyCode);
-        String directionFilter = blankToNull(directionCode);
-        String query = blankToNull(q);
+        String familyFilter = Strings.blankToNull(familyCode);
+        String directionFilter = Strings.blankToNull(directionCode);
+        String query = Strings.blankToNull(q);
 
         List<CareerDirectionRow> directions = careerMarketMapper.listDirections();
         Map<String, CareerDirectionRow> byCode = new LinkedHashMap<>();
@@ -157,7 +158,7 @@ public class CareerJobPickerServiceImpl implements CareerJobPickerService {
 
     /** 单方向推荐岗位：复用三级选择器的分类和推荐动作。 */
     public CareerRecommendedJobsVO recommended(String directionCode) {
-        String code = blankToNull(directionCode);
+        String code = Strings.blankToNull(directionCode);
         if (code == null) {
             throw new BizException(ErrorCode.INVALID_PARAM, "缺少方向编码");
         }
@@ -202,11 +203,7 @@ public class CareerJobPickerServiceImpl implements CareerJobPickerService {
         };
     }
 
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
-
-    private record JobWithClassification(JobEntity job,
+private record JobWithClassification(JobEntity job,
             CareerMarketService.JobClassification classification) {
     }
 }

@@ -41,6 +41,9 @@ import com.offerdesk.module.admin.audit.service.AdminAuditService;
 import com.offerdesk.module.user.account.service.AccountService;
 import com.offerdesk.module.user.export.service.ExportService;
 
+import com.offerdesk.common.util.Strings;
+import com.offerdesk.common.paging.PageSupport;
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端用户目录与账号状态。
  *
@@ -56,8 +59,6 @@ import com.offerdesk.module.user.export.service.ExportService;
 @Service
 public class AdminUsersServiceImpl implements AdminUsersService {
 
-    private static final int DEFAULT_PAGE_SIZE = 20;
-    private static final int MAX_PAGE_SIZE = 100;
     private static final int RECENT_AUDIT_LIMIT = 5;
     private static final int RECENT_REQUEST_LIMIT = 10;
     private static final Duration COOLING_DURATION = Duration.ofDays(7);
@@ -94,32 +95,21 @@ public class AdminUsersServiceImpl implements AdminUsersService {
     /** 用户列表：q/status/consent 筛选 + created_at 倒序游标分页。 */
     public UserPageVO list(String q, String status, String consent, String cursor, Integer limit,
             Integer offset) {
-        String statusFilter = blankToNull(status);
+        String statusFilter = Strings.blankToNull(status);
         if (statusFilter != null && !USER_STATUSES.contains(statusFilter)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "status 非法");
         }
-        String consentFilter = blankToNull(consent);
+        String consentFilter = Strings.blankToNull(consent);
         if (consentFilter != null && !CONSENT_FILTERS.contains(consentFilter)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "consent 非法");
         }
-        int pageSize = limit == null ? DEFAULT_PAGE_SIZE : limit;
-        if (pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
-            throw new BizException(ErrorCode.INVALID_PARAM, "limit 必须在 1 到 100 之间");
-        }
+        int pageSize = PageSupport.pageSize(limit);
 
-        CursorCodec.Cursor decoded = CursorCodec.decode(cursor);
-        LocalDateTime cursorCreatedAt = null;
-        Long cursorId = null;
-        if (decoded != null) {
-            try {
-                cursorCreatedAt = LocalDateTime.parse(decoded.createdAt());
-            } catch (DateTimeParseException ex) {
-                throw new BizException(ErrorCode.INVALID_PARAM, "cursor 非法");
-            }
-            cursorId = decoded.id();
-        }
+        PageSupport.CursorPoint cursorPoint = PageSupport.decodeCursor(cursor);
+        LocalDateTime cursorCreatedAt = cursorPoint.createdAt();
+        Long cursorId = cursorPoint.id();
 
-        String qFilter = blankToNull(q);
+        String qFilter = Strings.blankToNull(q);
         boolean consentExternal = "EXTERNAL".equals(consentFilter);
         boolean consentWechat = "WECHAT".equals(consentFilter);
         int pageOffset = offset == null || offset < 0 ? 0 : offset;
@@ -173,7 +163,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
     /** 禁用/启用：注销流程中的用户不可操作；重复设置同状态幂等成功。 */
     @Transactional
     public UserSummaryVO updateStatus(long userId, String status, String reason, String ip) {
-        AdminContext.requirePermission("user.status");
+        AdminContext.requirePermission(AdminPermissions.USER_STATUS);
         if (!"ACTIVE".equals(status) && !"DISABLED".equals(status)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "status 只支持 ACTIVE 或 DISABLED");
         }
@@ -181,7 +171,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
         if ("PENDING_DELETE".equals(before.status) || "DELETED".equals(before.status)) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "注销流程中的用户不可禁用或启用");
         }
-        String reasonFiltered = blankToNull(reason);
+        String reasonFiltered = Strings.blankToNull(reason);
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         if ("DISABLED".equals(status)) {
             adminUsersMapper.updateStatus(userId, "DISABLED", now, reasonFiltered, AdminContext.requireAdminId());
@@ -202,7 +192,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
     /** 创建导出工单：同一用户同时只允许一张进行中的工单。 */
     @Transactional
     public ExportRequestVO createExport(long userId, String format, String ip) {
-        AdminContext.requirePermission("user.export");
+        AdminContext.requirePermission(AdminPermissions.USER_EXPORT);
         String formatFiltered = format == null || format.isBlank()
                 ? "JSON" : format.trim().toUpperCase(Locale.ROOT);
         if (!EXPORT_FORMATS.contains(formatFiltered)) {
@@ -237,7 +227,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
     /** 创建删除工单：7 天冷静期，同时同步 users.purge_at 与 PENDING_DELETE。 */
     @Transactional
     public DeletionRequestVO createDeletion(long userId, String reason, String ip) {
-        AdminContext.requirePermission("user.delete");
+        AdminContext.requirePermission(AdminPermissions.USER_DELETE);
         // 锁用户行，串行化同一用户的工单创建与用户端注销申请
         if (userMapper.lockById(userId) == null) {
             throw new BizException(ErrorCode.NOT_FOUND);
@@ -252,7 +242,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
 
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         LocalDateTime purgeAt = now.plus(COOLING_DURATION);
-        String reasonFiltered = blankToNull(reason);
+        String reasonFiltered = Strings.blankToNull(reason);
 
         DeletionRowEntity ticket = new DeletionRowEntity();
         ticket.userId = userId;
@@ -284,7 +274,4 @@ public class AdminUsersServiceImpl implements AdminUsersService {
         return row;
     }
 
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
 }

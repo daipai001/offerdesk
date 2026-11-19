@@ -24,6 +24,9 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import com.offerdesk.module.admin.audit.service.AdminAuditService;
 
+import com.offerdesk.common.util.Strings;
+import com.offerdesk.common.paging.PageSupport;
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端解析任务：列表、脱敏详情、重试、切换规则模式。
  *
@@ -40,8 +43,6 @@ import com.offerdesk.module.admin.audit.service.AdminAuditService;
 @Service
 public class AdminParseServiceImpl implements AdminParseService {
 
-    private static final int DEFAULT_PAGE_SIZE = 20;
-    private static final int MAX_PAGE_SIZE = 100;
     private static final Set<String> STATUSES = Set.of("RUNNING", "DONE", "FAILED", "TIMEOUT");
     private static final Set<String> ENGINES = Set.of("LLM", "RULE");
     /** 岗位级解析锁：覆盖模型最长 45 秒走完再留一段余量。 */
@@ -67,22 +68,14 @@ public class AdminParseServiceImpl implements AdminParseService {
         String statusFilter = validateStatus(status);
         String engineFilter = validateEngine(engine);
         int pageSize = pageSize(limit);
-        String qFilter = blankToNull(q);
+        String qFilter = Strings.blankToNull(q);
         if (userId != null && userId <= 0) {
             throw new BizException(ErrorCode.INVALID_PARAM, "user_id 非法");
         }
 
-        CursorCodec.Cursor decoded = CursorCodec.decode(cursor);
-        LocalDateTime cursorCreatedAt = null;
-        Long cursorId = null;
-        if (decoded != null) {
-            try {
-                cursorCreatedAt = LocalDateTime.parse(decoded.createdAt());
-            } catch (DateTimeParseException ex) {
-                throw new BizException(ErrorCode.INVALID_PARAM, "cursor 非法");
-            }
-            cursorId = decoded.id();
-        }
+        PageSupport.CursorPoint cursorPoint = PageSupport.decodeCursor(cursor);
+        LocalDateTime cursorCreatedAt = cursorPoint.createdAt();
+        Long cursorId = cursorPoint.id();
 
         List<ParseLogRowEntity> rows = adminParseMapper.list(qFilter, userId, statusFilter, engineFilter,
                 cursorCreatedAt, cursorId, pageSize + 1, offset == null || offset < 0 ? 0 : offset);
@@ -106,7 +99,7 @@ public class AdminParseServiceImpl implements AdminParseService {
 
     /** 重试：只有失败/超时的解析可以重试，重新走一次同样的引擎。 */
     public ParseTaskDetailVO retry(long logId, String ip) {
-        AdminContext.requirePermission("parse.retry");
+        AdminContext.requirePermission(AdminPermissions.PARSE_RETRY);
         ParseLogRowEntity source = requireLog(logId);
         if (Boolean.TRUE.equals(source.success)) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "只有失败或超时的解析可以重试");
@@ -123,7 +116,7 @@ public class AdminParseServiceImpl implements AdminParseService {
 
     /** 切换规则模式：固定用 RULE 引擎重新解析，不调用外部模型。 */
     public ParseTaskDetailVO ruleMode(long logId, String ip) {
-        AdminContext.requirePermission("parse.rule");
+        AdminContext.requirePermission(AdminPermissions.PARSE_RULE);
         ParseLogRowEntity source = requireLog(logId);
         requireJob(source);
         String outcome = withJobParseLock(source.jobId,
@@ -187,7 +180,7 @@ public class AdminParseServiceImpl implements AdminParseService {
     }
 
     private String validateStatus(String status) {
-        String filter = blankToNull(status);
+        String filter = Strings.blankToNull(status);
         if (filter != null && !STATUSES.contains(filter)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "status 非法");
         }
@@ -195,7 +188,7 @@ public class AdminParseServiceImpl implements AdminParseService {
     }
 
     private String validateEngine(String engine) {
-        String filter = blankToNull(engine);
+        String filter = Strings.blankToNull(engine);
         if (filter != null && !ENGINES.contains(filter)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "engine 非法");
         }
@@ -203,14 +196,7 @@ public class AdminParseServiceImpl implements AdminParseService {
     }
 
     private int pageSize(Integer limit) {
-        int size = limit == null ? DEFAULT_PAGE_SIZE : limit;
-        if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new BizException(ErrorCode.INVALID_PARAM, "limit 必须在 1 到 100 之间");
-        }
-        return size;
+        return PageSupport.pageSize(limit);
     }
 
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
 }

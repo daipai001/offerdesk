@@ -107,6 +107,11 @@ public class AuthServiceImpl implements AuthService {
 
     /** 刷新令牌：旧 refresh_token 立即失效，返回新的一对令牌。 */
     public JwtService.TokenPair refresh(String refreshToken) {
+        long userId = jwtService.refreshSubject(refreshToken);
+        UserEntity user = userMapper.findById(userId);
+        if (user == null || !"ACTIVE".equals(user.status)) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "账号已被禁用或正在注销，请联系管理员");
+        }
         return jwtService.rotate(refreshToken);
     }
 

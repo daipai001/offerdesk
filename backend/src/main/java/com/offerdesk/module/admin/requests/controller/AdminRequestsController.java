@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端数据工单接口（契约 tag: admin-requests）。
  *
@@ -36,7 +37,7 @@ public class AdminRequestsController {
     // ---------------- 导出工单 ----------------
 
     @GetMapping("/exports")
-    @AdminPermission("request.read")
+    @AdminPermission(AdminPermissions.REQUEST_READ)
     public ApiResponse<ExportPageVO> listExports(
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "cursor", required = false) String cursor,
@@ -45,21 +46,21 @@ public class AdminRequestsController {
     }
 
     @GetMapping("/exports/{id}")
-    @AdminPermission("request.read")
+    @AdminPermission(AdminPermissions.REQUEST_READ)
     public ApiResponse<ExportRequestVO> exportDetail(@PathVariable("id") long id) {
         return ApiResponse.ok(adminDataRequestService.exportDetail(id));
     }
 
     @PostMapping("/exports/{id}/retry")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    @AdminPermission("request.process")
+    @AdminPermission(AdminPermissions.REQUEST_PROCESS)
     public ApiResponse<ExportRequestVO> retryExport(@PathVariable("id") long id,
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminDataRequestService.retryExport(id, httpRequest.getRemoteAddr()));
     }
 
     @PostMapping("/exports/{id}/deliver")
-    @AdminPermission("request.process")
+    @AdminPermission(AdminPermissions.REQUEST_PROCESS)
     public ApiResponse<ExportRequestVO> deliverExport(@PathVariable("id") long id,
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminDataRequestService.deliverExport(id, httpRequest.getRemoteAddr()));
@@ -68,7 +69,7 @@ public class AdminRequestsController {
     // ---------------- 删除工单 ----------------
 
     @GetMapping("/deletions")
-    @AdminPermission("request.read")
+    @AdminPermission(AdminPermissions.REQUEST_READ)
     public ApiResponse<DeletionPageVO> listDeletions(
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "cursor", required = false) String cursor,
@@ -77,20 +78,20 @@ public class AdminRequestsController {
     }
 
     @GetMapping("/deletions/{id}")
-    @AdminPermission("request.read")
+    @AdminPermission(AdminPermissions.REQUEST_READ)
     public ApiResponse<DeletionRequestVO> deletionDetail(@PathVariable("id") long id) {
         return ApiResponse.ok(adminDataRequestService.deletionDetail(id));
     }
 
     @PostMapping("/deletions/{id}/approve")
-    @AdminPermission("request.process")
+    @AdminPermission(AdminPermissions.REQUEST_PROCESS)
     public ApiResponse<DeletionRequestVO> approveDeletion(@PathVariable("id") long id,
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminDataRequestService.approveDeletion(id, httpRequest.getRemoteAddr()));
     }
 
     @PostMapping("/deletions/{id}/cancel")
-    @AdminPermission("request.process")
+    @AdminPermission(AdminPermissions.REQUEST_PROCESS)
     public ApiResponse<DeletionRequestVO> cancelDeletion(@PathVariable("id") long id,
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminDataRequestService.cancelDeletion(id, httpRequest.getRemoteAddr()));

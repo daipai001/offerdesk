@@ -20,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import com.offerdesk.common.util.UserTime;
 /**
  * AI 版 JD 抽取：只做结构化，不计算任何匹配分。
  *
@@ -30,7 +31,6 @@ import org.springframework.stereotype.Service;
 public class AiJobParseService {
 
     private static final Logger log = LoggerFactory.getLogger(AiJobParseService.class);
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final int MAX_REQUIREMENTS = 30;
     private static final int MAX_JD_CHARS = 8000;
     /** 最多 30 条要求的完整 JSON 很容易超过全局 1600 tokens，单独留足输出预算。 */
@@ -180,7 +180,7 @@ public class AiJobParseService {
         try {
             LocalDate date = LocalDate.parse(value.trim());
             // 截止到当天 23:59:59，再换算成 UTC 入库。
-            return date.atTime(23, 59, 59).atZone(USER_ZONE)
+            return date.atTime(23, 59, 59).atZone(UserTime.ZONE)
                     .withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
         } catch (Exception ex) {
             return null;

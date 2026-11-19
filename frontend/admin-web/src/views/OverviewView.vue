@@ -1,4 +1,5 @@
 <script setup>
+import { fmtClock } from '../utils/format'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Coin, Tickets, Timer, TrendCharts, User, UserFilled } from '@element-plus/icons-vue'
 import { getOverview } from '../api/overview'
@@ -44,12 +45,6 @@ function parseIso(value) {
   if (!match) return null
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
   return Number.isNaN(date.getTime()) ? null : date
-}
-
-function fmtClock(value) {
-  if (!value) return '—'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleTimeString('zh-CN', { hour12: false })
 }
 
 function niceMax(value) {

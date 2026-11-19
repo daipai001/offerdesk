@@ -24,6 +24,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.offerdesk.module.admin.audit.service.AdminAuditService;
 
+import com.offerdesk.common.util.Strings;
+import com.offerdesk.common.paging.PageSupport;
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端匹配质量：列表、详情与复核标记。
  *
@@ -34,8 +37,6 @@ import com.offerdesk.module.admin.audit.service.AdminAuditService;
 @Service
 public class AdminMatchServiceImpl implements AdminMatchService {
 
-    private static final int DEFAULT_PAGE_SIZE = 20;
-    private static final int MAX_PAGE_SIZE = 100;
     private static final int HISTORY_LIMIT = 20;
     private static final Set<String> REVIEW_STATUSES = Set.of("PENDING", "REVIEWED", "FLAGGED");
 
@@ -61,19 +62,11 @@ public class AdminMatchServiceImpl implements AdminMatchService {
             throw new BizException(ErrorCode.INVALID_PARAM, "user_id 非法");
         }
         int pageSize = pageSize(limit);
-        String qFilter = blankToNull(q);
+        String qFilter = Strings.blankToNull(q);
 
-        CursorCodec.Cursor decoded = CursorCodec.decode(cursor);
-        LocalDateTime cursorCreatedAt = null;
-        Long cursorId = null;
-        if (decoded != null) {
-            try {
-                cursorCreatedAt = LocalDateTime.parse(decoded.createdAt());
-            } catch (DateTimeParseException ex) {
-                throw new BizException(ErrorCode.INVALID_PARAM, "cursor 非法");
-            }
-            cursorId = decoded.id();
-        }
+        PageSupport.CursorPoint cursorPoint = PageSupport.decodeCursor(cursor);
+        LocalDateTime cursorCreatedAt = cursorPoint.createdAt();
+        Long cursorId = cursorPoint.id();
 
         List<MatchReportRowEntity> rows = adminMatchMapper.list(qFilter, userId, statusFilter, minScore,
                 cursorCreatedAt, cursorId, pageSize + 1, offset == null || offset < 0 ? 0 : offset);
@@ -102,13 +95,13 @@ public class AdminMatchServiceImpl implements AdminMatchService {
     /** 复核/标记：写最终状态并落审计，复核历史由审计还原。 */
     @Transactional
     public MatchReportVO review(long id, String reviewStatus, String note, String ip) {
-        AdminContext.requirePermission("match.review");
+        AdminContext.requirePermission(AdminPermissions.MATCH_REVIEW);
         String target = validateStatus(reviewStatus);
         if (target == null) {
             throw new BizException(ErrorCode.INVALID_PARAM, "review_status 必填");
         }
         MatchReportRowEntity before = requireReport(id);
-        String noteFiltered = blankToNull(note);
+        String noteFiltered = Strings.blankToNull(note);
         if (adminMatchMapper.updateReview(id, target, before.reviewStatus,
                 AdminContext.requireAdminId(), LocalDateTime.now(ZoneOffset.UTC), noteFiltered) == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "该报告已被其他管理员复核，请刷新后重试");
@@ -135,7 +128,7 @@ public class AdminMatchServiceImpl implements AdminMatchService {
     }
 
     private String validateStatus(String reviewStatus) {
-        String filter = blankToNull(reviewStatus);
+        String filter = Strings.blankToNull(reviewStatus);
         if (filter != null && !REVIEW_STATUSES.contains(filter)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "review_status 非法");
         }
@@ -143,14 +136,7 @@ public class AdminMatchServiceImpl implements AdminMatchService {
     }
 
     private int pageSize(Integer limit) {
-        int size = limit == null ? DEFAULT_PAGE_SIZE : limit;
-        if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new BizException(ErrorCode.INVALID_PARAM, "limit 必须在 1 到 100 之间");
-        }
-        return size;
+        return PageSupport.pageSize(limit);
     }
 
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
 }

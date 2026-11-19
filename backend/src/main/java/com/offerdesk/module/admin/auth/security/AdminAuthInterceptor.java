@@ -14,7 +14,6 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
-import com.offerdesk.module.user.auth.security.AuthInterceptor;
 
 /**
  * 管理端认证与鉴权拦截器：只挂 /admin/**，与用户端的 AuthInterceptor 完全隔离。

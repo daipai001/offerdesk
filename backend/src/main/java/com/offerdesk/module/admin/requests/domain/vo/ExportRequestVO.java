@@ -3,7 +3,6 @@ package com.offerdesk.module.admin.requests.domain.vo;
 import com.offerdesk.module.admin.requests.domain.entity.ExportRowEntity;
 import java.time.OffsetDateTime;
 import com.offerdesk.common.util.AdminTime;
-import com.offerdesk.module.user.export.domain.dto.ExportRequest;
 
 /**
  * 导出工单出参（契约 ExportRequest）。

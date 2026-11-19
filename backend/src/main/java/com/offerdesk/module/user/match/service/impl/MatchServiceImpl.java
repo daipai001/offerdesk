@@ -53,6 +53,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.offerdesk.common.settings.service.SystemSettingsService;
 import com.offerdesk.module.user.resume.service.ResumeService;
 
+import com.offerdesk.common.util.UserTime;
 /**
  * 规则匹配引擎：把岗位要求项与简历版本快照逐条对齐，计算覆盖度、硬门槛和封顶分。
  *
@@ -63,7 +64,6 @@ import com.offerdesk.module.user.resume.service.ResumeService;
 @Service
 public class MatchServiceImpl implements MatchService {
 
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final String ENGINE = "RULE";
     private static final int REPORT_HISTORY_LIMIT = 20;
     private static final Pattern YEAR_PATTERN = Pattern.compile("(\\d{1,2}(?:\\.\\d+)?)\\s*年");
@@ -951,7 +951,7 @@ public class MatchServiceImpl implements MatchService {
                 snapshot,
                 report.engine,
                 report.engineVersion,
-                toOffset(report.createdAt));
+                UserTime.toOffset(report.createdAt));
     }
 
     private List<MatchReportVO.GateItem> readGateItems(JsonNode node) {
@@ -1117,12 +1117,7 @@ public class MatchServiceImpl implements MatchService {
         }
     }
 
-    private OffsetDateTime toOffset(LocalDateTime value) {
-        return value == null ? null
-                : value.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toOffsetDateTime();
-    }
-
-    private record EvidenceItem(String id, String category, String title, String content, String metrics,
+private record EvidenceItem(String id, String category, String title, String content, String metrics,
             List<String> skillTags, List<String> rawTags) {
 
         List<String> tags() {

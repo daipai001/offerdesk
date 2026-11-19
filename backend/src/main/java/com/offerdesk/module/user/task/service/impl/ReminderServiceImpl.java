@@ -10,18 +10,15 @@ import com.offerdesk.module.user.task.mapper.TaskMapper;
 import com.offerdesk.module.user.task.domain.vo.ReminderSettingsVO;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.offerdesk.common.util.UserTime;
 /**
  * 提醒规则服务：缺省字段不改，保存后立即生效。
  */
 @Service
 public class ReminderServiceImpl implements ReminderService {
-
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
 
     private final ReminderMapper reminderMapper;
     private final TaskMapper taskMapper;
@@ -117,7 +114,6 @@ public class ReminderServiceImpl implements ReminderService {
     }
 
     private OffsetDateTime toOffset(LocalDateTime value) {
-        return value == null ? OffsetDateTime.now(USER_ZONE)
-                : value.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toOffsetDateTime();
+        return value == null ? OffsetDateTime.now(UserTime.ZONE) : UserTime.toOffset(value);
     }
 }

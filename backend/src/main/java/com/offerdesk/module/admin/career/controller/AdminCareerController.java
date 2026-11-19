@@ -32,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端公共岗位能力库接口（契约 tag: admin-career）。
  * 只维护去标识化后的公共统计，不返回用户 ID、原始 JD 或个人备注。
@@ -53,26 +54,26 @@ public class AdminCareerController {
     }
 
     @GetMapping("/directions")
-    @AdminPermission("career.read")
+    @AdminPermission(AdminPermissions.CAREER_READ)
     public ApiResponse<CareerDirectionTreeVO> directions() {
         return ApiResponse.ok(adminCareerService.directions());
     }
 
     @GetMapping("/capabilities")
-    @AdminPermission("career.read")
+    @AdminPermission(AdminPermissions.CAREER_READ)
     public ApiResponse<List<CareerCapabilityOptionVO>> capabilities() {
         return ApiResponse.ok(adminCareerService.capabilities());
     }
 
     @GetMapping("/metrics")
-    @AdminPermission("career.read")
+    @AdminPermission(AdminPermissions.CAREER_READ)
     public ApiResponse<CareerMetricsVO> metrics(
             @RequestParam(value = "days", required = false) Integer days) {
         return ApiResponse.ok(adminCareerMetricsService.metrics(days));
     }
 
     @PostMapping("/capability-aliases/merge")
-    @AdminPermission("career.manage")
+    @AdminPermission(AdminPermissions.CAREER_MANAGE)
     public ApiResponse<CareerAliasVO> mergeAlias(@Valid @RequestBody CareerAliasMergeRequest request,
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminCareerService.mergeAlias(request,
@@ -80,7 +81,7 @@ public class AdminCareerController {
     }
 
     @GetMapping("/job-clusters")
-    @AdminPermission("career.read")
+    @AdminPermission(AdminPermissions.CAREER_READ)
     public ApiResponse<CareerClusterPageVO> clusters(
             @RequestParam(value = "q", required = false) String q,
             @RequestParam(value = "family", required = false) String family,
@@ -94,13 +95,13 @@ public class AdminCareerController {
     }
 
     @GetMapping("/job-clusters/{id}")
-    @AdminPermission("career.read")
+    @AdminPermission(AdminPermissions.CAREER_READ)
     public ApiResponse<CareerClusterDetailVO> cluster(@PathVariable("id") long id) {
         return ApiResponse.ok(adminCareerService.detail(id));
     }
 
     @PatchMapping("/job-clusters/{id}")
-    @AdminPermission("career.manage")
+    @AdminPermission(AdminPermissions.CAREER_MANAGE)
     public ApiResponse<CareerClusterDetailVO> updateCluster(@PathVariable("id") long id,
             @Valid @RequestBody CareerClusterUpdateRequest request,
             HttpServletRequest httpRequest) {
@@ -109,7 +110,7 @@ public class AdminCareerController {
     }
 
     @PatchMapping("/samples/{id}")
-    @AdminPermission("career.manage")
+    @AdminPermission(AdminPermissions.CAREER_MANAGE)
     public ApiResponse<CareerClusterDetailVO> updateSample(@PathVariable("id") long id,
             @Valid @RequestBody CareerSampleUpdateRequest request,
             HttpServletRequest httpRequest) {
@@ -118,7 +119,7 @@ public class AdminCareerController {
     }
 
     @PostMapping("/job-clusters/{sourceId}/merge-into/{targetId}")
-    @AdminPermission("career.manage")
+    @AdminPermission(AdminPermissions.CAREER_MANAGE)
     public ApiResponse<CareerClusterDetailVO> mergeCluster(
             @PathVariable("sourceId") long sourceId,
             @PathVariable("targetId") long targetId,
@@ -128,7 +129,7 @@ public class AdminCareerController {
     }
 
     @PostMapping("/job-clusters/{id}/split")
-    @AdminPermission("career.manage")
+    @AdminPermission(AdminPermissions.CAREER_MANAGE)
     public ApiResponse<CareerClusterDetailVO> splitCluster(@PathVariable("id") long id,
             @Valid @RequestBody CareerClusterSplitRequest request,
             HttpServletRequest httpRequest) {
@@ -137,32 +138,32 @@ public class AdminCareerController {
     }
 
     @PostMapping("/rebuild")
-    @AdminPermission("career.manage")
+    @AdminPermission(AdminPermissions.CAREER_MANAGE)
     public ApiResponse<CareerRebuildVO> rebuild(HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminCareerService.rebuild(httpRequest.getRemoteAddr()));
     }
 
     @PostMapping("/extractions/rebuild")
-    @AdminPermission("career.manage")
+    @AdminPermission(AdminPermissions.CAREER_MANAGE)
     public ApiResponse<CareerExtractionRebuildVO> rebuildExtractions(
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminCareerService.rebuildExtractions(httpRequest.getRemoteAddr()));
     }
 
     @PostMapping("/rebuild-async")
-    @AdminPermission("career.manage")
+    @AdminPermission(AdminPermissions.CAREER_MANAGE)
     public ApiResponse<CareerTaskVO> rebuildAsync(HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminCareerTaskService.startMarketRebuild(httpRequest.getRemoteAddr()));
     }
 
     @PostMapping("/extractions/rebuild-async")
-    @AdminPermission("career.manage")
+    @AdminPermission(AdminPermissions.CAREER_MANAGE)
     public ApiResponse<CareerTaskVO> rebuildExtractionsAsync(HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminCareerTaskService.startExtractionRebuild(httpRequest.getRemoteAddr()));
     }
 
     @GetMapping("/tasks/{id}")
-    @AdminPermission("career.manage")
+    @AdminPermission(AdminPermissions.CAREER_MANAGE)
     public ApiResponse<CareerTaskVO> task(@PathVariable("id") String id) {
         CareerTaskVO task = adminCareerTaskService.status(id);
         if (task == null) {

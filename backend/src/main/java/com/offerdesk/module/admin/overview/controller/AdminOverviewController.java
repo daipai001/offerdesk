@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端运营总览（契约 tag: admin-overview）。
  *
@@ -26,7 +27,7 @@ public class AdminOverviewController {
     }
 
     @GetMapping
-    @AdminPermission("user.read")
+    @AdminPermission(AdminPermissions.USER_READ)
     public ApiResponse<OverviewVO> overview(
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to) {

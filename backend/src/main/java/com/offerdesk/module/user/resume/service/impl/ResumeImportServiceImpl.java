@@ -52,6 +52,7 @@ import com.offerdesk.module.user.account.service.DesensitizeService;
 import com.offerdesk.module.user.resume.service.AiResumeParseService;
 import com.offerdesk.module.user.resume.service.ResumeService;
 
+import com.offerdesk.common.util.UserTime;
 /**
  * 简历导入：上传 PDF/DOCX/TXT → 提取文本 → 脱敏 → AI 归类为四类能力条目（失败回退规则解析）。
  * 用户确认后才写入能力库并生成新的简历版本快照。
@@ -60,7 +61,6 @@ import com.offerdesk.module.user.resume.service.ResumeService;
 public class ResumeImportServiceImpl implements ResumeImportService {
 
     private static final Logger log = LoggerFactory.getLogger(ResumeImportService.class);
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "docx", "txt", "md");
     private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;
     private static final int EXPIRE_DAYS = 7;
@@ -176,7 +176,7 @@ public class ResumeImportServiceImpl implements ResumeImportService {
         }
         return new ResumeImportVO(Long.toString(entity.id), entity.status, originalName,
                 Long.toString(targetResume.id), targetResume.name, false, items,
-                outcome.engine(), toOffset(entity.expiresAt));
+                outcome.engine(), UserTime.toOffset(entity.expiresAt));
     }
 
     public ResumeImportVO detail(long importId) {
@@ -194,7 +194,7 @@ public class ResumeImportServiceImpl implements ResumeImportService {
                 target != null && target.deletedAt != null,
                 readItems(entity.parsedSnapshot),
                 entity.parseEngine == null ? "RULE" : entity.parseEngine,
-                toOffset(entity.expiresAt));
+                UserTime.toOffset(entity.expiresAt));
     }
 
     /**
@@ -223,7 +223,11 @@ public class ResumeImportServiceImpl implements ResumeImportService {
         long targetResumeId = entity.resumeId == null
                 ? resumeService.currentResume(userId).id : entity.resumeId;
         ResumeVersionEntity version = resumeService.importItems(userId, targetResumeId, items);
-        importMapper.confirm(userId, importId, version.id, LocalDateTime.now(ZoneOffset.UTC));
+        int confirmed = importMapper.confirm(userId, importId, version.id, LocalDateTime.now(ZoneOffset.UTC));
+        if (confirmed == 0) {
+            // 并发双击时只有一个请求能把 REVIEW_REQUIRED 改成 CONFIRMED，其余必须回滚已写入的版本/条目。
+            throw new BizException(ErrorCode.DUPLICATE_RESOURCE, "该简历已确认导入");
+        }
         return new ResumeImportConfirmResponse(Long.toString(importId), "CONFIRMED",
                 Long.toString(version.id),
                 items.stream().filter(item -> item.content() != null && !item.content().isBlank()).toList().size());
@@ -318,8 +322,4 @@ public class ResumeImportServiceImpl implements ResumeImportService {
         }
     }
 
-    private OffsetDateTime toOffset(LocalDateTime value) {
-        return value == null ? null
-                : value.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toOffsetDateTime();
-    }
 }

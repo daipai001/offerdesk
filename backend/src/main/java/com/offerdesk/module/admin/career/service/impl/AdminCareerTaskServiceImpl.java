@@ -25,9 +25,12 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
+import com.offerdesk.common.util.AdminTime;
+import com.offerdesk.common.util.Strings;
 import com.offerdesk.module.admin.audit.service.AdminAuditService;
 import com.offerdesk.module.admin.career.service.AdminCareerService;
 
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端重建任务：把耗时的全量扫描放到后台线程，接口立即返回任务 id。
  *
@@ -82,13 +85,13 @@ public class AdminCareerTaskServiceImpl implements AdminCareerTaskService {
     }
 
     public CareerTaskVO status(String id) {
-        AdminContext.requirePermission("career.manage");
+        AdminContext.requirePermission(AdminPermissions.CAREER_MANAGE);
         AdminCareerTaskEntity task = id == null ? null : taskMapper.findById(id);
         return task == null ? null : toVO(task);
     }
 
     private CareerTaskVO start(String type, String ip) {
-        AdminContext.requirePermission("career.manage");
+        AdminContext.requirePermission(AdminPermissions.CAREER_MANAGE);
         long adminId = AdminContext.requireAdminId();
         List<String> roles = AdminContext.currentRoles();
         taskMapper.deleteFinishedBefore(LocalDateTime.now(ZoneOffset.UTC)
@@ -157,8 +160,10 @@ public class AdminCareerTaskServiceImpl implements AdminCareerTaskService {
                                 "succeeded", result.succeeded(), "failed", result.failed()), ip);
             }
         } catch (RuntimeException ex) {
-            taskMapper.finish(task.id, "FAILED", task.total, task.processed, 0, 0,
-                    ex.getMessage() == null ? "任务失败" : ex.getMessage(),
+            // message 列是 VARCHAR(255)，异常消息可能来自 SQL/连接池且远超长度；截断后再写，
+            // 否则 finish 自身失败会让任务永远停在 RUNNING，阻塞同类型任务。
+            String message = ex.getMessage() == null ? "任务失败" : Strings.truncateEllipsis(ex.getMessage(), 240);
+            taskMapper.finish(task.id, "FAILED", task.total, task.processed, 0, 0, message,
                     LocalDateTime.now(ZoneOffset.UTC));
             boolean market = "MARKET".equals(task.type);
             adminAuditService.log(null, market ? "CAREER_REBUILD" : "CAREER_EXTRACTION_REBUILD",
@@ -176,7 +181,7 @@ public class AdminCareerTaskServiceImpl implements AdminCareerTaskService {
                 task.succeeded == null ? 0 : task.succeeded,
                 task.failed == null ? 0 : task.failed,
                 task.message == null ? "" : task.message,
-                task.startedAt == null ? null : task.startedAt.atOffset(ZoneOffset.UTC),
-                task.finishedAt == null ? null : task.finishedAt.atOffset(ZoneOffset.UTC));
+                AdminTime.toOffset(task.startedAt),
+                AdminTime.toOffset(task.finishedAt));
     }
 }

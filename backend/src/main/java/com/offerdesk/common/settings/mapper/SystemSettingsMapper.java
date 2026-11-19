@@ -6,7 +6,6 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
-import com.offerdesk.module.admin.settings.mapper.AdminSettingsMapper;
 
 /**
  * 系统设置读取。写入主要在管理端（admin/mapper/AdminSettingsMapper）；

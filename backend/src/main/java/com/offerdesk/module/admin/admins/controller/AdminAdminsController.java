@@ -5,7 +5,6 @@ import com.offerdesk.module.admin.admins.domain.dto.AdminPasswordResetRequest;
 import com.offerdesk.module.admin.admins.domain.dto.AdminUpdateRequest;
 import com.offerdesk.module.admin.auth.security.AdminPermission;
 import com.offerdesk.module.admin.admins.service.AdminAccountService;
-import com.offerdesk.module.admin.settings.service.AdminSettingsService;
 import com.offerdesk.module.admin.admins.domain.vo.AdminUserListVO;
 import com.offerdesk.module.admin.admins.domain.vo.AdminUserVO;
 import com.offerdesk.common.api.ApiResponse;
@@ -22,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端「管理员与角色」接口（契约 /admin/admins，扩展写接口）。
  *
@@ -33,38 +33,35 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/admin/admins")
 public class AdminAdminsController {
 
-    private final AdminSettingsService adminSettingsService;
     private final AdminAccountService adminAccountService;
 
-    public AdminAdminsController(AdminSettingsService adminSettingsService,
-            AdminAccountService adminAccountService) {
-        this.adminSettingsService = adminSettingsService;
+    public AdminAdminsController(AdminAccountService adminAccountService) {
         this.adminAccountService = adminAccountService;
     }
 
     @GetMapping
-    @AdminPermission("admin.read")
+    @AdminPermission(AdminPermissions.ADMIN_READ)
     public ApiResponse<AdminUserListVO> list() {
-        return ApiResponse.ok(adminSettingsService.listAdmins());
+        return ApiResponse.ok(adminAccountService.list());
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @AdminPermission("admin.manage")
+    @AdminPermission(AdminPermissions.ADMIN_MANAGE)
     public ApiResponse<AdminUserVO> create(@Valid @RequestBody AdminCreateRequest request,
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminAccountService.create(request, httpRequest.getRemoteAddr()));
     }
 
     @PatchMapping("/{id}")
-    @AdminPermission("admin.manage")
+    @AdminPermission(AdminPermissions.ADMIN_MANAGE)
     public ApiResponse<AdminUserVO> update(@PathVariable("id") long id,
             @Valid @RequestBody AdminUpdateRequest request, HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminAccountService.update(id, request, httpRequest.getRemoteAddr()));
     }
 
     @PostMapping("/{id}/password")
-    @AdminPermission("admin.manage")
+    @AdminPermission(AdminPermissions.ADMIN_MANAGE)
     public ApiResponse<AdminUserVO> resetPassword(@PathVariable("id") long id,
             @Valid @RequestBody AdminPasswordResetRequest request, HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminAccountService.resetPassword(id, request.password(),
@@ -73,13 +70,13 @@ public class AdminAdminsController {
 
     /** 重置 MFA：丢手机/密钥轮换时由其他管理员清空绑定并吊销其会话。 */
     @PostMapping("/{id}/mfa/reset")
-    @AdminPermission("admin.manage")
+    @AdminPermission(AdminPermissions.ADMIN_MANAGE)
     public ApiResponse<AdminUserVO> resetMfa(@PathVariable("id") long id, HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminAccountService.resetMfa(id, httpRequest.getRemoteAddr()));
     }
 
     @DeleteMapping("/{id}")
-    @AdminPermission("admin.manage")
+    @AdminPermission(AdminPermissions.ADMIN_MANAGE)
     public ApiResponse<AdminUserVO> delete(@PathVariable("id") long id, HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminAccountService.delete(id, httpRequest.getRemoteAddr()));
     }

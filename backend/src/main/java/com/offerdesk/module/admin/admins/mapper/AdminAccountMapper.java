@@ -75,6 +75,16 @@ public interface AdminAccountMapper {
             + "GROUP BY a.id, a.email, a.display_name, a.status, a.mfa_enabled, a.last_login_at, a.created_at")
     AdminAccountRowEntity findRowById(@Param("id") long id);
 
+    /** 管理员与角色列表，供 /admin/admins 使用。 */
+    @Select("SELECT a.id, a.email, a.display_name, a.status, a.mfa_enabled, "
+            + "GROUP_CONCAT(r.code ORDER BY r.code) AS role_codes, a.last_login_at, a.created_at "
+            + "FROM admin_users a "
+            + "LEFT JOIN admin_user_roles ur ON ur.admin_id = a.id "
+            + "LEFT JOIN admin_roles r ON r.id = ur.role_id "
+            + "WHERE a.deleted_at IS NULL GROUP BY a.id, a.email, a.display_name, a.status, "
+            + "a.mfa_enabled, a.last_login_at, a.created_at ORDER BY a.id")
+    List<AdminAccountRowEntity> listRows();
+
     /** 角色选项：权限数量用子查询，避免再拉一遍权限明细。 */
     @Select("SELECT r.code, r.name, r.description, "
             + "(SELECT COUNT(*) FROM admin_role_permissions rp WHERE rp.role_id = r.id) AS permission_count "

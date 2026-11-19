@@ -9,6 +9,7 @@ import com.offerdesk.module.admin.admins.domain.entity.AdminUserEntity;
 import com.offerdesk.module.admin.admins.mapper.AdminAccountMapper;
 import com.offerdesk.module.admin.admins.mapper.AdminUserMapper;
 import com.offerdesk.module.admin.auth.security.AdminContext;
+import com.offerdesk.module.admin.admins.domain.vo.AdminUserListVO;
 import com.offerdesk.module.admin.admins.domain.vo.AdminUserVO;
 import com.offerdesk.module.admin.admins.domain.vo.RoleListVO;
 import com.offerdesk.module.admin.admins.domain.vo.RoleVO;
@@ -33,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.offerdesk.module.admin.audit.service.AdminAuditService;
 import com.offerdesk.module.admin.auth.service.AdminSessionService;
 
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理员账号写接口：创建、修改、重置口令、软删除，以及角色选项。
  *
@@ -74,6 +76,11 @@ public class AdminAccountServiceImpl implements AdminAccountService {
         this.adminAuditService = adminAuditService;
     }
 
+    /** 管理员与角色列表（admin.read），归属管理员模块而不是系统设置模块。 */
+    public AdminUserListVO list() {
+        return new AdminUserListVO(adminAccountMapper.listRows().stream().map(AdminUserVO::of).toList());
+    }
+
     /** 角色选项（admin.read），供前端角色多选下拉。 */
     public RoleListVO roles() {
         return new RoleListVO(adminAccountMapper.listRoles().stream().map(RoleVO::of).toList());
@@ -82,7 +89,7 @@ public class AdminAccountServiceImpl implements AdminAccountService {
     /** 创建管理员：邮箱全局唯一（含已软删除），创建后不可修改。 */
     @Transactional
     public AdminUserVO create(AdminCreateRequest request, String ip) {
-        AdminContext.requirePermission("admin.manage");
+        AdminContext.requirePermission(AdminPermissions.ADMIN_MANAGE);
         String email = normalizeEmail(request.email());
         String displayName = requireText(request.displayName(), MAX_DISPLAY_NAME_LENGTH, "display_name");
         List<String> roles = validateRoles(request.roles());
@@ -113,7 +120,7 @@ public class AdminAccountServiceImpl implements AdminAccountService {
     /** 修改显示名 / 角色 / 状态（局部更新）。 */
     @Transactional
     public AdminUserVO update(long id, AdminUpdateRequest request, String ip) {
-        AdminContext.requirePermission("admin.manage");
+        AdminContext.requirePermission(AdminPermissions.ADMIN_MANAGE);
         AdminUserEntity target = requireAdmin(id);
         long operatorId = AdminContext.requireAdminId();
         List<String> currentRoles = adminUserMapper.findRoleCodes(id);
@@ -129,7 +136,8 @@ public class AdminAccountServiceImpl implements AdminAccountService {
         String status = target.status;
         boolean statusChanged = false;
         if (request.status() != null) {
-            status = validateStatus(request.status(), null);
+            // 空白状态视为“不修改”，避免 validateStatus 返回 null 后 NPE。
+            status = validateStatus(request.status(), target.status);
             statusChanged = !status.equals(target.status);
             if (statusChanged) {
                 changedFields.add("status");
@@ -200,7 +208,7 @@ public class AdminAccountServiceImpl implements AdminAccountService {
     /** 重置口令：清空失败计数与锁定，并吊销该账号全部会话（旧令牌立即失效）。 */
     @Transactional
     public AdminUserVO resetPassword(long id, String password, String ip) {
-        AdminContext.requirePermission("admin.manage");
+        AdminContext.requirePermission(AdminPermissions.ADMIN_MANAGE);
         AdminUserEntity target = requireAdmin(id);
         validatePassword(password, target.email, target.displayName);
         adminAccountMapper.resetPassword(id, passwordEncoder.encode(password));
@@ -218,7 +226,7 @@ public class AdminAccountServiceImpl implements AdminAccountService {
      */
     @Transactional
     public AdminUserVO resetMfa(long id, String ip) {
-        AdminContext.requirePermission("admin.manage");
+        AdminContext.requirePermission(AdminPermissions.ADMIN_MANAGE);
         AdminUserEntity target = requireAdmin(id);
         if (id == AdminContext.requireAdminId()) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION,
@@ -238,7 +246,7 @@ public class AdminAccountServiceImpl implements AdminAccountService {
     /** 软删除：deleted_at + DISABLED，行保留，历史审计仍可追溯。 */
     @Transactional
     public AdminUserVO delete(long id, String ip) {
-        AdminContext.requirePermission("admin.manage");
+        AdminContext.requirePermission(AdminPermissions.ADMIN_MANAGE);
         AdminUserEntity target = requireAdmin(id);
         if (id == AdminContext.requireAdminId()) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "不能删除自己");

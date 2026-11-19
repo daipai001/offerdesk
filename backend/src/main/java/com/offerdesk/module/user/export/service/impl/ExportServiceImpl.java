@@ -42,6 +42,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import com.offerdesk.module.user.export.domain.vo.ExportFile;
 
+import com.offerdesk.common.util.UserTime;
 /**
  * 数据导出：JSON 为完整关系型快照，CSV 为岗位与投递扁平摘要。
  * 创建任务后立即返回 RUNNING，由独立的异步线程池生成文件；前端轮询任务状态。
@@ -50,7 +51,6 @@ import com.offerdesk.module.user.export.domain.vo.ExportFile;
 public class ExportServiceImpl implements ExportService {
 
     private static final Logger log = LoggerFactory.getLogger(ExportService.class);
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final int TASK_LIMIT = 20;
     private static final int EXPIRES_HOURS = 24;
     private static final long MAX_EXPORT_ROWS = 50_000L;
@@ -353,14 +353,7 @@ public class ExportServiceImpl implements ExportService {
     }
 
     private void writeRow(BufferedWriter writer, List<String> values) throws IOException {
-        StringBuilder line = new StringBuilder();
-        for (int index = 0; index < values.size(); index++) {
-            if (index > 0) {
-                line.append(',');
-            }
-            line.append(CsvWriter.cell(values.get(index)));
-        }
-        writer.write(line.toString());
+        writer.write(CsvWriter.row(values));
         writer.write("\r\n");
     }
 
@@ -389,16 +382,11 @@ public class ExportServiceImpl implements ExportService {
                 task.progress == null ? 0 : task.progress,
                 task.rowCount,
                 downloadUrl,
-                toOffset(task.expiresAt),
-                toOffset(task.createdAt));
+                UserTime.toOffset(task.expiresAt),
+                UserTime.toOffset(task.createdAt));
     }
 
-    private OffsetDateTime toOffset(LocalDateTime value) {
-        return value == null ? null
-                : value.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toOffsetDateTime();
-    }
-
-    private record ExportBundle(Map<String, Object> entities, List<Map<String, Object>> jobs,
+private record ExportBundle(Map<String, Object> entities, List<Map<String, Object>> jobs,
             List<Map<String, Object>> applications, int rowCount) {
     }
 

@@ -1,6 +1,7 @@
 package com.offerdesk.module.user.application.service.impl;
 
 import com.offerdesk.module.user.application.service.ApplicationService;
+import com.offerdesk.module.user.application.support.ApplicationStatusSupport;
 
 import com.offerdesk.module.user.application.domain.entity.ApplicationEntity;
 import com.offerdesk.module.user.application.domain.entity.ApplicationEventEntity;
@@ -57,24 +58,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.offerdesk.module.user.task.service.ReminderService;
 import com.offerdesk.module.user.task.service.TaskService;
+import com.offerdesk.common.util.UserTime;
+import com.offerdesk.common.util.Strings;
+import com.offerdesk.common.paging.PageSupport;
 /**
  * 投递台账服务：创建投递、状态机流转、事件追加与沉默任务维护。
  */
 @Service
 public class ApplicationServiceImpl implements ApplicationService {
 
-    private static final int DEFAULT_PAGE_SIZE = 20;
-    private static final int MAX_PAGE_SIZE = 100;
-    private static final Set<String> STATUSES = Set.of(
-            "APPLIED", "VIEWED", "ASSESSMENT", "TECH1", "TECH2", "HR", "OFFER",
-            "ACCEPTED", "DECLINED", "REJECTED", "WITHDRAWN", "NO_RESPONSE");
+    private static final Set<String> STATUSES = ApplicationStatusSupport.STATUSES;
     private static final Set<String> CHANNELS = Set.of("BOSS", "OFFICIAL", "REFERRAL", "GROUP", "OTHER");
-    private static final Set<String> WITHDRAWABLE = Set.of(
-            "APPLIED", "VIEWED", "ASSESSMENT", "TECH1", "TECH2", "HR", "NO_RESPONSE");
-
-    /** 投递结束后的终态；这些状态不再占用岗位的“进行中投递”名额。 */
-    private static final Set<String> FINAL_STATUSES = Set.of(
-            "WITHDRAWN", "REJECTED", "DECLINED", "ACCEPTED");
+    private static final Set<String> WITHDRAWABLE = ApplicationStatusSupport.WITHDRAWABLE;
 
     /**
      * 与需求文档表 3-2 一致的状态机。未列出的流转一律拒绝。
@@ -129,25 +124,14 @@ public class ApplicationServiceImpl implements ApplicationService {
             String appliedAfter, String q, Integer limit, String cursor) {
         long userId = RequestContext.requireUserId();
         List<String> statuses = parseStatuses(status);
-        String query = blankToNull(q);
-        String family = blankToNull(jobFamily);
+        String query = Strings.blankToNull(q);
+        String family = Strings.blankToNull(jobFamily);
         LocalDateTime appliedAfterUtc = parseAppliedAfter(appliedAfter);
-        int pageSize = limit == null ? DEFAULT_PAGE_SIZE : limit;
-        if (pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
-            throw new BizException(ErrorCode.INVALID_PARAM, "limit 必须在 1 到 100 之间");
-        }
+        int pageSize = PageSupport.pageSize(limit);
 
-        CursorCodec.Cursor decoded = CursorCodec.decode(cursor);
-        LocalDateTime cursorAppliedAt = null;
-        Long cursorId = null;
-        if (decoded != null) {
-            try {
-                cursorAppliedAt = LocalDateTime.parse(decoded.createdAt());
-            } catch (DateTimeParseException ex) {
-                throw new BizException(ErrorCode.INVALID_PARAM, "cursor 非法");
-            }
-            cursorId = decoded.id();
-        }
+        PageSupport.CursorPoint cursorPoint = PageSupport.decodeCursor(cursor);
+        LocalDateTime cursorAppliedAt = cursorPoint.createdAt();
+        Long cursorId = cursorPoint.id();
 
         List<ApplicationEntity> rows = applicationMapper.list(userId, statuses, family, overdue, appliedAfterUtc,
                 query, LocalDateTime.now(ZoneOffset.UTC), cursorAppliedAt, cursorId, pageSize + 1);
@@ -253,7 +237,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         if (silentDays > 0) {
             LocalDateTime planAt = appliedAt.plusDays(silentDays);
             String idempotencyKey = userId + ":APPLICATION:" + application.id + ":SILENT_7D:"
-                    + planAt.atOffset(ZoneOffset.UTC).atZoneSameInstant(TaskService.USER_ZONE).toLocalDate();
+                    + planAt.atOffset(ZoneOffset.UTC).atZoneSameInstant(UserTime.ZONE).toLocalDate();
             taskMapper.insertSilenceTask(userId, application.id, jobId, planAt, idempotencyKey);
         }
 
@@ -353,7 +337,7 @@ public class ApplicationServiceImpl implements ApplicationService {
             throw new BizException(ErrorCode.VERSION_CONFLICT);
         }
 
-        String note = blankToNull(request.note());
+        String note = Strings.blankToNull(request.note());
         appendEvent(userId, id, "STATUS_CHANGE", fromStatus, toStatus, "USER", note, occurredAt);
         if ("WITHDRAWN".equals(toStatus)) {
             applicationMapper.cancelPendingByApplication(userId, id);
@@ -426,8 +410,8 @@ public class ApplicationServiceImpl implements ApplicationService {
         }
 
         String fromStatus = application.currentStatus;
-        String reason = blankToNull(request.reason());
-        String note = blankToNull(request.note());
+        String reason = Strings.blankToNull(request.reason());
+        String note = Strings.blankToNull(request.note());
         LocalDateTime occurredAt = LocalDateTime.now(ZoneOffset.UTC);
         if (applicationMapper.withdraw(userId, id, fromStatus, application.version, reason, occurredAt) == 0) {
             throw new BizException(ErrorCode.VERSION_CONFLICT);
@@ -496,7 +480,7 @@ public class ApplicationServiceImpl implements ApplicationService {
                 throw new BizException(ErrorCode.VERSION_CONFLICT);
             }
             appendEvent(userId, applicationId, "STATUS_CHANGE",
-                    "WITHDRAWN", "APPLIED", "USER", blankToNull(note), occurredAt);
+                    "WITHDRAWN", "APPLIED", "USER", Strings.blankToNull(note), occurredAt);
             return true;
         }
         if (!WITHDRAWABLE.contains(application.currentStatus)) {
@@ -556,7 +540,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     private ApplicationSummary toSummary(ApplicationEntity row, TaskSummary nextTask, LocalDate today) {
         LocalDate changedDate = row.statusChangedAt == null ? null
                 : row.statusChangedAt.atOffset(ZoneOffset.UTC)
-                        .atZoneSameInstant(TaskService.USER_ZONE).toLocalDate();
+                        .atZoneSameInstant(UserTime.ZONE).toLocalDate();
         int daysSinceChange = changedDate == null ? 0
                 : (int) Math.max(0, ChronoUnit.DAYS.between(changedDate, today));
         return new ApplicationSummary(
@@ -569,7 +553,7 @@ public class ApplicationServiceImpl implements ApplicationService {
                 daysSinceChange,
                 nextTask,
                 row.currentStatus,
-                toOffsetDateTime(row.appliedAt),
+                UserTime.toOffset(row.appliedAt),
                 row.matchScore,
                 row.reportId == null ? null : Long.toString(row.reportId),
                 row.resumeId == null ? null : Long.toString(row.resumeId),
@@ -581,39 +565,15 @@ public class ApplicationServiceImpl implements ApplicationService {
     }
 
     private JobSummary toJobSummary(JobEntity job) {
-        return new JobSummary(
-                Long.toString(job.id),
-                job.company,
-                job.title,
-                job.city,
-                job.salaryRange,
-                job.parseStatus,
-                job.decision,
-                job.matchScore,
-                job.applicationId == null ? null : Long.toString(job.applicationId),
-                job.updatedAt);
+        return JobSummary.of(job);
     }
 
     private InterviewVO toInterview(InterviewEntity row) {
-        return new InterviewVO(
-                Long.toString(row.id),
-                Long.toString(row.applicationId),
-                row.round,
-                row.seq == null ? 1 : row.seq,
-                toOffsetDateTime(row.scheduledAt),
-                toOffsetDateTime(row.completedAt),
-                row.result,
-                row.note);
+        return InterviewVO.of(row);
     }
 
     private ReviewVO toReview(ReviewEntity row) {
-        return new ReviewVO(
-                Long.toString(row.id),
-                Long.toString(row.applicationId),
-                row.round,
-                row.rawText,
-                null,
-                toOffsetDateTime(row.createdAt));
+        return ReviewVO.of(row);
     }
 
     private ApplicationEventVO toEvent(ApplicationEventEntity row) {
@@ -625,16 +585,16 @@ public class ApplicationServiceImpl implements ApplicationService {
                 row.toStatus,
                 row.actor,
                 row.note,
-                toOffsetDateTime(row.occurredAt));
+                UserTime.toOffset(row.occurredAt));
     }
 
     private LocalDateTime parseAppliedAfter(String value) {
-        String trimmed = blankToNull(value);
+        String trimmed = Strings.blankToNull(value);
         if (trimmed == null) {
             return null;
         }
         try {
-            return LocalDate.parse(trimmed).atStartOfDay(TaskService.USER_ZONE)
+            return LocalDate.parse(trimmed).atStartOfDay(UserTime.ZONE)
                     .withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
         } catch (DateTimeParseException ex) {
             throw new BizException(ErrorCode.INVALID_PARAM, "applied_after 格式应为 YYYY-MM-DD");
@@ -734,12 +694,4 @@ public class ApplicationServiceImpl implements ApplicationService {
         return value;
     }
 
-    private OffsetDateTime toOffsetDateTime(LocalDateTime utc) {
-        return utc == null ? null
-                : utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(TaskService.USER_ZONE).toOffsetDateTime();
-    }
-
-    private String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
 }

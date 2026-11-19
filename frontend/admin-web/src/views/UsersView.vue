@@ -1,4 +1,5 @@
 <script setup>
+import { fmt } from '../utils/format'
 import { onMounted, reactive, ref } from 'vue'
 import { can } from '../stores/auth'
 import AdminDrawer from '../components/AdminDrawer.vue'
@@ -48,12 +49,6 @@ const detailLoading = ref(false)
 const detailError = ref('')
 const reasonInput = ref('')
 const actionBusy = ref(false)
-
-function fmt(value) {
-  if (!value) return '—'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
-}
 
 async function loadFirstPage() {
   listLoading.value = true

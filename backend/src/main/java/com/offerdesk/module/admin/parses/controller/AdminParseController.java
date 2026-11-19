@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端解析任务接口（契约 tag: admin-parses）。
  *
@@ -32,7 +33,7 @@ public class AdminParseController {
     }
 
     @GetMapping
-    @AdminPermission("parse.read")
+    @AdminPermission(AdminPermissions.PARSE_READ)
     public ApiResponse<ParseTaskPageVO> list(
             @RequestParam(value = "q", required = false) String q,
             @RequestParam(value = "user_id", required = false) Long userId,
@@ -45,21 +46,21 @@ public class AdminParseController {
     }
 
     @GetMapping("/{id}")
-    @AdminPermission("parse.read")
+    @AdminPermission(AdminPermissions.PARSE_READ)
     public ApiResponse<ParseTaskDetailVO> detail(@PathVariable("id") long id) {
         return ApiResponse.ok(adminParseService.detail(id));
     }
 
     @PostMapping("/{id}/retry")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    @AdminPermission("parse.retry")
+    @AdminPermission(AdminPermissions.PARSE_RETRY)
     public ApiResponse<ParseTaskDetailVO> retry(@PathVariable("id") long id,
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminParseService.retry(id, httpRequest.getRemoteAddr()));
     }
 
     @PostMapping("/{id}/rule-mode")
-    @AdminPermission("parse.rule")
+    @AdminPermission(AdminPermissions.PARSE_RULE)
     public ApiResponse<ParseTaskDetailVO> ruleMode(@PathVariable("id") long id,
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(adminParseService.ruleMode(id, httpRequest.getRemoteAddr()));

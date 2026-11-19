@@ -1,6 +1,7 @@
 package com.offerdesk.module.admin.settings.service;
 
 import com.offerdesk.common.settings.service.SystemSettingsService;
+import com.offerdesk.common.util.AdminTime;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -128,7 +129,7 @@ public class DatabaseBackupService {
             cleanupExpired();
             long size = Files.size(target);
             log.info("database backup done: file={}, size={}, trigger={}", fileName, size, trigger);
-            return new BackupResult(fileName, size, toOffset(now));
+            return new BackupResult(fileName, size, AdminTime.toOffset(now));
         } catch (Exception ex) {
             deleteQuietly(target);
             log.error("database backup failed, trigger={}: {}", trigger, ex.getMessage());
@@ -248,10 +249,6 @@ public class DatabaseBackupService {
             }
         }
         return new DatabaseSpec(host, port, database);
-    }
-
-    private static java.time.OffsetDateTime toOffset(LocalDateTime value) {
-        return value == null ? null : value.atOffset(ZoneOffset.UTC);
     }
 
     private static java.time.OffsetDateTime toOffset(FileTime value) {

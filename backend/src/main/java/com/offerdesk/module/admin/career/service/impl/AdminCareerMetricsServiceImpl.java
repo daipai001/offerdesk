@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /** 管理端职业方向漏斗统计。 */
 @Service
 public class AdminCareerMetricsServiceImpl implements AdminCareerMetricsService {
@@ -39,7 +40,7 @@ public class AdminCareerMetricsServiceImpl implements AdminCareerMetricsService 
     }
 
     public CareerMetricsVO metrics(Integer days) {
-        AdminContext.requirePermission("career.read");
+        AdminContext.requirePermission(AdminPermissions.CAREER_READ);
         int window = days == null ? 30 : Math.max(1, Math.min(180, days));
         LocalDateTime since = LocalDateTime.now(ZoneOffset.UTC).minusDays(window);
 

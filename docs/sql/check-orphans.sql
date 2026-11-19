@@ -75,5 +75,58 @@ FROM follow_up_tasks t
 LEFT JOIN jobs j ON j.id = t.job_id AND j.user_id = t.user_id
 WHERE j.id IS NULL;
 
+-- 8. 用户画像与职业能力数据缺失用户
+SELECT 'user_profiles_missing_user' AS check_name, p.user_id
+FROM user_profiles p
+LEFT JOIN users u ON u.id = p.user_id
+WHERE u.id IS NULL;
+
+SELECT 'career_events_missing_user' AS check_name, e.id
+FROM career_events e
+LEFT JOIN users u ON u.id = e.user_id
+WHERE u.id IS NULL;
+
+SELECT 'career_direction_feedback_missing_user' AS check_name, f.id
+FROM career_direction_feedback f
+LEFT JOIN users u ON u.id = f.user_id
+WHERE u.id IS NULL;
+
+SELECT 'user_capability_snapshots_missing_user' AS check_name, s.user_id
+FROM user_capability_snapshots s
+LEFT JOIN users u ON u.id = s.user_id
+WHERE u.id IS NULL;
+
+SELECT 'user_capability_evidence_missing_user' AS check_name, e.id
+FROM user_capability_evidence e
+LEFT JOIN users u ON u.id = e.user_id
+WHERE u.id IS NULL;
+
+SELECT 'user_capability_overrides_missing_user' AS check_name, o.id
+FROM user_capability_overrides o
+LEFT JOIN users u ON u.id = o.user_id
+WHERE u.id IS NULL;
+
+-- 9. AI 分析缺失用户（报告检查见第 5 节）
+SELECT 'ai_analyses_missing_user' AS check_name, aa.id
+FROM ai_analyses aa
+LEFT JOIN users u ON u.id = aa.user_id
+WHERE u.id IS NULL;
+
+-- 10. 岗位能力抽取缺失用户/岗位/要求项
+SELECT 'job_capability_extractions_missing_user' AS check_name, e.id
+FROM job_capability_extractions e
+LEFT JOIN users u ON u.id = e.user_id
+WHERE u.id IS NULL;
+
+SELECT 'job_capability_extractions_missing_job' AS check_name, e.id
+FROM job_capability_extractions e
+LEFT JOIN jobs j ON j.id = e.job_id AND j.user_id = e.user_id
+WHERE j.id IS NULL;
+
+SELECT 'job_capability_extractions_missing_requirement' AS check_name, e.id
+FROM job_capability_extractions e
+LEFT JOIN job_requirements r ON r.id = e.requirement_id AND r.user_id = e.user_id
+WHERE e.requirement_id IS NOT NULL AND r.id IS NULL;
+
 -- 说明：exports / deletion_requests 在用户物理删除后会保留脱敏工单（user_id 指向已删除用户），
 -- 这是审计/交付要求，不作为孤儿数据。

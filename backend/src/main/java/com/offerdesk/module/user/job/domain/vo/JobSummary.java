@@ -1,6 +1,7 @@
 package com.offerdesk.module.user.job.domain.vo;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.offerdesk.module.user.job.domain.entity.JobEntity;
 import java.time.LocalDateTime;
 
 /**
@@ -19,4 +20,18 @@ public record JobSummary(
         Integer matchScore,
         String applicationId,
         LocalDateTime updatedAt) {
+
+    public static JobSummary of(JobEntity row) {
+        return new JobSummary(
+                Long.toString(row.id),
+                row.company,
+                row.title,
+                row.city,
+                row.salaryRange,
+                row.parseStatus,
+                row.decision,
+                row.matchScore,
+                row.applicationId == null ? null : Long.toString(row.applicationId),
+                row.updatedAt);
+    }
 }

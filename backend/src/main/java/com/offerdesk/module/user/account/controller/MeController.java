@@ -35,6 +35,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+
+import com.offerdesk.common.util.UserTime;
 /**
  * 当前用户接口：资料、头像、通知状态与统计。
  */
@@ -43,7 +45,6 @@ import org.springframework.web.multipart.MultipartFile;
 @SecurityRequirement(name = "bearerAuth")
 public class MeController {
 
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final int NICKNAME_MAX_LENGTH = 32;
 
     private final UserMapper userMapper;
@@ -179,8 +180,8 @@ public class MeController {
         String wechatStatus = consent == null ? "NOT_AUTHORIZED" : consent.status;
         int quotaLeft = consent != null && "GRANTED".equals(consent.status) && consent.quota != null ? consent.quota : 0;
 
-        LocalDateTime endOfDayUtc = LocalDate.now(USER_ZONE).plusDays(1)
-                .atStartOfDay(USER_ZONE)
+        LocalDateTime endOfDayUtc = LocalDate.now(UserTime.ZONE).plusDays(1)
+                .atStartOfDay(UserTime.ZONE)
                 .withZoneSameInstant(ZoneOffset.UTC)
                 .toLocalDateTime();
 

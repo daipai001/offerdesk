@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,9 @@ import org.springframework.stereotype.Service;
 import com.offerdesk.module.admin.audit.domain.vo.CsvFile;
 import com.offerdesk.module.admin.audit.service.AdminAuditService;
 
+import com.offerdesk.common.util.Strings;
+import com.offerdesk.common.paging.PageSupport;
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端审计日志查询与 CSV 导出。
  *
@@ -40,8 +44,6 @@ import com.offerdesk.module.admin.audit.service.AdminAuditService;
 @Service
 public class AdminAuditQueryServiceImpl implements AdminAuditQueryService {
 
-    private static final int DEFAULT_PAGE_SIZE = 20;
-    private static final int MAX_PAGE_SIZE = 100;
     /** 单次导出行数上限：审计量大时分批导出，避免一次拉全表。 */
     private static final int MAX_EXPORT_ROWS = 5000;
     private static final Set<String> RESULTS = Set.of("SUCCESS", "DENIED", "FAILED");
@@ -66,20 +68,12 @@ public class AdminAuditQueryServiceImpl implements AdminAuditQueryService {
         LocalDateTime fromTime = parseFrom(from);
         LocalDateTime toTime = parseToExclusive(to);
 
-        CursorCodec.Cursor decoded = CursorCodec.decode(cursor);
-        LocalDateTime cursorCreatedAt = null;
-        Long cursorId = null;
-        if (decoded != null) {
-            try {
-                cursorCreatedAt = LocalDateTime.parse(decoded.createdAt());
-            } catch (DateTimeParseException ex) {
-                throw new BizException(ErrorCode.INVALID_PARAM, "cursor 非法");
-            }
-            cursorId = decoded.id();
-        }
+        PageSupport.CursorPoint cursorPoint = PageSupport.decodeCursor(cursor);
+        LocalDateTime cursorCreatedAt = cursorPoint.createdAt();
+        Long cursorId = cursorPoint.id();
 
-        String qFilter = blankToNull(q);
-        String actionFilter = blankToNull(action);
+        String qFilter = Strings.blankToNull(q);
+        String actionFilter = Strings.blankToNull(action);
         int pageOffset = offset == null || offset < 0 ? 0 : offset;
         if (offset != null) {
             cursorCreatedAt = null;
@@ -114,12 +108,12 @@ public class AdminAuditQueryServiceImpl implements AdminAuditQueryService {
 
     /** 导出 CSV（带 UTF-8 BOM，Excel 直接打开不乱码），并把导出动作写进审计。 */
     public CsvFile exportCsv(String q, String action, String result, String from, String to, String ip) {
-        AdminContext.requirePermission("audit.export");
+        AdminContext.requirePermission(AdminPermissions.AUDIT_EXPORT);
         String resultFilter = validateResult(result);
         LocalDateTime fromTime = parseFrom(from);
         LocalDateTime toTime = parseToExclusive(to);
-        String qFilter = blankToNull(q);
-        String actionFilter = blankToNull(action);
+        String qFilter = Strings.blankToNull(q);
+        String actionFilter = Strings.blankToNull(action);
 
         List<AuditLogEntity> rows = adminAuditQueryMapper.listForExport(qFilter, actionFilter, resultFilter,
                 fromTime, toTime, MAX_EXPORT_ROWS);
@@ -155,17 +149,18 @@ public class AdminAuditQueryServiceImpl implements AdminAuditQueryService {
         csv.append('\uFEFF');
         csv.append("id,at_utc,actor,role,action,resource,user_id,request_id,ip,result,meta\r\n");
         for (AuditLogEntity row : rows) {
-            csv.append(CsvWriter.cell(Long.toString(row.id))).append(',')
-                    .append(CsvWriter.cell(row.createdAt == null ? "" : row.createdAt.format(CSV_TIME))).append(',')
-                    .append(CsvWriter.cell(AuditLogVO.actorOf(row))).append(',')
-                    .append(CsvWriter.cell(row.adminRole)).append(',')
-                    .append(CsvWriter.cell(row.action)).append(',')
-                    .append(CsvWriter.cell(AuditLogVO.resourceOf(row))).append(',')
-                    .append(CsvWriter.cell(row.userId == null ? "" : Long.toString(row.userId))).append(',')
-                    .append(CsvWriter.cell(row.requestId)).append(',')
-                    .append(CsvWriter.cell(row.ip)).append(',')
-                    .append(CsvWriter.cell(row.result)).append(',')
-                    .append(CsvWriter.cell(row.meta)).append("\r\n");
+            csv.append(CsvWriter.row(Arrays.asList(
+                    Long.toString(row.id),
+                    row.createdAt == null ? "" : row.createdAt.format(CSV_TIME),
+                    AuditLogVO.actorOf(row),
+                    row.adminRole,
+                    row.action,
+                    AuditLogVO.resourceOf(row),
+                    row.userId == null ? "" : Long.toString(row.userId),
+                    row.requestId,
+                    row.ip,
+                    row.result,
+                    row.meta))).append("\r\n");
         }
         return csv.toString().getBytes(StandardCharsets.UTF_8);
     }
@@ -176,7 +171,7 @@ public class AdminAuditQueryServiceImpl implements AdminAuditQueryService {
      */
 
     private String validateResult(String result) {
-        String filter = blankToNull(result);
+        String filter = Strings.blankToNull(result);
         if (filter != null && !RESULTS.contains(filter)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "result 非法");
         }
@@ -184,15 +179,11 @@ public class AdminAuditQueryServiceImpl implements AdminAuditQueryService {
     }
 
     private int pageSize(Integer limit) {
-        int size = limit == null ? DEFAULT_PAGE_SIZE : limit;
-        if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new BizException(ErrorCode.INVALID_PARAM, "limit 必须在 1 到 100 之间");
-        }
-        return size;
+        return PageSupport.pageSize(limit);
     }
 
     private LocalDateTime parseFrom(String from) {
-        String value = blankToNull(from);
+        String value = Strings.blankToNull(from);
         if (value == null) {
             return null;
         }
@@ -205,7 +196,7 @@ public class AdminAuditQueryServiceImpl implements AdminAuditQueryService {
 
     /** to 按「次日零点」做成开区间，保证当天 23:59 的记录也能查到。 */
     private LocalDateTime parseToExclusive(String to) {
-        String value = blankToNull(to);
+        String value = Strings.blankToNull(to);
         if (value == null) {
             return null;
         }
@@ -216,9 +207,5 @@ public class AdminAuditQueryServiceImpl implements AdminAuditQueryService {
         }
     }
 
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
-
-    /** CSV 文件出参：文件名 + 内容，由控制器拼响应头。 */
+/** CSV 文件出参：文件名 + 内容，由控制器拼响应头。 */
 }

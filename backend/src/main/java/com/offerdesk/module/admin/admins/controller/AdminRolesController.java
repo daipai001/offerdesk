@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 角色选项（扩展端点 GET /admin/roles，权限 admin.read）。
  *
@@ -25,7 +26,7 @@ public class AdminRolesController {
     }
 
     @GetMapping
-    @AdminPermission("admin.read")
+    @AdminPermission(AdminPermissions.ADMIN_READ)
     public ApiResponse<RoleListVO> list() {
         return ApiResponse.ok(adminAccountService.roles());
     }

@@ -1,4 +1,5 @@
 <script setup>
+import { fmt } from '../utils/format'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { authState, can, clearProfile, loadProfile } from '../stores/auth'
@@ -141,12 +142,6 @@ const adminForm = reactive({
 /** 当前登录管理员 id（字符串），用于识别「自己那一行」。 */
 const selfId = computed(() => authState.profile?.id || '')
 const editingSelf = computed(() => adminMode.value === 'edit' && adminForm.id === selfId.value)
-
-function fmt(value) {
-  if (!value) return '—'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
-}
 
 async function load() {
   loading.value = true

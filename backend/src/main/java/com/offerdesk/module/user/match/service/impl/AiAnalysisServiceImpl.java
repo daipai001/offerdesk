@@ -32,6 +32,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import com.offerdesk.module.user.account.service.DesensitizeService;
 
+import com.offerdesk.common.util.UserTime;
 /**
  * 报告 AI 解读：把不可变报告、岗位原文和简历快照交给模型，
  * 生成「摘要 / 优势 / 风险 / 行动建议」。
@@ -41,7 +42,6 @@ import com.offerdesk.module.user.account.service.DesensitizeService;
 @Service
 public class AiAnalysisServiceImpl implements AiAnalysisService {
 
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final String KIND = "MATCH_REVIEW";
     private static final int MAX_JD_CHARS = 3000;
     private static final int MAX_REPORT_ITEMS = 30;
@@ -257,7 +257,7 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
         List<String> risks = node == null ? List.of() : stringList(node.get("risks"), 10, 500);
         List<String> actions = node == null ? List.of() : stringList(node.get("actions"), 10, 500);
         return new AiAnalysisVO(Long.toString(entity.reportId), summary, strengths, risks, actions,
-                entity.model, toOffset(entity.createdAt));
+                entity.model, UserTime.toOffset(entity.createdAt));
     }
 
     private List<String> stringList(JsonNode array, int limit, int maxLength) {
@@ -309,12 +309,7 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
         }
     }
 
-    private OffsetDateTime toOffset(LocalDateTime value) {
-        return value == null ? null
-                : value.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toOffsetDateTime();
-    }
-
-    private String truncate(String value, int maxLength) {
+private String truncate(String value, int maxLength) {
         if (value == null) {
             return "";
         }

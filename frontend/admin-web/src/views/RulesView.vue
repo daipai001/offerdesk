@@ -1,4 +1,5 @@
 <script setup>
+import { fmt } from '../utils/format'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { can } from '../stores/auth'
 import { confirmAction } from '../utils/feedback'
@@ -117,12 +118,6 @@ const filteredItems = computed(() =>
 const draftHint = computed(() => (activeType.value === 'JOB_FAMILY'
   ? '岗位族的关键词用分号分隔；family 用 技术/数据/产品/设计/运营/销售/其他 才会参与匹配。'
   : '每行一条别名映射，例如 JS → JavaScript；别名判重只做去空格与小写。'))
-
-function fmt(value) {
-  if (!value) return '—'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
-}
 
 function pillClass(status) {
   if (status === 'PUBLISHED') return 'pill--ok'

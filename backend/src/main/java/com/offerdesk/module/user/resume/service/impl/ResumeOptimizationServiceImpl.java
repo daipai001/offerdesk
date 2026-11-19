@@ -48,6 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.offerdesk.module.user.account.service.DesensitizeService;
 import com.offerdesk.module.user.resume.service.ResumeService;
 
+import com.offerdesk.common.util.UserTime;
 /**
  * 岗位定制优化：根据匹配报告的缺口，从现有能力条目里生成安全的改写建议。
  *
@@ -58,7 +59,6 @@ import com.offerdesk.module.user.resume.service.ResumeService;
 public class ResumeOptimizationServiceImpl implements ResumeOptimizationService {
 
     private static final Logger log = LoggerFactory.getLogger(ResumeOptimizationService.class);
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final String RULE_VERSION = "opt-rule-v1";
     private static final String AI_VERSION = "opt-ai-v1";
     private static final int MAX_SUGGESTIONS = 5;
@@ -308,8 +308,8 @@ public class ResumeOptimizationServiceImpl implements ResumeOptimizationService 
             }
             String proposed = truncate(suggestion.proposed(), MAX_PROPOSED_LENGTH);
             target.put("content", proposed);
-            target.put("updated_at", LocalDateTime.now(USER_ZONE)
-                    .atZone(USER_ZONE).withZoneSameInstant(ZoneOffset.UTC).toString());
+            target.put("updated_at", LocalDateTime.now(UserTime.ZONE)
+                    .atZone(UserTime.ZONE).withZoneSameInstant(ZoneOffset.UTC).toString());
             applied++;
         }
         if (overwriteTarget != null && applied != selected.size()) {
@@ -344,7 +344,7 @@ public class ResumeOptimizationServiceImpl implements ResumeOptimizationService 
                     saved.name,
                     Boolean.TRUE.equals(saved.isDefault),
                     items.size(),
-                    toOffset(saved.createdAt));
+                    UserTime.toOffset(saved.createdAt));
             savedVersionId = saved.id;
         }
 
@@ -679,8 +679,8 @@ public class ResumeOptimizationServiceImpl implements ResumeOptimizationService 
                 entity.engine,
                 entity.engineVersion,
                 entity.errorCode,
-                toOffset(entity.createdAt),
-                toOffset(entity.acceptedAt));
+                UserTime.toOffset(entity.createdAt),
+                UserTime.toOffset(entity.acceptedAt));
     }
 
     private List<ResumeOptimizationVO.Suggestion> readSuggestions(String json) {
@@ -754,12 +754,7 @@ public class ResumeOptimizationServiceImpl implements ResumeOptimizationService 
         }
     }
 
-    private OffsetDateTime toOffset(LocalDateTime value) {
-        return value == null ? null
-                : value.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toOffsetDateTime();
-    }
-
-    private String truncate(String value, int maxLength) {
+private String truncate(String value, int maxLength) {
         if (value == null) {
             return "";
         }

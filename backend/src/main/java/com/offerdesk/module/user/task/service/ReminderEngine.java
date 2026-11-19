@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
+import com.offerdesk.common.util.UserTime;
 /**
  * 提醒引擎：按每个用户的提醒规则扫描业务数据，生成 follow_up_tasks。
  * 只负责待办生成；微信推送的免打扰与每日上限在后续通知发送环节处理。
@@ -23,7 +24,6 @@ import org.springframework.stereotype.Service;
 public class ReminderEngine {
 
     private static final Logger log = LoggerFactory.getLogger(ReminderEngine.class);
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final DateTimeFormatter DATE_KEY = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     private static final String TYPE_DEADLINE = "DEADLINE";
@@ -178,7 +178,7 @@ public class ReminderEngine {
     }
 
     private String dateKey(LocalDateTime utc) {
-        return utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toLocalDate().format(DATE_KEY);
+        return utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(UserTime.ZONE).toLocalDate().format(DATE_KEY);
     }
 
     private Long toLong(Object value) {

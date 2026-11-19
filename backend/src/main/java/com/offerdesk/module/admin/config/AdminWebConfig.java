@@ -6,7 +6,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-import com.offerdesk.module.user.config.WebConfig;
 
 /**
  * 管理端 Web 层配置：把管理端拦截器挂到 /admin/**，并放开管理端前端的跨域。

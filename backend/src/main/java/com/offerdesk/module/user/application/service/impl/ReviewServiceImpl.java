@@ -22,13 +22,12 @@ import java.util.Locale;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.offerdesk.common.util.UserTime;
 /**
  * 复盘服务：追加原始复盘文本，并把对应 REVIEW 任务标记完成。
  */
 @Service
 public class ReviewServiceImpl implements ReviewService {
-
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
 
     private final ReviewMapper reviewMapper;
     private final ApplicationMapper applicationMapper;
@@ -74,17 +73,7 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     private ReviewVO toVO(ReviewEntity review) {
-        return new ReviewVO(
-                Long.toString(review.id),
-                Long.toString(review.applicationId),
-                review.round,
-                review.rawText,
-                null,
-                toOffset(review.createdAt));
+        return ReviewVO.of(review);
     }
 
-    private OffsetDateTime toOffset(LocalDateTime value) {
-        return value == null ? null
-                : value.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toOffsetDateTime();
-    }
 }

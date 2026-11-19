@@ -28,6 +28,8 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.offerdesk.common.util.UserTime;
+import com.offerdesk.common.util.Strings;
 /**
  * 用户画像：结构化字段维护、技能标签聚合与统计。
  * 技能画像由能力库标签实时聚合，不单独落表，避免条目变化后画像过期。
@@ -35,7 +37,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UserProfileServiceImpl implements UserProfileService {
 
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
     private static final int MAX_SKILLS = 50;
 
     private final UserProfileMapper profileMapper;
@@ -77,7 +78,7 @@ public class UserProfileServiceImpl implements UserProfileService {
                 skills,
                 stats,
                 behavior,
-                toOffset(profile.updatedAt));
+                UserTime.toOffset(profile.updatedAt));
     }
 
     @Transactional
@@ -103,7 +104,7 @@ public class UserProfileServiceImpl implements UserProfileService {
             profile.targetCities = writeList(cleanList(request.targetCities(), 5));
         }
         if (request.expectedSalary() != null) {
-            profile.expectedSalary = blankToNull(request.expectedSalary());
+            profile.expectedSalary = Strings.blankToNull(request.expectedSalary());
         }
         if (request.targetFamilies() != null) {
             profile.targetFamilies = writeList(cleanList(request.targetFamilies(), 8));
@@ -260,16 +261,8 @@ public class UserProfileServiceImpl implements UserProfileService {
         };
     }
 
-    private String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
-
-    private long toLong(Object value) {
+private long toLong(Object value) {
         return value instanceof Number number ? number.longValue() : 0L;
     }
 
-    private OffsetDateTime toOffset(LocalDateTime value) {
-        return value == null ? null
-                : value.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toOffsetDateTime();
-    }
 }

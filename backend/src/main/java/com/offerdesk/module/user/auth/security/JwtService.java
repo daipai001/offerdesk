@@ -2,6 +2,7 @@ package com.offerdesk.module.user.auth.security;
 
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
+import com.offerdesk.common.security.SecretValidation;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -32,6 +33,7 @@ public class JwtService {
             @Value("${offerdesk.jwt.access-ttl-seconds}") long accessTtlSeconds,
             @Value("${offerdesk.jwt.refresh-ttl-seconds}") long refreshTtlSeconds,
             TokenStore tokenStore) {
+        SecretValidation.rejectPlaceholder(secret, "offerdesk.jwt.secret");
         byte[] secretBytes = secret == null ? new byte[0] : secret.getBytes(StandardCharsets.UTF_8);
         if (secretBytes.length < 32) {
             throw new IllegalStateException("offerdesk.jwt.secret 至少需要 32 字节，请通过 JWT_SECRET 环境变量注入");
@@ -59,6 +61,16 @@ public class JwtService {
     }
 
     /** 刷新令牌轮换：Redis 中 DEL 成功才视为消费成功，避免并发重放。 */
+    /** 只解析 refresh_token 的 userId，不消费令牌；用于刷新前校验用户状态。 */
+    public long refreshSubject(String refreshToken) {
+        Claims claims = parse(refreshToken, TYPE_REFRESH);
+        try {
+            return Long.parseLong(claims.getSubject());
+        } catch (NumberFormatException ex) {
+            throw new BizException(ErrorCode.UNAUTHORIZED);
+        }
+    }
+
     public TokenPair rotate(String refreshToken) {
         Claims claims = parse(refreshToken, TYPE_REFRESH);
         String jti = claims.getId();

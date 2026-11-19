@@ -8,7 +8,6 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
-import com.offerdesk.module.user.account.mapper.UserMapper;
 
 /**
  * 管理端「用户目录」查询。

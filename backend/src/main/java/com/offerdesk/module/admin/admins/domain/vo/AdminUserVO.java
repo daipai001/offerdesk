@@ -1,6 +1,7 @@
 package com.offerdesk.module.admin.admins.domain.vo;
 
 import com.offerdesk.module.admin.admins.domain.entity.AdminAccountRowEntity;
+import com.offerdesk.common.util.AdminTime;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -29,7 +30,7 @@ public record AdminUserVO(
                 row.status,
                 roles,
                 Boolean.TRUE.equals(row.mfaEnabled),
-                row.lastLoginAt == null ? null : row.lastLoginAt.atOffset(java.time.ZoneOffset.UTC),
-                row.createdAt == null ? null : row.createdAt.atOffset(java.time.ZoneOffset.UTC));
+                AdminTime.toOffset(row.lastLoginAt),
+                AdminTime.toOffset(row.createdAt));
     }
 }

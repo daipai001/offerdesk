@@ -30,6 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.offerdesk.common.util.AfterCommit;
 import com.offerdesk.module.admin.audit.service.AdminAuditService;
 
+import com.offerdesk.common.paging.PageSupport;
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端数据工单（导出 / 删除）的列表与处理。
  *
@@ -46,9 +48,6 @@ import com.offerdesk.module.admin.audit.service.AdminAuditService;
  */
 @Service
 public class AdminDataRequestServiceImpl implements AdminDataRequestService {
-
-    private static final int DEFAULT_PAGE_SIZE = 20;
-    private static final int MAX_PAGE_SIZE = 100;
 
     private static final Set<String> EXPORT_STATUSES = Set.of(
             "PENDING", "RUNNING", "DONE", "DELIVERED", "FAILED", "EXPIRED");
@@ -79,17 +78,9 @@ public class AdminDataRequestServiceImpl implements AdminDataRequestService {
     public ExportPageVO listExports(String status, String cursor, Integer limit) {
         String statusFilter = validateStatus(status, EXPORT_STATUSES, "status 非法");
         int pageSize = pageSize(limit);
-        CursorCodec.Cursor decoded = CursorCodec.decode(cursor);
-        LocalDateTime cursorCreatedAt = null;
-        Long cursorId = null;
-        if (decoded != null) {
-            try {
-                cursorCreatedAt = LocalDateTime.parse(decoded.createdAt());
-            } catch (DateTimeParseException ex) {
-                throw new BizException(ErrorCode.INVALID_PARAM, "cursor 非法");
-            }
-            cursorId = decoded.id();
-        }
+        PageSupport.CursorPoint cursorPoint = PageSupport.decodeCursor(cursor);
+        LocalDateTime cursorCreatedAt = cursorPoint.createdAt();
+        Long cursorId = cursorPoint.id();
 
         List<ExportRowEntity> rows = adminDataRequestMapper.listExports(statusFilter, cursorCreatedAt, cursorId,
                 pageSize + 1);
@@ -113,7 +104,7 @@ public class AdminDataRequestServiceImpl implements AdminDataRequestService {
     /** 重试导出：FAILED / EXPIRED 重新排队，事务提交后再投递异步生成任务。 */
     @Transactional
     public ExportRequestVO retryExport(long id, String ip) {
-        AdminContext.requirePermission("request.process");
+        AdminContext.requirePermission(AdminPermissions.REQUEST_PROCESS);
         ExportRowEntity ticket = requireExport(id);
         if (ticket.userId == null) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "用户已清理，无法重新生成导出");
@@ -147,7 +138,7 @@ public class AdminDataRequestServiceImpl implements AdminDataRequestService {
     /** 标记交付：只有文件已生成（DONE）的工单才能交付。 */
     @Transactional
     public ExportRequestVO deliverExport(long id, String ip) {
-        AdminContext.requirePermission("request.process");
+        AdminContext.requirePermission(AdminPermissions.REQUEST_PROCESS);
         ExportRowEntity ticket = requireExport(id);
         if (adminDataRequestMapper.markExportDelivered(id, LocalDateTime.now(ZoneOffset.UTC)) == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "只有已生成文件的导出才能标记交付");
@@ -164,17 +155,9 @@ public class AdminDataRequestServiceImpl implements AdminDataRequestService {
     public DeletionPageVO listDeletions(String status, String cursor, Integer limit) {
         String statusFilter = validateStatus(status, DELETION_STATUSES, "status 非法");
         int pageSize = pageSize(limit);
-        CursorCodec.Cursor decoded = CursorCodec.decode(cursor);
-        LocalDateTime cursorCreatedAt = null;
-        Long cursorId = null;
-        if (decoded != null) {
-            try {
-                cursorCreatedAt = LocalDateTime.parse(decoded.createdAt());
-            } catch (DateTimeParseException ex) {
-                throw new BizException(ErrorCode.INVALID_PARAM, "cursor 非法");
-            }
-            cursorId = decoded.id();
-        }
+        PageSupport.CursorPoint cursorPoint = PageSupport.decodeCursor(cursor);
+        LocalDateTime cursorCreatedAt = cursorPoint.createdAt();
+        Long cursorId = cursorPoint.id();
 
         List<DeletionRowEntity> rows = adminDataRequestMapper.listDeletions(statusFilter, cursorCreatedAt,
                 cursorId, pageSize + 1);
@@ -201,7 +184,7 @@ public class AdminDataRequestServiceImpl implements AdminDataRequestService {
      */
     @Transactional
     public DeletionRequestVO approveDeletion(long id, String ip) {
-        AdminContext.requirePermission("request.process");
+        AdminContext.requirePermission(AdminPermissions.REQUEST_PROCESS);
         DeletionRowEntity ticket = requireDeletion(id);
         if ("PURGED".equals(ticket.status) || "CANCELED".equals(ticket.status)) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "该工单已结束，无法批准");
@@ -228,7 +211,7 @@ public class AdminDataRequestServiceImpl implements AdminDataRequestService {
      */
     @Transactional
     public DeletionRequestVO cancelDeletion(long id, String ip) {
-        AdminContext.requirePermission("request.process");
+        AdminContext.requirePermission(AdminPermissions.REQUEST_PROCESS);
         DeletionRowEntity ticket = requireDeletion(id);
         if ("CANCELED".equals(ticket.status)) {
             return DeletionRequestVO.of(ticket);
@@ -284,10 +267,6 @@ public class AdminDataRequestServiceImpl implements AdminDataRequestService {
     }
 
     private int pageSize(Integer limit) {
-        int size = limit == null ? DEFAULT_PAGE_SIZE : limit;
-        if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new BizException(ErrorCode.INVALID_PARAM, "limit 必须在 1 到 100 之间");
-        }
-        return size;
+        return PageSupport.pageSize(limit);
     }
 }

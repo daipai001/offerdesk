@@ -29,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.offerdesk.module.admin.audit.service.AdminAuditService;
 import com.offerdesk.module.admin.rules.service.RuleSnapshotCodec;
 
+import com.offerdesk.common.util.Strings;
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端规则版本治理：草稿、详情、diff、发布、回滚。
  *
@@ -87,10 +89,10 @@ public class AdminRuleServiceImpl implements AdminRuleService {
     /** 创建草稿：同类型同版本号唯一；version_no 取当前最大值 +1。 */
     @Transactional
     public RuleVersionVO createDraft(RuleDraftCreateRequest request, String ip) {
-        AdminContext.requirePermission("rule.write");
+        AdminContext.requirePermission(AdminPermissions.RULE_WRITE);
         String type = validateType(request.type());
         String version = request.version().trim();
-        String note = blankToNull(request.note());
+        String note = Strings.blankToNull(request.note());
         // schema v2 校验：失败直接 400；通过后写规范化快照，发布时不再依赖原始输入
         List<Map<String, Object>> rules = normalizedRules(type, request.snapshot());
         if (adminRuleMapper.findIdByTypeVersion(type, version) != null) {
@@ -124,13 +126,13 @@ public class AdminRuleServiceImpl implements AdminRuleService {
      */
     @Transactional
     public RuleVersionVO updateDraft(long id, RuleDraftUpdateRequest request, String ip) {
-        AdminContext.requirePermission("rule.write");
+        AdminContext.requirePermission(AdminPermissions.RULE_WRITE);
         RuleVersionRowEntity row = require(id);
         if (!"DRAFT".equals(row.status)) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "只有草稿版本可以编辑，已发布版本请新建草稿");
         }
         List<Map<String, Object>> rules = normalizedRules(row.ruleType, request.snapshot());
-        String note = request.note() == null ? row.note : blankToNull(request.note());
+        String note = request.note() == null ? row.note : Strings.blankToNull(request.note());
         if (adminRuleMapper.updateDraft(id, rules.size(), note,
                 toJson(RuleSnapshotCodec.envelope(rules))) == 0) {
             // 并发：另一个管理员刚把它发布掉
@@ -144,7 +146,7 @@ public class AdminRuleServiceImpl implements AdminRuleService {
     /** 发布：只允许草稿；先物化规则行，再归档旧的 PUBLISHED 版本。 */
     @Transactional
     public RuleVersionVO publish(long id, String ip) {
-        AdminContext.requirePermission("rule.publish");
+        AdminContext.requirePermission(AdminPermissions.RULE_PUBLISH);
         RuleVersionRowEntity row = require(id);
         // 类型级互斥：并发发布同一类型的两个草稿时，「各自先归档再标记」的顺序会互相穿插，
         // 可能留下两条 PUBLISHED。锁住后再读一次，拿到的才是前一个事务提交后的状态
@@ -171,7 +173,7 @@ public class AdminRuleServiceImpl implements AdminRuleService {
     /** 回滚：复制目标版本内容生成一个新的发布版本，不修改历史版本。 */
     @Transactional
     public RuleVersionVO rollback(long id, String ip) {
-        AdminContext.requirePermission("rule.rollback");
+        AdminContext.requirePermission(AdminPermissions.RULE_ROLLBACK);
         RuleVersionRowEntity target = require(id);
         // 与发布共用同一把类型级锁：回滚也是「归档已有的 PUBLISHED + 生成新的 PUBLISHED」，
         // 不加锁会与并发的发布互相互相覆盖，version_no 也可能取到同一个值
@@ -329,7 +331,7 @@ public class AdminRuleServiceImpl implements AdminRuleService {
     }
 
     private String validateType(String type) {
-        String value = blankToNull(type);
+        String value = Strings.blankToNull(type);
         if (value == null) {
             throw new BizException(ErrorCode.INVALID_PARAM, "type 必填");
         }
@@ -372,7 +374,4 @@ public class AdminRuleServiceImpl implements AdminRuleService {
         }
     }
 
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
 }

@@ -10,7 +10,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import com.offerdesk.module.user.resume.mapper.ResumeMapper;
 
 /**
  * 规则快照 schema v2 的解析、校验与 diff 展示。

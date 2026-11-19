@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -33,6 +34,14 @@ class JwtServiceTest {
         assertEquals(3600, pair.expiresIn());
         verify(tokenStore).saveRefresh(anyString(), eq(7L), eq(86400L));
         assertThrows(BizException.class, () -> jwtService.parseAccessToken(pair.refreshToken()));
+    }
+
+    @Test
+    void readsRefreshSubjectWithoutConsumingToken() {
+        JwtService.TokenPair pair = jwtService.issue(7L);
+
+        assertEquals(7L, jwtService.refreshSubject(pair.refreshToken()));
+        verify(tokenStore, never()).consumeRefresh(anyString());
     }
 
     @Test

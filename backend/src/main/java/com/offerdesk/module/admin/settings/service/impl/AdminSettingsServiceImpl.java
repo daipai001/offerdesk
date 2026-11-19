@@ -6,16 +6,14 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.offerdesk.module.admin.settings.domain.dto.AdminSettingsPatch;
-import com.offerdesk.module.admin.admins.domain.entity.AdminAccountRowEntity;
 import com.offerdesk.module.admin.settings.mapper.AdminSettingsMapper;
 import com.offerdesk.module.admin.auth.security.AdminContext;
 import com.offerdesk.module.admin.settings.domain.vo.AdminBackupVO;
 import com.offerdesk.module.admin.settings.domain.vo.AdminSettingsVO;
-import com.offerdesk.module.admin.admins.domain.vo.AdminUserVO;
-import com.offerdesk.module.admin.admins.domain.vo.AdminUserListVO;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.security.SettingsSecretCipher;
+import com.offerdesk.common.util.AdminTime;
 import com.offerdesk.common.settings.domain.SystemSettingEntity;
 import com.offerdesk.common.settings.mapper.SystemSettingsMapper;
 import com.offerdesk.common.settings.service.SystemSettingsService;
@@ -35,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.offerdesk.module.admin.audit.service.AdminAuditService;
 import com.offerdesk.module.admin.settings.service.DatabaseBackupService;
 
+import com.offerdesk.module.admin.auth.security.AdminPermissions;
 /**
  * 管理端系统设置：读取、局部更新、危险操作与管理员列表。
  *
@@ -95,7 +94,7 @@ public class AdminSettingsServiceImpl implements AdminSettingsService {
             if (row.updatedAt == null) {
                 continue;
             }
-            OffsetDateTime at = row.updatedAt.atOffset(ZoneOffset.UTC);
+            OffsetDateTime at = AdminTime.toOffset(row.updatedAt);
             if (latest == null || at.isAfter(latest)) {
                 latest = at;
             }
@@ -106,7 +105,7 @@ public class AdminSettingsServiceImpl implements AdminSettingsService {
     /** 局部更新：只写提交了的节，字段为 null 的保持不变。 */
     @Transactional
     public AdminSettingsVO patch(AdminSettingsPatch patch, String ip) {
-        AdminContext.requirePermission("settings.update");
+        AdminContext.requirePermission(AdminPermissions.SETTINGS_UPDATE);
         if (patch == null) {
             throw new BizException(ErrorCode.INVALID_PARAM, "请求体不能为空");
         }
@@ -146,7 +145,7 @@ public class AdminSettingsServiceImpl implements AdminSettingsService {
     /** 危险操作：必须输入「确认执行」；只做关闭类动作，恢复用 PATCH。 */
     @Transactional
     public AdminSettingsVO action(String action, String confirmText, String ip) {
-        AdminContext.requirePermission("settings.update");
+        AdminContext.requirePermission(AdminPermissions.SETTINGS_UPDATE);
         String normalized = action == null ? null : action.trim();
         if (normalized == null || !ACTIONS.contains(normalized)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "action 非法");
@@ -168,10 +167,9 @@ public class AdminSettingsServiceImpl implements AdminSettingsService {
         return read();
     }
 
-    /** 管理员与角色列表（只读，不含任何敏感列）。 */
     /** 数据库备份列表及当前保留天数。 */
     public AdminBackupVO backups() {
-        AdminContext.requirePermission("settings.read");
+        AdminContext.requirePermission(AdminPermissions.SETTINGS_READ);
         return new AdminBackupVO(systemSettingsService.backupRetentionDays(),
                 databaseBackupService.list().stream()
                         .map(file -> new AdminBackupVO.BackupFile(file.fileName(), file.size(), file.createdAt()))
@@ -180,16 +178,11 @@ public class AdminSettingsServiceImpl implements AdminSettingsService {
 
     /** 手动触发一次数据库备份，并写审计。 */
     public AdminBackupVO backupNow(String ip) {
-        AdminContext.requirePermission("settings.update");
+        AdminContext.requirePermission(AdminPermissions.SETTINGS_UPDATE);
         DatabaseBackupService.BackupResult result = databaseBackupService.backupNow("MANUAL");
         adminAuditService.log(null, "DATABASE_BACKUP", "SYSTEM", null, "SUCCESS",
                 Map.of("file", result.fileName(), "size", result.size()), ip);
         return backups();
-    }
-
-    public AdminUserListVO listAdmins() {
-        List<AdminAccountRowEntity> rows = adminSettingsMapper.listAdmins();
-        return new AdminUserListVO(rows.stream().map(AdminUserVO::of).toList());
     }
 
     // ------------------------------------------------------------------

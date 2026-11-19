@@ -1,4 +1,5 @@
 <script setup>
+import { fmt } from '../utils/format'
 import { onMounted, reactive, ref } from 'vue'
 import { can } from '../stores/auth'
 import AdminDrawer from '../components/AdminDrawer.vue'
@@ -35,12 +36,6 @@ const detailOpen = ref(false)
 const detail = ref(null)
 const detailLoading = ref(false)
 const detailError = ref('')
-
-function fmt(value) {
-  if (!value) return '—'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
-}
 
 function metaText(meta) {
   return meta && Object.keys(meta).length ? JSON.stringify(meta, null, 2) : '—'

@@ -12,12 +12,12 @@ com.offerdesk
 │  ├─ csv/                       CSV 转义
 │  ├─ integration/wechat/        微信接口客户端
 │  ├─ observability/             analyzer_logs 等跨模块观测数据
-│  ├─ paging/                    游标分页
-│  ├─ ratelimit/                 限流
-│  ├─ security/                  设置密钥加解密
+│  ├─ paging/                    游标分页与 PageSupport（limit/cursor/hasMore）
+│  ├─ ratelimit/                 限流（Lua 原子 INCR+TTL）
+│  ├─ security/                  AES-GCM 加解密、启动期密钥占位值校验
 │  ├─ settings/                  system_settings 读取（service/mapper/domain）
 │  ├─ storage/                   本地 / OSS 文件存储
-│  ├─ util/                      时间、after-commit 等小工具
+│  ├─ util/                      UserTime / AdminTime / Strings / AfterCommit
 │  └─ web/                       请求上下文、健康检查
 ├─ config/                       应用级配置（OpenAPI、CORS）
 └─ module/
@@ -74,12 +74,16 @@ event/               仅该模块使用的事件
 4. Mapper 只做数据访问，不写业务判断。
 5. DTO / VO 不承载业务逻辑；实体不直接作为接口出参。
 6. 定时任务放在所属业务模块的 `scheduler`，避免 `user.support.scheduler` 继续膨胀。
+7. 时间转换统一走 `UserTime`（用户端）或 `AdminTime`（管理端），不要在 Service 里重复写 `atOffset(UTC).atZoneSameInstant(...)`。
+8. 字符串清洗统一走 `Strings.blankToNull`；分页参数统一走 `PageSupport`，不要在列表服务里复制 cursor 解析和 limit 校验。
+9. 管理端权限码统一使用 `AdminPermissions`，注解和 Service 二次校验共用同一常量。
 
 ## 3. 数据库约束
 
 - 不使用物理外键，避免分库、批量写入、逻辑删除和归档流程被数据库约束绑死。
 - 归属关系由应用层校验：所有业务查询都带 `user_id`，写入前校验资源存在且属于当前用户。
 - 撤销/归档使用软删除字段；注销清理由 `purge_user` 存储过程处理。
+- `2026-11-19-purge-user-missing-tables.sql` 补齐了画像、AI 分析、职业事件、能力证据、岗位能力抽取等表的清理；后续新增带 `user_id` 的表必须同步更新 `purge_user` 和巡检 SQL。
 - 发布后执行 `docs/sql/check-orphans.sql`，所有检查应返回 0 行。
 - 新库初始化脚本 `deploy/init-db.sh` / `deploy/init-db.ps1` 会在迁移后强制校验物理外键数量为 0。
 
@@ -90,5 +94,7 @@ event/               仅该模块使用的事件
 - [ ] Service 实现类使用 `@Service`，事务写在实现类
 - [ ] 查询带 `user_id` 或管理端权限校验
 - [ ] 新增表不创建物理外键
+- [ ] 新增带 `user_id` 的表同步更新 `purge_user` 与 `docs/sql/check-orphans.sql`
+- [ ] 时间、字符串、分页优先复用 `common/util` 与 `common/paging`
 - [ ] 补单测 / 集成测试
 - [ ] 更新本文件和 README

@@ -12,11 +12,8 @@ import com.offerdesk.module.user.task.domain.vo.TaskUpdateResponse;
 import com.offerdesk.module.user.task.domain.vo.TodayTasksResponse;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 
 public interface TaskService {
-
-    java.time.ZoneId USER_ZONE = java.time.ZoneId.of("Asia/Shanghai");
 
     TodayTasksResponse todayTasks(String date, Boolean includeOverdue);
     PendingTasksResponse pendingTasks();

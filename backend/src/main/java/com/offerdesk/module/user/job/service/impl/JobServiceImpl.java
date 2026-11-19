@@ -70,6 +70,9 @@ import com.offerdesk.module.user.job.service.AiJobParseService;
 import com.offerdesk.module.user.job.service.JobCapabilityExtractionService;
 import com.offerdesk.module.user.job.service.JobParseService;
 
+import com.offerdesk.common.util.UserTime;
+import com.offerdesk.common.util.Strings;
+import com.offerdesk.common.paging.PageSupport;
 /**
  * 岗位业务服务：录入、解析、详情、人工修正与要求项维护。
  */
@@ -77,9 +80,6 @@ import com.offerdesk.module.user.job.service.JobParseService;
 public class JobServiceImpl implements JobService {
 
     private static final Logger log = LoggerFactory.getLogger(JobService.class);
-    private static final ZoneId USER_ZONE = ZoneId.of("Asia/Shanghai");
-    private static final int DEFAULT_PAGE_SIZE = 20;
-    private static final int MAX_PAGE_SIZE = 100;
     private static final int REQUIREMENT_MAX_LENGTH = 512;
     private static final Set<String> PARSE_STATUSES = Set.of("PENDING", "PARSING", "PARSED", "FAILED");
     private static final Set<String> DECISIONS = Set.of("STASHED", "APPLIED", "ABANDONED");
@@ -147,7 +147,7 @@ public class JobServiceImpl implements JobService {
         JobEntity job = new JobEntity();
         job.userId = userId;
         job.channel = request.channel() == null || request.channel().isBlank() ? "OTHER" : request.channel();
-        job.sourceUrl = blankToNull(request.sourceUrl());
+        job.sourceUrl = Strings.blankToNull(request.sourceUrl());
         job.jdRaw = request.jdRaw();
         job.dedupeHash = dedupeHash;
         job.title = titleFrom(request.titleHint(), request.jdRaw());
@@ -210,7 +210,7 @@ public class JobServiceImpl implements JobService {
         JobEntity job = requireJob(userId, jobId);
         String jdRaw = request.jdRaw();
         String dedupeHash = sha1Hex(normalize(jdRaw));
-        String sourceUrl = blankToNull(request.sourceUrl());
+        String sourceUrl = Strings.blankToNull(request.sourceUrl());
         jobMapper.updateJdRaw(userId, jobId, jdRaw, sourceUrl, dedupeHash);
         String sourceType = request.sourceType() == null || request.sourceType().isBlank()
                 ? "TEXT" : request.sourceType();
@@ -231,33 +231,22 @@ public class JobServiceImpl implements JobService {
     public CursorPage<JobSummary> list(String q, String parseStatus, String decision,
             Boolean hasApplication, Boolean archived, String jobFamily, Integer limit, String cursor) {
         long userId = RequestContext.requireUserId();
-        String statusFilter = blankToNull(parseStatus);
+        String statusFilter = Strings.blankToNull(parseStatus);
         if (statusFilter != null && !PARSE_STATUSES.contains(statusFilter)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "parse_status 非法");
         }
-        String decisionFilter = blankToNull(decision);
+        String decisionFilter = Strings.blankToNull(decision);
         if (decisionFilter != null && !DECISIONS.contains(decisionFilter)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "decision 非法");
         }
-        int pageSize = limit == null ? DEFAULT_PAGE_SIZE : limit;
-        if (pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
-            throw new BizException(ErrorCode.INVALID_PARAM, "limit 必须在 1 到 100 之间");
-        }
+        int pageSize = PageSupport.pageSize(limit);
 
-        CursorCodec.Cursor decoded = CursorCodec.decode(cursor);
-        LocalDateTime cursorCreatedAt = null;
-        Long cursorId = null;
-        if (decoded != null) {
-            try {
-                cursorCreatedAt = LocalDateTime.parse(decoded.createdAt());
-            } catch (DateTimeParseException ex) {
-                throw new BizException(ErrorCode.INVALID_PARAM, "cursor 非法");
-            }
-            cursorId = decoded.id();
-        }
+        PageSupport.CursorPoint cursorPoint = PageSupport.decodeCursor(cursor);
+        LocalDateTime cursorCreatedAt = cursorPoint.createdAt();
+        Long cursorId = cursorPoint.id();
 
-        List<JobEntity> rows = jobMapper.list(userId, blankToNull(q), statusFilter, decisionFilter,
-                hasApplication, archived, blankToNull(jobFamily), cursorCreatedAt, cursorId, pageSize + 1);
+        List<JobEntity> rows = jobMapper.list(userId, Strings.blankToNull(q), statusFilter, decisionFilter,
+                hasApplication, archived, Strings.blankToNull(jobFamily), cursorCreatedAt, cursorId, pageSize + 1);
         boolean hasMore = rows.size() > pageSize;
         if (hasMore) {
             rows = rows.subList(0, pageSize);
@@ -298,7 +287,7 @@ public class JobServiceImpl implements JobService {
                 applicationStatus,
                 job.updatedAt,
                 job.jdRaw,
-                toOffsetDateTime(job.deadline),
+                UserTime.toOffset(job.deadline),
                 requirements,
                 List.of(),
                 latestReport == null ? null : toReportSummary(latestReport),
@@ -321,7 +310,7 @@ public class JobServiceImpl implements JobService {
                 Boolean.TRUE.equals(report.capped),
                 report.capScore,
                 report.capReason,
-                toOffsetDateTime(report.createdAt));
+                UserTime.toOffset(report.createdAt));
     }
 
     /**
@@ -336,7 +325,7 @@ public class JobServiceImpl implements JobService {
                 || jobMapper.countApplications(userId, jobId) > 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "已投递或已放弃的岗位不能暂存");
         }
-        String note = request == null ? null : blankToNull(request.note());
+        String note = request == null ? null : Strings.blankToNull(request.note());
         if (jobMapper.markStashed(userId, jobId, note) == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "当前状态不能暂存");
         }
@@ -358,7 +347,7 @@ public class JobServiceImpl implements JobService {
         if ("ABANDONED".equals(job.decision)) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "岗位已经放弃");
         }
-        String note = blankToNull(request.note());
+        String note = Strings.blankToNull(request.note());
         if (jobMapper.countApplications(userId, jobId) > 0) {
             applicationService.withdrawForJob(jobId, reason, note);
         }
@@ -378,7 +367,7 @@ public class JobServiceImpl implements JobService {
         long userId = RequestContext.requireUserId();
         JobEntity job = requireJob(userId, jobId);
         String target = request.decision().trim().toUpperCase(Locale.ROOT);
-        String note = blankToNull(request.note());
+        String note = Strings.blankToNull(request.note());
         if (target.equals(job.decision)) {
             return toDecision(job);
         }
@@ -434,7 +423,7 @@ public class JobServiceImpl implements JobService {
         return new JobDecisionResponse(
                 Long.toString(job.id),
                 job.decision,
-                toOffsetDateTime(job.stashAt),
+                UserTime.toOffset(job.stashAt),
                 job.decisionNote);
     }
 
@@ -782,17 +771,7 @@ public class JobServiceImpl implements JobService {
     }
 
     private JobSummary toSummary(JobEntity row) {
-        return new JobSummary(
-                Long.toString(row.id),
-                row.company,
-                row.title,
-                row.city,
-                row.salaryRange,
-                row.parseStatus,
-                row.decision,
-                row.matchScore,
-                row.applicationId == null ? null : Long.toString(row.applicationId),
-                row.updatedAt);
+        return JobSummary.of(row);
     }
 
     private RequirementVO toRequirementVO(RequirementEntity entity) {
@@ -840,12 +819,7 @@ public class JobServiceImpl implements JobService {
         }
     }
 
-    private OffsetDateTime toOffsetDateTime(LocalDateTime utc) {
-        return utc == null ? null
-                : utc.atOffset(ZoneOffset.UTC).atZoneSameInstant(USER_ZONE).toOffsetDateTime();
-    }
-
-    private LocalDateTime toUtc(OffsetDateTime value) {
+private LocalDateTime toUtc(OffsetDateTime value) {
         return value == null ? null : value.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
 
@@ -883,7 +857,4 @@ public class JobServiceImpl implements JobService {
         return value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 
-    private String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
 }
