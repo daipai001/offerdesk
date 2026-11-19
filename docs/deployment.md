@@ -55,9 +55,20 @@ MySQL（仅本机调试）：127.0.0.1:13306
 数据库备份由后端每天 03:20 自动执行，文件写入 `offerdesk-data` 卷的 `/data/backups`，默认保留天数取管理端「系统设置 → 保留策略 → 备份保留」。Docker 后端镜像已安装 `mariadb-client`，Compose 默认使用 `mariadb-dump`；手动部署可用 `DB_BACKUP_DUMP_COMMAND=/usr/bin/mysqldump` 覆盖。系统设置页支持「立即备份」并查看最近文件。恢复示例：
 
 ```bash
-# 备份文件是 gzip 压缩的 SQL
-gunzip -c /data/backups/offerdesk-YYYYMMDD-HHMMSS.sql.gz | mysql -uroot -p offerdesk
+# 默认备份是 gzip + AES-GCM 加密：先用镜像内的 BackupCipher 解密，再解压恢复
+java -Dloader.main=com.offerdesk.common.security.BackupCipher \
+  -cp /app/offerdesk-backend.jar org.springframework.boot.loader.launch.PropertiesLauncher \
+  /data/backups/offerdesk-YYYYMMDD-HHMMSS.sql.gz.enc \
+  /tmp/offerdesk.sql.gz "$BACKUP_ENCRYPTION_KEY"
+gunzip -c /tmp/offerdesk.sql.gz | mysql -uroot -p offerdesk
+
+# 若显式设置 DB_BACKUP_ENCRYPTION_ENABLED=false，则生成明文 .sql.gz，可直接：
+# gunzip -c /data/backups/offerdesk-YYYYMMDD-HHMMSS.sql.gz | mysql -uroot -p offerdesk
 ```
+
+备份密钥优先取 `BACKUP_ENCRYPTION_KEY`，未设置时回退到 `ADMIN_JWT_SECRET`；生产建议单独设置，轮换前先确认旧备份仍能解密。
+
+后端启用 `server.forward-headers-strategy=native`，Nginx 只传真实 `$remote_addr`；不要改回 `$proxy_add_x_forwarded_for`，否则客户端可伪造 `X-Forwarded-For` 绕过登录限流。
 
 ### 手动启动
 
@@ -414,9 +425,11 @@ sudo systemctl reload nginx
 - 已执行的迁移记录在 `schema_migrations`，不会重复执行。
 - 生产首次部署前请先备份数据库。
 - 迁移脚本需要 `mysql` 客户端；如果服务器没有，设置 `DEPLOY_RUN_MIGRATIONS=false`，由 DBA 单独执行迁移。
+- CD 的 `remote-deploy-backend.sh` 只负责已有库升级：空库会明确报错，必须先执行 `deploy/init-db.sh` 建基础 schema；迁移顺序已固定多简历三件套并剥离历史 `USE offerdesk;`。
 - 已有库升级到能力字典版本时，`docs/migrations/manual/seed-match-aliases.sql` 不会自动执行；需手动执行一次并确认 `capability_aliases` 至少 259 行，否则匹配别名会缺失。
 - `2026-11-10-drop-physical-foreign-keys.sql` 会删除所有物理外键，保留字段和索引；发布后执行 `docs/sql/check-orphans.sql`，所有查询应返回 0 行。新库通过 `init-db.sh` / `init-db.ps1` 创建后也会自动校验外键数量必须为 0。
 - `2026-11-19-purge-user-missing-tables.sql` 重建 `purge_user`，补齐物理外键删除后遗漏的画像、AI 分析、职业事件、能力证据、岗位能力抽取等表；已有库升级时必须执行，否则注销后这些表会留下孤儿数据。
+- `2026-11-19-file-cleanup-tasks.sql` 新增注销文件清理 outbox；已有库升级时也必须执行，否则注销会在文件删除失败时留下无法追踪的简历/导出/头像。
 
 ## 七、本地验证
 

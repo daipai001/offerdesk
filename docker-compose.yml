@@ -69,6 +69,7 @@ services:
         condition: service_completed_successfully
     environment:
       SERVER_PORT: 8080
+      FORWARD_HEADERS_STRATEGY: ${FORWARD_HEADERS_STRATEGY:-native}
       DB_URL: jdbc:mysql://mysql:3306/offerdesk?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false
       DB_USERNAME: offerdesk
       DB_PASSWORD: ${DB_PASSWORD:?请在 .env 中设置 DB_PASSWORD}
@@ -100,6 +101,8 @@ services:
       DB_BACKUP_USER: ${DB_BACKUP_USER:-root}
       DB_BACKUP_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       DB_BACKUP_DISABLE_SSL: ${DB_BACKUP_DISABLE_SSL:-true}
+      DB_BACKUP_ENCRYPTION_ENABLED: ${DB_BACKUP_ENCRYPTION_ENABLED:-true}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
       AI_INPUT_PRICE_PER_MILLION_CNY: ${AI_INPUT_PRICE_PER_MILLION_CNY:-2.0}
       AI_OUTPUT_PRICE_PER_MILLION_CNY: ${AI_OUTPUT_PRICE_PER_MILLION_CNY:-8.0}
       TZ: Asia/Shanghai

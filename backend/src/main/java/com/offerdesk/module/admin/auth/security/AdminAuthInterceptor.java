@@ -72,6 +72,7 @@ public class AdminAuthInterceptor implements HandlerInterceptor {
         Set<String> permissions = Set.copyOf(adminUserMapper.findPermissionCodes(adminId));
         AdminContext.set(adminId, sessionId, admin.email, adminUserMapper.findRoleCodes(adminId), permissions);
         try {
+            enforceMfa(request, handler, admin);
             enforcePermission(request, handler);
         } catch (RuntimeException ex) {
             // preHandle 抛出异常时 Spring 不会回调 afterCompletion，
@@ -83,6 +84,19 @@ public class AdminAuthInterceptor implements HandlerInterceptor {
     }
 
     /** 控制器方法上声明了 @AdminPermission 就强制校验；未声明的接口（如 /admin/me）只要求登录。 */
+    /** 高危写操作要求管理员已绑定 MFA；未绑定时仍可登录和访问只读页面去绑定。 */
+    private void enforceMfa(HttpServletRequest request, Object handler, AdminUserEntity admin) {
+        if (Boolean.TRUE.equals(admin.mfaEnabled) || !(handler instanceof HandlerMethod handlerMethod)) {
+            return;
+        }
+        AdminPermission required = handlerMethod.getMethodAnnotation(AdminPermission.class);
+        if (required == null || !AdminPermissions.MFA_REQUIRED.contains(required.value())) {
+            return;
+        }
+        logDenied(request, "MFA_REQUIRED:" + required.value());
+        throw new BizException(ErrorCode.FORBIDDEN, "该操作要求先绑定 MFA，请到「账号安全」开启后重试");
+    }
+
     private void enforcePermission(HttpServletRequest request, Object handler) {
         if (!(handler instanceof HandlerMethod handlerMethod)) {
             return;

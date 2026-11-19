@@ -73,14 +73,24 @@ describe('SettingsView', () => {
     wrapper.unmount()
   })
 
-  it('enables save for settings.update and shows admin section', async () => {
-    setProfile({ id: '1', permissions: ['settings.read', 'settings.update', 'admin.read'], mfa_enabled: false })
+  it('enables save for settings.update when MFA is enabled and shows admin section', async () => {
+    setProfile({ id: '1', permissions: ['settings.read', 'settings.update', 'admin.read'], mfa_enabled: true })
     const wrapper = mount(SettingsView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
     const save = wrapper.find('.save-row button')
     expect(save.attributes('disabled')).toBeUndefined()
     expect(wrapper.text()).toContain('管理员')
+    wrapper.unmount()
+  })
+
+  it('keeps high-risk save disabled until MFA is bound', async () => {
+    setProfile({ id: '1', permissions: ['settings.read', 'settings.update'], mfa_enabled: false })
+    const wrapper = mount(SettingsView, { global: { plugins: [ElementPlus] } })
+    await flushPromises()
+
+    expect(wrapper.find('.save-row button').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('绑定 MFA')
     wrapper.unmount()
   })
 

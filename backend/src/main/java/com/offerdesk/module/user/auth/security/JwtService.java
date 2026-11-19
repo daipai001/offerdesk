@@ -23,6 +23,9 @@ public class JwtService {
 
     private static final String TYPE_ACCESS = "access";
     private static final String TYPE_REFRESH = "refresh";
+    private static final String TYPE_DELETE = "delete";
+    /** 注销二次认证令牌有效期：只够用户完成一次删除操作。 */
+    public static final long DELETION_TTL_SECONDS = 300;
 
     private final SecretKey key;
     private final long accessTtlSeconds;
@@ -61,6 +64,22 @@ public class JwtService {
     }
 
     /** 刷新令牌轮换：Redis 中 DEL 成功才视为消费成功，避免并发重放。 */
+    /** 签发一次性注销二次认证令牌，不能用于任何普通业务接口。 */
+    public DeletionToken issueDeletionToken(long userId) {
+        String token = buildToken(userId, TYPE_DELETE, UUID.randomUUID().toString(), DELETION_TTL_SECONDS);
+        return new DeletionToken(token, DELETION_TTL_SECONDS);
+    }
+
+    /** 校验注销令牌并返回 userId；类型不符/过期/伪造都会抛 UNAUTHORIZED。 */
+    public long parseDeletionToken(String token) {
+        Claims claims = parse(token, TYPE_DELETE);
+        try {
+            return Long.parseLong(claims.getSubject());
+        } catch (NumberFormatException ex) {
+            throw new BizException(ErrorCode.UNAUTHORIZED);
+        }
+    }
+
     /** 只解析 refresh_token 的 userId，不消费令牌；用于刷新前校验用户状态。 */
     public long refreshSubject(String refreshToken) {
         Claims claims = parse(refreshToken, TYPE_REFRESH);
@@ -114,5 +133,8 @@ public class JwtService {
     }
 
     public record TokenPair(String accessToken, String refreshToken, long expiresIn) {
+    }
+
+    public record DeletionToken(String token, long expiresIn) {
     }
 }

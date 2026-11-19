@@ -5,6 +5,7 @@ import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.web.RequestContext;
 import com.offerdesk.module.user.account.domain.dto.DeleteAccountRequest;
+import com.offerdesk.module.user.account.domain.dto.DeletionStepUpRequest;
 import com.offerdesk.module.user.account.domain.dto.ProfileUpdateRequest;
 import com.offerdesk.module.user.account.domain.dto.PrivacyUpdateRequest;
 import com.offerdesk.module.user.task.domain.dto.ReminderSettingsUpdateRequest;
@@ -17,6 +18,7 @@ import com.offerdesk.module.user.account.service.AccountService;
 import com.offerdesk.module.user.storage.support.AvatarStorage;
 import com.offerdesk.module.user.task.service.ReminderService;
 import com.offerdesk.module.user.account.domain.vo.DeletionStatusVO;
+import com.offerdesk.module.user.account.domain.vo.DeletionStepUpVO;
 import com.offerdesk.module.user.account.domain.vo.MeResponse;
 import com.offerdesk.module.user.task.domain.vo.ReminderSettingsVO;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -108,6 +110,12 @@ public class MeController {
     }
 
     /** 注销账号：确认后立即物理删除，不保留冷静期。 */
+    /** 注销前二次认证：用新的微信 code 换 5 分钟有效的删除令牌。 */
+    @PostMapping("/deletion/step-up")
+    public ApiResponse<DeletionStepUpVO> deletionStepUp(@Valid @RequestBody DeletionStepUpRequest request) {
+        return ApiResponse.ok(accountService.stepUp(request));
+    }
+
     @DeleteMapping
     public ApiResponse<DeletionStatusVO> deleteAccount(@Valid @RequestBody DeleteAccountRequest request) {
         return ApiResponse.ok(accountService.request(request));

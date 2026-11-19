@@ -82,9 +82,36 @@ run_migrations() {
   mysql "${mysql_args[@]}" -e \
     "CREATE TABLE IF NOT EXISTS schema_migrations (filename VARCHAR(255) PRIMARY KEY, applied_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;"
 
+  # CD 只负责已有库升级；空库必须先跑 deploy/init-db.sh 建基础 schema。
+  if [ "$(mysql "${mysql_args[@]}" --batch --skip-column-names -e \
+      "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${database}' AND table_name='users';")" != "1" ]; then
+    echo "ERROR: database '${database}' has no users table; initialize it with deploy/init-db.sh first" >&2
+    exit 1
+  fi
+
   local migration name applied
+  local -a ordered_migrations=()
+  # 历史多简历三件套必须按 建表 -> 补清理 -> 补目标字段 的顺序执行，不能按文件名字典序。
+  for fixed in \
+    2026-10-27-multi-resume.sql \
+    2026-10-27-multi-resume-purge.sql \
+    2026-10-27-multi-resume-import-target.sql; do
+    if [ -f "$RELEASE_DIR/migrations/$fixed" ]; then
+      ordered_migrations+=("$RELEASE_DIR/migrations/$fixed")
+    fi
+  done
   shopt -s nullglob
   for migration in "$RELEASE_DIR"/migrations/*.sql; do
+    name="$(basename "$migration")"
+    case "$name" in
+      2026-10-27-multi-resume.sql|2026-10-27-multi-resume-purge.sql|2026-10-27-multi-resume-import-target.sql)
+        continue
+        ;;
+    esac
+    ordered_migrations+=("$migration")
+  done
+
+  for migration in "${ordered_migrations[@]}"; do
     name="$(basename "$migration")"
     applied="$(mysql "${mysql_args[@]}" --batch --skip-column-names \
       -e "SELECT 1 FROM schema_migrations WHERE filename='${name}' LIMIT 1;")"
@@ -93,7 +120,9 @@ run_migrations() {
       continue
     fi
     echo "apply migration $name"
-    mysql "${mysql_args[@]}" < "$migration"
+    # 历史迁移里带 USE offerdesk;，自定义库名时必须剥离，实际库由 mysql_args 指定。
+    sed -E '/^[[:space:]]*USE[[:space:]]+offerdesk[[:space:]]*;[[:space:]]*$/d' "$migration" \
+      | mysql "${mysql_args[@]}"
     mysql "${mysql_args[@]}" -e "INSERT INTO schema_migrations (filename) VALUES ('${name}');"
   done
   unset MYSQL_PWD

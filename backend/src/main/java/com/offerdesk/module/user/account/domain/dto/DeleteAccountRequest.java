@@ -10,6 +10,9 @@ public record DeleteAccountRequest(
         @NotBlank(message = "confirm_text 不能为空")
         String confirmText,
 
+        @NotBlank(message = "step_up_token 不能为空")
+        String stepUpToken,
+
         @Size(max = 255, message = "reason 最多 255 字")
         String reason) {
 }

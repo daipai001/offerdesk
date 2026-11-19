@@ -5,15 +5,21 @@ import com.offerdesk.module.user.account.service.AccountService;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.web.RequestContext;
+import com.offerdesk.common.ratelimit.RateLimitService;
 import com.offerdesk.module.user.account.domain.dto.DeleteAccountRequest;
+import com.offerdesk.module.user.account.domain.dto.DeletionStepUpRequest;
 import com.offerdesk.module.user.account.domain.entity.DeletionRequestEntity;
+import com.offerdesk.module.user.account.domain.entity.UserEntity;
 import com.offerdesk.module.user.account.mapper.DeletionMapper;
 import com.offerdesk.module.user.account.mapper.UserMapper;
+import com.offerdesk.module.user.auth.security.JwtService;
 import com.offerdesk.module.user.auth.security.TokenStore;
+import com.offerdesk.module.user.auth.service.AuthService;
 import com.offerdesk.module.user.account.domain.vo.DeletionStatusVO;
+import com.offerdesk.module.user.account.domain.vo.DeletionStepUpVO;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,15 +47,22 @@ public class AccountServiceImpl implements AccountService {
     private final UserMapper userMapper;
     private final PurgeService purgeService;
     private final TokenStore tokenStore;
+    private final AuthService authService;
+    private final JwtService jwtService;
+    private final RateLimitService rateLimitService;
     private final TransactionTemplate transactionTemplate;
 
     public AccountServiceImpl(DeletionMapper deletionMapper, UserMapper userMapper,
-            PurgeService purgeService, TokenStore tokenStore,
+            PurgeService purgeService, TokenStore tokenStore, AuthService authService,
+            JwtService jwtService, RateLimitService rateLimitService,
             PlatformTransactionManager transactionManager) {
         this.deletionMapper = deletionMapper;
         this.userMapper = userMapper;
         this.purgeService = purgeService;
         this.tokenStore = tokenStore;
+        this.authService = authService;
+        this.jwtService = jwtService;
+        this.rateLimitService = rateLimitService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
@@ -62,10 +75,29 @@ public class AccountServiceImpl implements AccountService {
                 UserTime.toOffset(latest.purgeAt), true);
     }
 
+    /** 注销前二次认证：重新用微信 code 换 openid，确认与当前账号一致后发短时令牌。 */
+    public DeletionStepUpVO stepUp(DeletionStepUpRequest request) {
+        long userId = RequestContext.requireUserId();
+        rateLimitService.checkUserStrict("account:delete-stepup", userId, 5, Duration.ofMinutes(10));
+        UserEntity user = userMapper.findById(userId);
+        if (user == null) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
+        String openid = authService.resolveOpenid(request.code());
+        if (user.openid == null || !user.openid.equals(openid)) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "微信身份校验失败，请重新登录后再试");
+        }
+        JwtService.DeletionToken token = jwtService.issueDeletionToken(userId);
+        return new DeletionStepUpVO(token.token(), token.expiresIn());
+    }
+
     public DeletionStatusVO request(DeleteAccountRequest request) {
         long userId = RequestContext.requireUserId();
         if (!CONFIRM_TEXT.equals(request.confirmText().trim())) {
             throw new BizException(ErrorCode.INVALID_PARAM, "请输入「确认注销」");
+        }
+        if (jwtService.parseDeletionToken(request.stepUpToken()) != userId) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "注销确认已失效，请重新验证微信身份");
         }
         if (userMapper.findById(userId) == null) {
             throw new BizException(ErrorCode.NOT_FOUND);

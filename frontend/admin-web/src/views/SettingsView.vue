@@ -464,7 +464,7 @@ async function runAction(action, label) {
   }
 }
 
-const canUpdate = computed(() => can('settings.update'))
+const canUpdate = computed(() => can('settings.update') && mfaEnabled.value)
 const runtimeStatus = computed(() => {
   if (enabledSaving.value) return { text: '保存中…', tone: 'muted' }
   if (!runtime.aiEnabled) return { text: '已停用', tone: 'muted' }
@@ -719,6 +719,9 @@ onMounted(load)
           {{ saving ? '保存中…' : '保存设置' }}
         </button>
         <span class="hint">保存只提交本页的改动，后端按节合并写入并记审计。</span>
+        <span v-if="can('settings.update') && !mfaEnabled" class="hint">
+          高危保存需要先在上方「我的账号安全」绑定 MFA。
+        </span>
       </div>
       <div class="backup-panel">
         <div class="backup-head">

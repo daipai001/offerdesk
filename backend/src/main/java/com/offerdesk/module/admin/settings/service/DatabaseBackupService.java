@@ -1,5 +1,6 @@
 package com.offerdesk.module.admin.settings.service;
 
+import com.offerdesk.common.security.BackupCipher;
 import com.offerdesk.common.settings.service.SystemSettingsService;
 import com.offerdesk.common.util.AdminTime;
 import java.io.IOException;
@@ -36,7 +37,8 @@ public class DatabaseBackupService {
     private static final Logger log = LoggerFactory.getLogger(DatabaseBackupService.class);
     private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final String PREFIX = "offerdesk-";
-    private static final String SUFFIX = ".sql.gz";
+    private static final String SUFFIX_PLAIN = ".sql.gz";
+    private static final String SUFFIX_ENCRYPTED = ".sql.gz.enc";
 
     private final SystemSettingsService systemSettingsService;
     private final String jdbcUrl;
@@ -48,6 +50,7 @@ public class DatabaseBackupService {
     private final Path backupDir;
     private final int timeoutSeconds;
     private final boolean disableSsl;
+    private final BackupCipher backupCipher;
 
     public DatabaseBackupService(SystemSettingsService systemSettingsService,
             @Value("${spring.datasource.url}") String jdbcUrl,
@@ -58,7 +61,10 @@ public class DatabaseBackupService {
             @Value("${offerdesk.backup.dump-command:mysqldump}") String dumpCommand,
             @Value("${offerdesk.backup.dir:./data/backups}") String backupDir,
             @Value("${offerdesk.backup.timeout-seconds:600}") int timeoutSeconds,
-            @Value("${offerdesk.backup.disable-ssl:true}") boolean disableSsl) {
+            @Value("${offerdesk.backup.disable-ssl:true}") boolean disableSsl,
+            @Value("${offerdesk.backup.encryption-enabled:true}") boolean encryptionEnabled,
+            @Value("${offerdesk.backup.encryption-key:}") String encryptionKey,
+            @Value("${offerdesk.admin.jwt.secret:}") String adminJwtSecret) {
         this.systemSettingsService = systemSettingsService;
         this.jdbcUrl = jdbcUrl;
         this.dbUser = dbUser;
@@ -70,11 +76,14 @@ public class DatabaseBackupService {
         this.backupDir = Path.of(backupDir);
         this.timeoutSeconds = Math.max(30, timeoutSeconds);
         this.disableSsl = disableSsl;
+        String material = encryptionKey == null || encryptionKey.isBlank() ? adminJwtSecret : encryptionKey;
+        this.backupCipher = encryptionEnabled ? new BackupCipher(material) : null;
     }
 
     public synchronized BackupResult backupNow(String trigger) {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-        String fileName = PREFIX + FILE_TIME.format(now) + SUFFIX;
+        String suffix = backupCipher == null ? SUFFIX_PLAIN : SUFFIX_ENCRYPTED;
+        String fileName = PREFIX + FILE_TIME.format(now) + suffix;
         Path target = backupDir.resolve(fileName);
         Path temp = null;
         try {
@@ -123,8 +132,14 @@ public class DatabaseBackupService {
             }
 
             try (InputStream input = Files.newInputStream(temp);
-                    OutputStream output = new GZIPOutputStream(Files.newOutputStream(target))) {
-                input.transferTo(output);
+                    OutputStream output = Files.newOutputStream(target)) {
+                if (backupCipher == null) {
+                    try (GZIPOutputStream gzip = new GZIPOutputStream(output)) {
+                        input.transferTo(gzip);
+                    }
+                } else {
+                    backupCipher.encrypt(input, output);
+                }
             }
             cleanupExpired();
             long size = Files.size(target);
@@ -184,7 +199,8 @@ public class DatabaseBackupService {
 
     private boolean isBackupFile(Path path) {
         String name = path.getFileName().toString();
-        return Files.isRegularFile(path) && name.startsWith(PREFIX) && name.endsWith(SUFFIX);
+        return Files.isRegularFile(path) && name.startsWith(PREFIX)
+                && (name.endsWith(SUFFIX_PLAIN) || name.endsWith(SUFFIX_ENCRYPTED));
     }
 
     private FileTime modifiedAt(Path path) {
@@ -204,10 +220,9 @@ public class DatabaseBackupService {
     }
 
     private String readPrefix(Path path, int max) {
-        try {
-            byte[] bytes = Files.readAllBytes(path);
-            int length = Math.min(bytes.length, max);
-            return new String(bytes, 0, length, StandardCharsets.UTF_8).replaceAll("\\s+", " ").trim();
+        try (InputStream input = Files.newInputStream(path)) {
+            byte[] bytes = input.readNBytes(max);
+            return new String(bytes, StandardCharsets.UTF_8).replaceAll("\\s+", " ").trim();
         } catch (IOException ex) {
             return "";
         }

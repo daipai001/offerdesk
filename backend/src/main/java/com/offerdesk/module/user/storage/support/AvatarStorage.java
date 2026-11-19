@@ -120,20 +120,31 @@ public class AvatarStorage {
         }
     }
 
-    /** 注销账号时删除该用户所有历史头像，文件名统一以 userId- 开头。 */
+    /**
+     * 注销账号时删除该用户所有历史头像，文件名统一以 userId- 开头。
+     * 失败时抛出 StorageException，由文件清理 outbox 重试；不能静默吞掉。
+     */
     public void deleteAllForUser(long userId) {
         String prefix = userId + "-";
+        StorageException failure = null;
         try {
             storage.deletePrefix(prefix);
         } catch (StorageException ex) {
-            log.warn("delete avatars for user {} failed: {}", userId, ex.getMessage());
+            failure = ex;
         }
         if (legacyLocal != null) {
             try {
                 legacyLocal.deletePrefix(prefix);
             } catch (StorageException ex) {
-                log.warn("delete legacy avatars for user {} failed: {}", userId, ex.getMessage());
+                if (failure == null) {
+                    failure = ex;
+                } else {
+                    failure.addSuppressed(ex);
+                }
             }
+        }
+        if (failure != null) {
+            throw failure;
         }
     }
 

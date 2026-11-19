@@ -9,11 +9,13 @@
 | 需求文档 | `OfferDesk-需求文档-v0.3.14.docx` | 版本槽位、AI 默认开启 |
 | 数据库设计文档 | `OfferDesk-数据库设计文档-v1.12.docx` | `archived_at`、AI 默认开启、导入解析引擎 |
 | 用户端接口文档 | `OfferDesk-接口文档-v1.9.7.docx` | 含人工改判、版本覆盖、软性要求降权字段，由 `docs/contracts/openapi-user.json` 生成 |
-| 管理端接口文档 | `OfferDesk-管理端接口文档-v1.10.docx` | 由 `docs/contracts/openapi-admin.json` 生成（含用户 ID 精确筛选、AI 开关、模型与加密密钥配置） |
+| 管理端接口契约 | `docs/contracts/openapi-admin.md` | 当前 61 个路径 / 67 个操作，含备份、MFA、AI 开关与密钥配置；旧 v1.10 docx 仅作历史参考 |
 | 小程序操作手册 | `OfferDesk-操作手册-v1.19.docx` | 版本切换、AI 使用说明、职业方向与同页选岗、岗位能力库运营、方向转化漏斗、AI 开关与密钥加密 |
 | 后台操作手册 | `OfferDesk-后台操作手册-v1.0.docx` | 未受本轮变更影响 |
 | 原型操作手册 | `OfferDesk-原型操作手册-v1.0.docx` | 历史原型说明 |
 | CI/CD 部署说明 | [`docs/deployment.md`](deployment.md) | GitHub Actions CI/CD、生产 secrets/vars、systemd/Nginx、迁移与回滚 |
+
+> 接口契约以 `docs/contracts/*.json` / `*.md` 为准；docx 是历史导出快照，新增接口（如注销 step-up）以契约文件为准。
 
 ## 机器可读契约
 

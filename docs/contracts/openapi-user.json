@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:8080",
+      "url": "http://127.0.0.1:8080",
       "description": "Generated server url"
     }
   ],
@@ -477,6 +477,41 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseNotificationConsentVO"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/deletion/step-up": {
+      "post": {
+        "tags": [
+          "me-controller"
+        ],
+        "operationId": "deletionStepUp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeletionStepUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseDeletionStepUpVO"
                 }
               }
             }
@@ -4055,6 +4090,47 @@
           "quota_left": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "DeletionStepUpRequest": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseDeletionStepUpVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/DeletionStepUpVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "DeletionStepUpVO": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -7684,11 +7760,15 @@
       },
       "DeleteAccountRequest": {
         "required": [
-          "confirm_text"
+          "confirm_text",
+          "step_up_token"
         ],
         "type": "object",
         "properties": {
           "confirm_text": {
+            "type": "string"
+          },
+          "step_up_token": {
             "type": "string"
           },
           "reason": {

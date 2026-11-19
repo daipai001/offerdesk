@@ -29,14 +29,17 @@ public class StorageCleanupService {
     private final ResumeImportMapper resumeImportMapper;
     private final FileStorage exportStorage;
     private final FileStorage resumeStorage;
+    private final FileCleanupService fileCleanupService;
 
     public StorageCleanupService(ExportMapper exportMapper, ResumeImportMapper resumeImportMapper,
             @Qualifier("exportFileStorage") FileStorage exportStorage,
-            @Qualifier("resumeFileStorage") FileStorage resumeStorage) {
+            @Qualifier("resumeFileStorage") FileStorage resumeStorage,
+            FileCleanupService fileCleanupService) {
         this.exportMapper = exportMapper;
         this.resumeImportMapper = resumeImportMapper;
         this.exportStorage = exportStorage;
         this.resumeStorage = resumeStorage;
+        this.fileCleanupService = fileCleanupService;
     }
 
     @Scheduled(cron = "${offerdesk.storage.cleanup-cron:0 30 * * * *}", zone = "Asia/Shanghai")
@@ -46,6 +49,8 @@ public class StorageCleanupService {
             exportMapper.markStaleRunningFailed(LocalDateTime.now(ZoneOffset.UTC).minusHours(2));
             cleanupExpiredExports();
             cleanupExpiredResumeImports();
+            // 注销文件清理的重试也挂在同一个小时任务上，避免再增加一个调度线程。
+            fileCleanupService.cleanup();
         } catch (Exception ex) {
             log.error("storage cleanup failed", ex);
         }

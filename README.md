@@ -12,7 +12,7 @@ OfferDesk 求职投递作战台：Spring Boot 3 + MySQL 8 + Redis 后端，微�
   - `module/user/`：用户端，按业务模块拆分：
     - `auth/`：微信登录、JWT、用户协议版本
     - `ai/`：统一 AI 准入、用量预算、用户授权
-    - `account/`：账号、资料、隐私授权、注销清理
+    - `account/`：账号、资料、隐私授权、注销清理（微信 step-up 二次认证 + 文件清理 outbox）
     - `job/`：岗位录入、JD 解析、链接/截图导入、要求项与能力抽取
     - `resume/`：简历、版本、导入、优化
     - `application/`：投递、面试、复盘
@@ -305,6 +305,8 @@ server {
 
 - [ ] `ADMIN_JWT_SECRET` 与 `JWT_SECRET` 不同，且都不是示例值
 - [ ] `ADMIN_CAPTCHA_DEBUG_CODE=false`、`WECHAT_MOCK_LOGIN=false`
+- [ ] `FORWARD_HEADERS_STRATEGY=native`，Nginx 使用 `X-Forwarded-For $remote_addr`
+- [ ] `DB_BACKUP_ENCRYPTION_ENABLED=true`，并配置独立的 `BACKUP_ENCRYPTION_KEY`
 - [ ] `CORS_ALLOWED_ORIGINS` 只包含实际前端域名，不使用 `*`
 - [ ] 数据库使用独立账号（非 root），并限制来源 IP
 - [ ] HTTPS 证书有效，管理端只同域反代
@@ -317,7 +319,7 @@ server {
 ### 密钥轮换
 
 - **JWT**：修改 `offerdesk.jwt.secret`（或 `JWT_SECRET`）为新的随机值并重启；旧 token 会立即失效，用户需要重新登录。
-- **管理端 JWT**：修改 `offerdesk.admin.jwt.secret`（或 `ADMIN_JWT_SECRET`）并重启。管理端只有 access-only 令牌，重启即可让所有管理端会话立刻失效。
+- **管理端 JWT**：修改 `offerdesk.admin.jwt.secret`（或 `ADMIN_JWT_SECRET`）并重启。管理端是 access 2 小时 + refresh 30 天，refresh 哈希存在 `admin_sessions`；改密钥只让旧 access 立即失效，旧 refresh 仍可能换新 access。需要立即吊销时，禁用/重置该管理员或清理对应 `admin_sessions`。
 - **DeepSeek / OpenCode / 其他模型**：在对应平台控制台创建新 key、删除旧 key，然后更新 `AI_API_KEY` / `AI_VISION_API_KEY` 或本地配置。
 - **微信 AppSecret**：在小程序后台「开发管理 → 开发设置」重置 AppSecret，更新 `WECHAT_APP_SECRET` 后重启后端。
 - **数据库密码**：修改数据库账号密码后同步更新 `DB_PASSWORD`；不要继续使用 root 账号运行生产服务。
@@ -383,7 +385,8 @@ MFA（TOTP 动态码，不接短信网关）已前后端完整接入，入口在
 
 - 口令通过后若账号已绑定 MFA，不建会话、不发令牌，只返回 5 分钟的 `mfa_ticket`，第二步校验 6 位码后才签发令牌；票据验证成功后立即作废（jti 记录在 Redis），不能重放；
 - 「我的账号安全」可生成密钥并绑定 Authenticator；关闭 MFA 需要再次输入口令，并会吊销全部管理端会话；管理员重置入口仍为 `/admin/admins/{id}/mfa/reset`；
-- 动态码错误计入登录失败次数（5 次锁 15 分钟）；密钥用管理端 JWT 密钥派生的 AES-GCM 密钥加密后存 `admin_users.mfa_secret_ref`，轮换 `offerdesk.admin.jwt.secret` 会让已有绑定解不开，需先重置 MFA 再重新绑定。
+- 动态码错误计入登录失败次数（5 次锁 15 分钟）；密钥用管理端 JWT 密钥派生的 AES-GCM 密钥加密后存 `admin_users.mfa_secret_ref`，轮换 `offerdesk.admin.jwt.secret` 会让已有绑定解不开，需先重置 MFA 再重新绑定；
+- 未绑定 MFA 的管理员仍可登录和查看只读页面，但 `admin.manage`、`settings.update`、`rule.publish/rollback/write`、`request.process`、`user.status/delete/export` 等高危操作会被后端拒绝，需先到「我的账号安全」绑定。
 
 计划内的管理端功能已全部实现。
 
@@ -398,7 +401,7 @@ MFA（TOTP 动态码，不接短信网关）已前后端完整接入，入口在
 | `manualReview` | 新匹配报告直接标记 REVIEWED，不再进入管理端待复核队列 |
 
 数据库备份：每天 03:20 自动执行逻辑备份（`mysqldump` / Docker 内 `mariadb-dump`），
-按「系统设置 → 保留策略 → 备份保留天数」清理旧文件；系统设置页也支持「立即备份」并查看最近文件。
+默认 AES-GCM 加密为 `.sql.gz.enc`，按「系统设置 → 保留策略 → 备份保留天数」清理旧文件；系统设置页也支持「立即备份」并查看最近文件。解密命令见 `docs/deployment.md`，生产建议单独配置 `BACKUP_ENCRYPTION_KEY`。
 
 AI 成本：所有文本/视觉模型调用都经统一闸门检查全局开关、用户授权和每日预算；
 token 用量与费用写入 `analyzer_logs`，达到每日预算后自动模式回退规则、显式 LLM 返回预算不足。

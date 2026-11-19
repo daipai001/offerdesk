@@ -11,6 +11,21 @@ const WECHAT_TEXT = { GRANTED: '已授权', DENIED: '已拒绝', NOT_AUTHORIZED:
 const REMINDER_DEFAULTS = { deadline_hours: 48, silent_days: 7, no_response_days: 21, thanks_hours: 2 }
 const HOUR_LABELS = Array.from({ length: 24 }, (_, hour) => `${hour}:00`)
 
+/** 注销前重新取一次微信 code，用于后端二次认证。 */
+function loginCode() {
+  return new Promise((resolve, reject) => {
+    wx.login({
+      success(res) {
+        if (res.code) resolve(res.code)
+        else reject(new Error('微信登录失败，请稍后重试'))
+      },
+      fail() {
+        reject(new Error('微信登录失败，请稍后重试'))
+      },
+    })
+  })
+}
+
 Page({
   data: {
     contentTop: 64,
@@ -440,25 +455,33 @@ Page({
     })
   },
 
-  submitDeletion(confirmText) {
-    wx.showLoading({ title: '正在删除', mask: true })
-    request('/me', { method: 'DELETE', data: { confirm_text: confirmText } })
-      .then(() => {
-        wx.hideLoading()
+  async submitDeletion(confirmText) {
+    wx.showLoading({ title: '正在验证身份', mask: true })
+    try {
+      const code = await loginCode()
+      const step = await request('/me/deletion/step-up', {
+        method: 'POST',
+        data: { code },
+      })
+      wx.showLoading({ title: '正在删除', mask: true })
+      await request('/me', {
+        method: 'DELETE',
+        data: { confirm_text: confirmText, step_up_token: step.token },
+      })
+      wx.hideLoading()
+      clearTokens()
+      profileCache.clear()
+      wx.showToast({ title: '账号已删除', icon: 'success' })
+      setTimeout(() => wx.reLaunch({ url: '/pages/login/index' }), 600)
+    } catch (err) {
+      wx.hideLoading()
+      if (err.status === 401) {
         clearTokens()
-        profileCache.clear()
-        wx.showToast({ title: '账号已删除', icon: 'success' })
-        setTimeout(() => wx.reLaunch({ url: '/pages/login/index' }), 600)
-      })
-      .catch(err => {
-        wx.hideLoading()
-        if (err.status === 401) {
-          clearTokens()
-          wx.reLaunch({ url: '/pages/login/index' })
-          return
-        }
-        wx.showToast({ title: err.message || '注销失败', icon: 'none' })
-      })
+        wx.reLaunch({ url: '/pages/login/index' })
+        return
+      }
+      wx.showToast({ title: err.message || '注销失败', icon: 'none' })
+    }
   },
 
   /** 头像与资料编辑入口之外的画像页。 */

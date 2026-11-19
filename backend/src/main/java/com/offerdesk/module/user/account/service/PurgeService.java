@@ -2,10 +2,8 @@ package com.offerdesk.module.user.account.service;
 
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
-import com.offerdesk.common.storage.FileStorage;
-import com.offerdesk.common.storage.StorageException;
 import com.offerdesk.module.user.account.mapper.PurgeMapper;
-import com.offerdesk.module.user.storage.support.AvatarStorage;
+import com.offerdesk.module.user.storage.service.FileCleanupService;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -14,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 /**
@@ -29,17 +26,11 @@ public class PurgeService {
     private static final int BATCH_SIZE = 20;
 
     private final PurgeMapper purgeMapper;
-    private final AvatarStorage avatarStorage;
-    private final FileStorage exportStorage;
-    private final FileStorage resumeStorage;
+    private final FileCleanupService fileCleanupService;
 
-    public PurgeService(PurgeMapper purgeMapper, AvatarStorage avatarStorage,
-            @Qualifier("exportFileStorage") FileStorage exportStorage,
-            @Qualifier("resumeFileStorage") FileStorage resumeStorage) {
+    public PurgeService(PurgeMapper purgeMapper, FileCleanupService fileCleanupService) {
         this.purgeMapper = purgeMapper;
-        this.avatarStorage = avatarStorage;
-        this.exportStorage = exportStorage;
-        this.resumeStorage = resumeStorage;
+        this.fileCleanupService = fileCleanupService;
     }
 
     /**
@@ -82,20 +73,17 @@ public class PurgeService {
             throw new BizException(ErrorCode.COOLING_NOT_EXPIRED);
         }
 
+        // 先登记文件清理任务，再删数据库；进程崩溃时任务仍是 WAITING，
+        // 定时任务会只在用户行已不存在时推进，避免误删仍有效账号的文件。
+        fileCleanupService.enqueue(userId);
         purgeMapper.purgeUser(userId);
-        deletePrefixQuietly(exportStorage, userId + "/", "export", userId);
-        deletePrefixQuietly(resumeStorage, userId + "/", "resume", userId);
-        avatarStorage.deleteAllForUser(userId);
-        log.info("user {} purged", userId);
-    }
-
-    private void deletePrefixQuietly(FileStorage storage, String prefix, String type, long userId) {
         try {
-            storage.deletePrefix(prefix);
-        } catch (StorageException ex) {
-            // 数据库已经删除，文件清理失败只记录日志，避免阻断注销流程。
-            log.warn("delete {} files for user {} failed: {}", type, userId, ex.getMessage());
+            // 数据库已删除成功；文件清理失败不能反向报“注销失败”，留给定时任务重试。
+            fileCleanupService.readyAndRun(userId);
+        } catch (Exception ex) {
+            log.warn("file cleanup after purge user {} failed, will retry: {}", userId, ex.getMessage());
         }
+        log.info("user {} purged", userId);
     }
 
     private long toLong(Object value) {

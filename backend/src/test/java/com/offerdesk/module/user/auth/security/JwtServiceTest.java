@@ -64,6 +64,16 @@ class JwtServiceTest {
     }
 
     @Test
+    void deletionTokenIsTypedAndCannotBeUsedAsAccessToken() {
+        JwtService.DeletionToken token = jwtService.issueDeletionToken(7L);
+
+        assertEquals(7L, jwtService.parseDeletionToken(token.token()));
+        assertThrows(BizException.class, () -> jwtService.parseAccessToken(token.token()));
+        JwtService.TokenPair pair = jwtService.issue(7L);
+        assertThrows(BizException.class, () -> jwtService.parseDeletionToken(pair.accessToken()));
+    }
+
+    @Test
     void rejectsShortSecret() {
         assertThrows(IllegalStateException.class,
                 () -> new JwtService("too-short", 3600, 86400, tokenStore));

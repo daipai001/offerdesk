@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:8080",
+      "url": "http://127.0.0.1:8080",
       "description": "Generated server url"
     }
   ],
@@ -85,6 +85,44 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseDeletionRequestVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/settings/backups": {
+      "get": {
+        "tags": [
+          "admin-settings-controller"
+        ],
+        "operationId": "backups",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAdminBackupVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin-settings-controller"
+        ],
+        "operationId": "backupNow",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseAdminBackupVO"
                 }
               }
             }
@@ -2419,6 +2457,55 @@
           "processed_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AdminBackupVO": {
+        "type": "object",
+        "properties": {
+          "retention_days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupFile"
+            }
+          }
+        }
+      },
+      "ApiResponseAdminBackupVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AdminBackupVO"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "BackupFile": {
+        "type": "object",
+        "properties": {
+          "file_name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
           },
           "created_at": {
             "type": "string",

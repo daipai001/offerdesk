@@ -97,6 +97,11 @@ public class AuthServiceImpl implements AuthService {
         return new WechatProfilePreviewVO(true, user.nickname, user.avatarUrl);
     }
 
+    /** 只解析微信 code 对应的 openid，不创建/更新用户；供注销二次认证使用。 */
+    public String resolveOpenid(String code) {
+        return resolveSession(code).openid();
+    }
+
     private WeChatClient.WechatSession resolveSession(String code) {
         if (mockLogin) {
             String openid = code.startsWith("mock_") ? code : "mock_" + code;

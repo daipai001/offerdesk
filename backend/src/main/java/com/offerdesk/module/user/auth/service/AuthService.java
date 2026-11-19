@@ -8,6 +8,7 @@ public interface AuthService {
 
     AuthLoginResult login(String code, String agreementVersion);
     WechatProfilePreviewVO preview(String code);
+    String resolveOpenid(String code);
     JwtService.TokenPair refresh(String refreshToken);
     void logout(String refreshToken);
 }

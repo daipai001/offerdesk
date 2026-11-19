@@ -1,5 +1,7 @@
 package com.offerdesk.module.admin.auth.security;
 
+import java.util.Set;
+
 /**
  * 管理端权限码常量。注解和 Service 二次校验共用同一份，避免两处字符串拼写不一致。
  */
@@ -36,6 +38,12 @@ public final class AdminPermissions {
     public static final String USER_EXPORT = "user.export";
     public static final String USER_READ = "user.read";
     public static final String USER_STATUS = "user.status";
+
+    /** 未绑定 MFA 的管理员不能执行这些高危操作，但仍可登录并去「账号安全」绑定。 */
+    public static final Set<String> MFA_REQUIRED = Set.of(
+            ADMIN_MANAGE, AUDIT_EXPORT, CAREER_MANAGE, PARSE_RULE, REQUEST_PROCESS,
+            RULE_PUBLISH, RULE_ROLLBACK, RULE_WRITE, SETTINGS_UPDATE,
+            USER_DELETE, USER_EXPORT, USER_STATUS);
 
     private AdminPermissions() {
     }
