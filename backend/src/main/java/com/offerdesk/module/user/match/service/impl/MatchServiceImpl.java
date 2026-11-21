@@ -285,7 +285,8 @@ public class MatchServiceImpl implements MatchService {
         report.score = recalc.score();
         report.capped = recalc.capped();
         if (matchReportMapper.updateManualJudgement(report) == 0) {
-            throw new BizException(ErrorCode.NOT_FOUND);
+            // 报告已被另一个并发改判更新，不能静默覆盖整份 JSON。
+            throw new BizException(ErrorCode.VERSION_CONFLICT, "报告已被更新，请刷新后重试");
         }
         return toVO(matchReportMapper.findById(userId, reportId));
     }

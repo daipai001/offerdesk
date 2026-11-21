@@ -13,6 +13,8 @@ import com.offerdesk.module.admin.requests.domain.vo.ExportRequestVO;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.paging.CursorCodec;
+import com.offerdesk.common.storage.FileStorage;
+import com.offerdesk.module.user.account.domain.entity.UserEntity;
 import com.offerdesk.module.user.account.mapper.UserMapper;
 import com.offerdesk.module.user.export.event.ExportRequestedEvent;
 import java.time.LocalDateTime;
@@ -24,6 +26,7 @@ import java.util.Map;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,14 +64,17 @@ public class AdminDataRequestServiceImpl implements AdminDataRequestService {
     /** 撤销注销时恢复账号状态；与用户端共用同一句条件更新，避免语义分叉。 */
     private final UserMapper userMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final FileStorage exportStorage;
 
     public AdminDataRequestServiceImpl(AdminDataRequestMapper adminDataRequestMapper,
             AdminAuditService adminAuditService, UserMapper userMapper,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            @Qualifier("exportFileStorage") FileStorage exportStorage) {
         this.adminDataRequestMapper = adminDataRequestMapper;
         this.adminAuditService = adminAuditService;
         this.userMapper = userMapper;
         this.eventPublisher = eventPublisher;
+        this.exportStorage = exportStorage;
     }
 
     // ------------------------------------------------------------------
@@ -140,6 +146,9 @@ public class AdminDataRequestServiceImpl implements AdminDataRequestService {
     public ExportRequestVO deliverExport(long id, String ip) {
         AdminContext.requirePermission(AdminPermissions.REQUEST_PROCESS);
         ExportRowEntity ticket = requireExport(id);
+        if (ticket.fileKey == null || !exportStorage.exists(ticket.fileKey)) {
+            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "导出文件不存在或已过期，不能标记交付");
+        }
         if (adminDataRequestMapper.markExportDelivered(id, LocalDateTime.now(ZoneOffset.UTC)) == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "只有已生成文件的导出才能标记交付");
         }
@@ -224,9 +233,15 @@ public class AdminDataRequestServiceImpl implements AdminDataRequestService {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变更，请刷新后重试");
         }
         if (ticket.userId != null && ticket.purgeAt != null) {
-            // 条件更新：只有用户仍停在本次工单的清理时间上才恢复，避免误改被单独禁用的账号
+            // 条件更新：只有用户仍停在本次工单的清理时间上才恢复，避免误改被单独禁用的账号。
             if (userMapper.restoreFromDeletion(ticket.userId, ticket.purgeAt) == 0) {
-                log.warn("deletion ticket {} canceled but user {} not restored (status/purge_at changed)",
+                UserEntity user = userMapper.findById(ticket.userId);
+                if (user == null || "PENDING_DELETE".equals(user.status)) {
+                    // 用户仍处于待注销状态却没有恢复成功，继续提交会让账号卡死；抛异常回滚工单状态。
+                    throw new BizException(ErrorCode.ILLEGAL_TRANSITION,
+                            "账号状态已变化，取消失败；请刷新后重试");
+                }
+                log.warn("deletion ticket {} canceled but user {} already left PENDING_DELETE",
                         id, ticket.userId);
             }
         }

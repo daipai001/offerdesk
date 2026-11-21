@@ -307,6 +307,8 @@ server {
 - [ ] `ADMIN_CAPTCHA_DEBUG_CODE=false`、`WECHAT_MOCK_LOGIN=false`
 - [ ] `FORWARD_HEADERS_STRATEGY=native`，Nginx 使用 `X-Forwarded-For $remote_addr`
 - [ ] `DB_BACKUP_ENCRYPTION_ENABLED=true`，并配置独立的 `BACKUP_ENCRYPTION_KEY`
+- [ ] 生产 `SPRINGDOC_ENABLED=false`；负载均衡使用 `/api/v1/health/ready`
+- [ ] 备份使用专用 MySQL 账号并开启 TLS，不使用 root
 - [ ] `CORS_ALLOWED_ORIGINS` 只包含实际前端域名，不使用 `*`
 - [ ] 数据库使用独立账号（非 root），并限制来源 IP
 - [ ] HTTPS 证书有效，管理端只同域反代

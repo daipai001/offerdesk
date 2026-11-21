@@ -58,6 +58,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -65,6 +66,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.offerdesk.module.user.application.support.ApplicationStatusSupport;
 import com.offerdesk.module.user.account.service.DesensitizeService;
 import com.offerdesk.module.user.application.service.ApplicationService;
+import com.offerdesk.module.user.task.mapper.TaskMapper;
 import com.offerdesk.module.user.career.service.CareerMarketService;
 import com.offerdesk.module.user.job.service.AiJobParseService;
 import com.offerdesk.module.user.job.service.JobCapabilityExtractionService;
@@ -85,6 +87,8 @@ public class JobServiceImpl implements JobService {
     private static final Set<String> DECISIONS = Set.of("STASHED", "APPLIED", "ABANDONED");
     private static final Set<String> ABANDON_REASONS =
             Set.of("MISMATCH", "LOCATION", "SALARY", "CLOSED", "OTHER");
+    private static final String PARSE_LOCK_PREFIX = "offerdesk:job:parse:";
+    private static final Duration PARSE_LOCK_TTL = Duration.ofSeconds(120);
 
     private final JobMapper jobMapper;
     private final RequirementMapper requirementMapper;
@@ -99,6 +103,8 @@ public class JobServiceImpl implements JobService {
     private final AnalyzerLogMapper analyzerLogMapper;
     private final CareerMarketService careerMarketService;
     private final JobCapabilityExtractionService jobCapabilityExtractionService;
+    private final TaskMapper taskMapper;
+    private final StringRedisTemplate redis;
     private final TransactionTemplate transactionTemplate;
     /** 新建岗位时的默认解析引擎：RULE / AUTO / LLM，由 ANALYZER_MODE 配置。 */
     private final String analyzerMode;
@@ -110,6 +116,7 @@ public class JobServiceImpl implements JobService {
             ApplicationService applicationService, AnalyzerLogMapper analyzerLogMapper,
             CareerMarketService careerMarketService,
             JobCapabilityExtractionService jobCapabilityExtractionService,
+            TaskMapper taskMapper, StringRedisTemplate redis,
             PlatformTransactionManager transactionManager,
             @Value("${offerdesk.analyzer.mode:RULE}") String analyzerMode) {
         this.jobMapper = jobMapper;
@@ -125,6 +132,8 @@ public class JobServiceImpl implements JobService {
         this.analyzerLogMapper = analyzerLogMapper;
         this.careerMarketService = careerMarketService;
         this.jobCapabilityExtractionService = jobCapabilityExtractionService;
+        this.taskMapper = taskMapper;
+        this.redis = redis;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.analyzerMode = analyzerMode;
     }
@@ -199,22 +208,25 @@ public class JobServiceImpl implements JobService {
         if (jobMapper.softDelete(userId, jobId) == 0) {
             throw new BizException(ErrorCode.NOT_FOUND);
         }
+        taskMapper.cancelPendingByJob(userId, jobId);
     }
 
     /**
      * 合并重复岗位：把新 JD 追加为已有岗位的来源并重新解析，保留已有投递与报告。
      */
-    @Transactional
     public JobCreatedResponse merge(long jobId, JobMergeRequest request) {
         long userId = RequestContext.requireUserId();
         JobEntity job = requireJob(userId, jobId);
         String jdRaw = request.jdRaw();
         String dedupeHash = sha1Hex(normalize(jdRaw));
         String sourceUrl = Strings.blankToNull(request.sourceUrl());
-        jobMapper.updateJdRaw(userId, jobId, jdRaw, sourceUrl, dedupeHash);
         String sourceType = request.sourceType() == null || request.sourceType().isBlank()
                 ? "TEXT" : request.sourceType();
-        jobMapper.insertSource(userId, jobId, sourceType, sourceUrl, jdRaw, sha256Hex(jdRaw));
+        // 只把短写库放进事务；AI/规则解析在提交后执行，避免最长 45 秒占用数据库连接。
+        transactionTemplate.executeWithoutResult(status -> {
+            jobMapper.updateJdRaw(userId, jobId, jdRaw, sourceUrl, dedupeHash);
+            jobMapper.insertSource(userId, jobId, sourceType, sourceUrl, jdRaw, sha256Hex(jdRaw));
+        });
         String status = parseInternal(userId, jobId, normalizeParseEngine(analyzerMode));
         JobEntity saved = jobMapper.findById(userId, jobId);
         LocalDateTime createdAt = jobMapper.findCreatedAt(jobId);
@@ -443,8 +455,10 @@ public class JobServiceImpl implements JobService {
             aiGate.requireText(userId);
         }
         String status = parseInternal(userId, jobId, engine);
+        boolean parsing = "PARSING".equals(status);
         boolean parsed = "PARSED".equals(status);
-        return new ParseStatusVO(null, status, parsed ? 100 : 0, parsed ? "DONE" : "FAILED", 0);
+        return new ParseStatusVO(null, status, parsed ? 100 : 0,
+                parsing ? "RUNNING" : parsed ? "DONE" : "FAILED", 0);
     }
 
     /**
@@ -617,7 +631,35 @@ public class JobServiceImpl implements JobService {
      * 解析入口：AUTO 在 AI 可用时优先 AI，LLM 明确走 AI，RULE 只用规则。
      * AI 调用失败时回退规则并记录实际引擎，避免岗位停留在不可用状态。
      */
+    /**
+     * 岗位级解析锁：同一岗位并发解析只允许一个执行，避免后完成的结果覆盖先完成的结果。
+     * Redis 不可用时 fail-open，保证解析本身不被缓存故障阻断。
+     */
     private String parseInternal(long userId, long jobId, String engine) {
+        String lockKey = PARSE_LOCK_PREFIX + userId + ":" + jobId;
+        Boolean acquired = null;
+        try {
+            acquired = redis.opsForValue().setIfAbsent(lockKey, "1", PARSE_LOCK_TTL);
+        } catch (RuntimeException ex) {
+            log.warn("job parse lock unavailable, proceed without lock, job_id={}: {}", jobId, ex.getMessage());
+        }
+        if (Boolean.FALSE.equals(acquired)) {
+            return "PARSING";
+        }
+        try {
+            return doParseInternal(userId, jobId, engine);
+        } finally {
+            if (Boolean.TRUE.equals(acquired)) {
+                try {
+                    redis.delete(lockKey);
+                } catch (RuntimeException ex) {
+                    log.warn("release job parse lock failed, job_id={}: {}", jobId, ex.getMessage());
+                }
+            }
+        }
+    }
+
+    private String doParseInternal(long userId, long jobId, String engine) {
         JobEntity job = jobMapper.findById(userId, jobId);
         if (job == null) {
             return "FAILED";

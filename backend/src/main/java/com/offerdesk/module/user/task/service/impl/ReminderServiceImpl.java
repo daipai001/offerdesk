@@ -10,6 +10,7 @@ import com.offerdesk.module.user.task.mapper.TaskMapper;
 import com.offerdesk.module.user.task.domain.vo.ReminderSettingsVO;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -89,7 +90,11 @@ public class ReminderServiceImpl implements ReminderService {
     private ReminderSettingsEntity findOrCreate(long userId) {
         ReminderSettingsEntity settings = reminderMapper.findByUser(userId);
         if (settings == null) {
-            reminderMapper.insertDefault(userId);
+            try {
+                reminderMapper.insertDefault(userId);
+            } catch (DuplicateKeyException ex) {
+                // 并发首次访问：另一个请求已经插入，直接重读即可。
+            }
             settings = reminderMapper.findByUser(userId);
         }
         return settings;

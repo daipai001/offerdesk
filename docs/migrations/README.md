@@ -5,6 +5,7 @@
 - 物理外键：`2026-11-10-drop-physical-foreign-keys.sql` 会统一删除全部 FOREIGN KEY；后续新增表不要再写物理外键，归属关系由应用层校验，并定期执行 `docs/sql/check-orphans.sql`。
 - 注销清理：`2026-11-19-purge-user-missing-tables.sql` 重建 `purge_user`，补齐画像、AI 分析、职业事件、能力证据、岗位能力抽取等表。新增带 `user_id` 的表时必须同步更新该存储过程和巡检 SQL。
 - 文件清理：`2026-11-19-file-cleanup-tasks.sql` 新增 `file_cleanup_tasks` outbox，注销时登记导出/简历/头像清理目标，失败由定时任务按指数退避重试。
+- 匹配并发：`2026-11-21-match-report-version.sql` 给 `match_reports` 增加 `version` 乐观锁，人工改判并发时返回 409 而不是互相覆盖。
 
 - 迁移文件默认按文件名排序执行，只能追加，不要修改已经执行过的文件。
 - 新环境推荐直接用一键脚本，它会建库、执行基础 schema、补跑全部增量迁移，并在新库灌入职业方向/能力基线：

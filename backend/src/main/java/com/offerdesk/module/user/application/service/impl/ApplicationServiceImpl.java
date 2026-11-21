@@ -339,7 +339,8 @@ public class ApplicationServiceImpl implements ApplicationService {
 
         String note = Strings.blankToNull(request.note());
         appendEvent(userId, id, "STATUS_CHANGE", fromStatus, toStatus, "USER", note, occurredAt);
-        if ("WITHDRAWN".equals(toStatus)) {
+        if (ApplicationStatusSupport.isFinal(toStatus)) {
+            // REJECTED / ACCEPTED / DECLINED / WITHDRAWN 都结束投递流程，所有待办一起取消。
             applicationMapper.cancelPendingByApplication(userId, id);
         } else {
             applicationMapper.cancelSilenceTask(userId, id);

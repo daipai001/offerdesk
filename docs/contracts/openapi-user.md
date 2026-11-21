@@ -3,7 +3,7 @@
 本文件由 `docs/tools/export-api-contract.ps1` 从运行中的 SpringDoc 导出，是当前实现的机器可校验视图。
 接口或字段变更后重新运行脚本即可刷新；面向人的逐接口说明见 `docs/OfferDesk-接口文档-*.docx`。
 
-## 接口清单（75 个路径）
+## 接口清单（76 个路径）
 
 | 方法 | 路径 | 模块 | operationId |
 | --- | --- | --- | --- |
@@ -36,6 +36,7 @@
 | GET | /api/v1/exports/{id} | export-controller | detail_2 |
 | GET | /api/v1/exports/{id}/download | export-controller | download |
 | GET | /api/v1/health | health-controller | health |
+| GET | /api/v1/health/ready | health-controller | ready |
 | PATCH | /api/v1/interviews/{id} | interview-controller | update_4 |
 | GET | /api/v1/jobs | job-controller | list |
 | POST | /api/v1/jobs | job-controller | create_1 |

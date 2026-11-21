@@ -9,6 +9,7 @@ import com.offerdesk.module.user.account.mapper.ConsentMapper;
 import com.offerdesk.module.user.notification.domain.vo.NotificationConsentVO;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,7 +42,12 @@ public class ConsentServiceImpl implements ConsentService {
         int quota = granted ? Math.min(currentQuota + 1, MAX_QUOTA) : 0;
 
         if (existing == null) {
-            consentMapper.insert(userId, templateId, status, quota, authorizedAt);
+            try {
+                consentMapper.insert(userId, templateId, status, quota, authorizedAt);
+            } catch (DuplicateKeyException ex) {
+                // 并发首次上报：另一个请求已插入，按更新处理即可。
+                consentMapper.update(userId, templateId, status, quota, authorizedAt);
+            }
         } else {
             consentMapper.update(userId, templateId, status, quota, authorizedAt);
         }

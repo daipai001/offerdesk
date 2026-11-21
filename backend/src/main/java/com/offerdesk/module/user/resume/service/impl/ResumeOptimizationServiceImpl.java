@@ -312,9 +312,9 @@ public class ResumeOptimizationServiceImpl implements ResumeOptimizationService 
                     .atZone(UserTime.ZONE).withZoneSameInstant(ZoneOffset.UTC).toString());
             applied++;
         }
-        if (overwriteTarget != null && applied != selected.size()) {
+        if (applied != selected.size()) {
             throw new BizException(ErrorCode.INVALID_PARAM,
-                    "当前版本与本次优化来源不一致，无法覆盖；请先切换到来源版本再操作");
+                    "部分优化建议的来源条目已变化，请重新生成优化建议后再应用");
         }
 
         boolean setDefault = Boolean.TRUE.equals(request.setDefault());

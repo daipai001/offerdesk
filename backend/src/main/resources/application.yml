@@ -10,6 +10,11 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 12MB
+  task:
+    scheduling:
+      pool:
+        size: ${SCHEDULER_POOL_SIZE:4}
+      thread-name-prefix: offerdesk-sched-
   datasource:
     url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/offerdesk?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false}
     username: ${DB_USERNAME:root}
@@ -163,8 +168,11 @@ management:
 
 springdoc:
   api-docs:
+    # 默认关闭，生产不暴露完整接口和权限码；本地联调/导出契约时设置 SPRINGDOC_ENABLED=true
+    enabled: ${SPRINGDOC_ENABLED:false}
     path: /v3/api-docs
   swagger-ui:
+    enabled: ${SPRINGDOC_UI_ENABLED:${SPRINGDOC_ENABLED:false}}
     path: /swagger-ui.html
 
 logging:

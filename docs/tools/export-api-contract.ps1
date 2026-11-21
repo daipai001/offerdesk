@@ -1,5 +1,6 @@
 ﻿# 导出当前接口契约快照（以运行的 SpringDoc 为准，用户端 + 管理端两个 group）。
-# 用法：powershell -File docs/tools/export-api-contract.ps1 [-BaseUrl http://localhost:8080]
+# 用法：先以 SPRINGDOC_ENABLED=true 启动后端（本地 profile 已默认开启），再执行：
+# powershell -File docs/tools/export-api-contract.ps1 [-BaseUrl http://localhost:8080]
 param(
     [string]$BaseUrl = 'http://localhost:8080',
     [string]$OutDir = ''

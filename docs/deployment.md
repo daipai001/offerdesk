@@ -66,9 +66,11 @@ gunzip -c /tmp/offerdesk.sql.gz | mysql -uroot -p offerdesk
 # gunzip -c /data/backups/offerdesk-YYYYMMDD-HHMMSS.sql.gz | mysql -uroot -p offerdesk
 ```
 
-备份密钥优先取 `BACKUP_ENCRYPTION_KEY`，未设置时回退到 `ADMIN_JWT_SECRET`；生产建议单独设置，轮换前先确认旧备份仍能解密。
+备份密钥优先取 `BACKUP_ENCRYPTION_KEY`，未设置时回退到 `ADMIN_JWT_SECRET`；生产建议单独设置，轮换前先确认旧备份仍能解密。生产还应使用专用备份账号（不要 root）并开启 MySQL TLS。
 
 后端启用 `server.forward-headers-strategy=native`，Nginx 只传真实 `$remote_addr`；不要改回 `$proxy_add_x_forwarded_for`，否则客户端可伪造 `X-Forwarded-For` 绕过登录限流。
+
+`/api/v1/health` 只表示进程存活；负载均衡/发布门禁应使用 `/api/v1/health/ready`，它会检查 MySQL 和 Redis。Swagger/OpenAPI 默认关闭，本地导出契约时设置 `SPRINGDOC_ENABLED=true`；生产不要开启。
 
 ### 手动启动
 
@@ -207,7 +209,7 @@ DEPLOY_ENABLED=true
 | `DEPLOY_ENV_FILE` | 否 | `/etc/offerdesk/backend.env` | 后端环境变量文件，迁移脚本从这里读 DB 配置 |
 | `DEPLOY_RUN_MIGRATIONS` | 否 | `true` | 是否在发布时自动执行迁移；`false` 可跳过 |
 | `DEPLOY_NGINX_SERVICE` | 否 | `nginx` | reload 的 Nginx 服务名 |
-| `DEPLOY_HEALTH_URL` | 否 | `https://admin.example.com/api/v1/health` | 部署后健康检查地址 |
+| `DEPLOY_HEALTH_URL` | 否 | `https://admin.example.com/api/v1/health/ready` | 部署后健康检查地址（校验 MySQL/Redis） |
 | `VITE_API_BASE_URL` | 否 | `https://admin.example.com` | 管理端 API 地址；同域部署可留空，生产会走相对地址 |
 
 `DEPLOY_SSH_KEY` 只放 Secrets，不要写进仓库。
@@ -430,6 +432,7 @@ sudo systemctl reload nginx
 - `2026-11-10-drop-physical-foreign-keys.sql` 会删除所有物理外键，保留字段和索引；发布后执行 `docs/sql/check-orphans.sql`，所有查询应返回 0 行。新库通过 `init-db.sh` / `init-db.ps1` 创建后也会自动校验外键数量必须为 0。
 - `2026-11-19-purge-user-missing-tables.sql` 重建 `purge_user`，补齐物理外键删除后遗漏的画像、AI 分析、职业事件、能力证据、岗位能力抽取等表；已有库升级时必须执行，否则注销后这些表会留下孤儿数据。
 - `2026-11-19-file-cleanup-tasks.sql` 新增注销文件清理 outbox；已有库升级时也必须执行，否则注销会在文件删除失败时留下无法追踪的简历/导出/头像。
+- `2026-11-21-match-report-version.sql` 给匹配报告增加 `version` 乐观锁；已有库升级时必须执行，否则人工改判接口会因缺少列失败。
 
 ## 七、本地验证
 

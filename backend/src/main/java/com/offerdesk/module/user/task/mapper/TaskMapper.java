@@ -153,6 +153,11 @@ public interface TaskMapper {
             + "WHERE user_id = #{userId} AND task_type = #{taskType} AND status = 'PENDING'")
     int cancelPendingByType(@Param("userId") long userId, @Param("taskType") String taskType);
 
+    /** 删除岗位时取消该岗位所有未完成待办，避免任务中心继续展示已删除岗位。 */
+    @Update("UPDATE follow_up_tasks SET status = 'CANCELED', updated_at = CURRENT_TIMESTAMP(3) "
+            + "WHERE user_id = #{userId} AND job_id = #{jobId} AND status = 'PENDING'")
+    int cancelPendingByJob(@Param("userId") long userId, @Param("jobId") long jobId);
+
     /** 写完一条复盘后只完成最近的一条 REVIEW 任务，避免把同投递下多轮复盘全部标完成。 */
     @Update("UPDATE follow_up_tasks SET status = 'DONE', done_at = #{doneAt}, "
             + "updated_at = CURRENT_TIMESTAMP(3) WHERE user_id = #{userId} "

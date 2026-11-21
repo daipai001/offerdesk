@@ -66,6 +66,9 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     private final MfaSecretCipher mfaSecretCipher;
     private final StringRedisTemplate redis;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    /** 账号不存在时也执行一次 BCrypt，避免通过响应时间枚举管理员邮箱。 */
+    private static final String DUMMY_PASSWORD_HASH = new BCryptPasswordEncoder()
+            .encode("offerdesk-dummy-password-for-timing");
 
     private static final Logger log = LoggerFactory.getLogger(AdminAuthService.class);
 
@@ -91,20 +94,23 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     public AdminLoginResult login(String email, String password, String ip) {
         AdminUserEntity admin = adminUserMapper.findByEmail(email);
         if (admin == null || admin.passwordHash == null) {
+            // 不存在账号也跑一次 BCrypt，避免响应时间差被用来枚举邮箱。
+            passwordEncoder.matches(password == null ? "" : password, DUMMY_PASSWORD_HASH);
             auditAuth(null, "ADMIN_LOGIN", "FAILED", email, "ACCOUNT_NOT_FOUND", ip);
             throw new BizException(ErrorCode.UNAUTHORIZED, CREDENTIAL_MESSAGE);
         }
+        boolean passwordMatches = passwordEncoder.matches(password == null ? "" : password, admin.passwordHash);
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         if (!"ACTIVE".equals(admin.status)) {
             // 未通过口令校验前不回显账号状态，避免枚举；具体原因只写进审计
             auditAuth(admin.id, "ADMIN_LOGIN", "FAILED", email, "ACCOUNT_DISABLED", ip);
             throw new BizException(ErrorCode.UNAUTHORIZED, CREDENTIAL_MESSAGE);
         }
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         if (admin.lockedUntil != null && admin.lockedUntil.isAfter(now)) {
             auditAuth(admin.id, "ADMIN_LOGIN", "FAILED", email, "ACCOUNT_LOCKED", ip);
             throw new BizException(ErrorCode.UNAUTHORIZED, CREDENTIAL_MESSAGE);
         }
-        if (!passwordEncoder.matches(password, admin.passwordHash)) {
+        if (!passwordMatches) {
             adminUserMapper.markLoginFailure(admin.id, MAX_FAILED_ATTEMPTS, now.plus(LOCK_DURATION));
             auditAuth(admin.id, "ADMIN_LOGIN", "FAILED", email, "BAD_PASSWORD", ip);
             throw new BizException(ErrorCode.UNAUTHORIZED, CREDENTIAL_MESSAGE);

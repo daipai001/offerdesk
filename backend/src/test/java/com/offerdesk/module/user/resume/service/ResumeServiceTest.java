@@ -159,6 +159,7 @@ class ResumeServiceTest {
             return 1;
         });
         when(resumeMapper.markVersionDefault(9L, 1L, 50L)).thenReturn(1);
+        when(resumeMapper.markCurrentResume(9L, 1L)).thenReturn(1);
         when(resumeMapper.findVersion(9L, 50L)).thenReturn(target);
 
         ResumeVersionVO result = resumeService.switchVersion(50L);
@@ -171,6 +172,8 @@ class ResumeServiceTest {
         verify(resumeMapper, times(2)).insertItem(any());
         verify(resumeMapper).clearDefault(9L, 1L);
         verify(resumeMapper).markVersionDefault(9L, 1L, 50L);
+        verify(resumeMapper).clearCurrentResume(9L);
+        verify(resumeMapper).markCurrentResume(9L, 1L);
     }
 
     @Test

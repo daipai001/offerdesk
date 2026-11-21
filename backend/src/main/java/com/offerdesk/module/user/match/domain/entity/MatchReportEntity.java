@@ -28,6 +28,7 @@ public class MatchReportEntity {
     public String engine;
     public String engineVersion;
     public String reviewStatus;
+    public Integer version;
     public LocalDateTime createdAt;
 
     /** 报告所属简历的展示信息；历史报告在简历软删后仍保留名称。 */

@@ -41,8 +41,8 @@ public interface ResumeImportMapper {
 
     /** 找出已过期但仍保留原文文件/解析快照的简历导入记录。 */
     @Select("SELECT id, user_id, storage_key, expires_at FROM resume_imports "
-            + "WHERE expires_at IS NOT NULL AND expires_at <= #{now} AND status <> 'EXPIRED' "
-            + "ORDER BY id LIMIT #{limit}")
+            + "WHERE expires_at IS NOT NULL AND expires_at <= #{now} "
+            + "AND status NOT IN ('CONFIRMED', 'EXPIRED') ORDER BY id LIMIT #{limit}")
     List<ResumeImportEntity> listExpired(@Param("now") LocalDateTime now, @Param("limit") int limit);
 
     @Update("UPDATE resume_imports SET status = 'EXPIRED', parsed_snapshot = NULL, raw_text_key = NULL, "

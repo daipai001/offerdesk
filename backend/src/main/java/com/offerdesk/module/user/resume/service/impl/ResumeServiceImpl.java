@@ -494,6 +494,11 @@ public class ResumeServiceImpl implements ResumeService {
             if (resumeMapper.markVersionDefault(userId, target.resumeId, versionId) == 0) {
                 throw new BizException(ErrorCode.NOT_FOUND);
             }
+            // 切换版本时同步切换「当前简历」，否则能力和匹配仍会读另一份简历。
+            resumeMapper.clearCurrentResume(userId);
+            if (resumeMapper.markCurrentResume(userId, target.resumeId) == 0) {
+                throw new BizException(ErrorCode.NOT_FOUND);
+            }
             resumeMapper.touchResume(userId, target.resumeId);
         }
         return toVersionVO(resumeMapper.findVersion(userId, versionId));

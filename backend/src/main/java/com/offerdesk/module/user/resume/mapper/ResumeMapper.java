@@ -141,7 +141,7 @@ public interface ResumeMapper {
     @Select("SELECT rv.id AS versionId, rv.resume_id AS resumeId, rv.name AS versionName, "
             + "r.name AS resumeName, r.deleted_at AS resumeDeletedAt "
             + "FROM resume_versions rv JOIN resumes r ON r.id = rv.resume_id AND r.user_id = rv.user_id "
-            + "WHERE rv.id = #{id} AND rv.user_id = #{userId} LIMIT 1")
+            + "WHERE rv.id = #{id} AND rv.user_id = #{userId} AND rv.archived_at IS NULL LIMIT 1")
     ResumeVersionContext findVersionContext(@Param("userId") long userId, @Param("id") long id);
 
     @Select("SELECT " + VERSION_COLUMNS + "FROM resume_versions WHERE user_id = #{userId} "

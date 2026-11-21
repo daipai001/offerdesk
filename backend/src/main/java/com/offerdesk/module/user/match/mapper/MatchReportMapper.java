@@ -20,7 +20,7 @@ public interface MatchReportMapper {
     String COLUMNS = "r.id, r.user_id, r.job_id, r.resume_version_id, r.score, r.raw_score, r.capped, "
             + "r.cap_score, r.cap_reason, r.coverage_weighted, r.coverage_total, r.coverage_ratio, "
             + "r.gate_score, r.items, r.gaps, r.input_snapshot, r.engine, r.engine_version, r.review_status, "
-            + "r.created_at, rv.resume_id AS resume_id, rv.name AS resume_version_name, "
+            + "r.version, r.created_at, rv.resume_id AS resume_id, rv.name AS resume_version_name, "
             + "rs.name AS resume_name, rs.deleted_at AS resume_deleted_at ";
 
     String FROM = "FROM match_reports r "
@@ -57,7 +57,7 @@ public interface MatchReportMapper {
     /** 用户人工修正要求判定后，更新条目、缺口和重新计算出的分数。 */
     @Update("UPDATE match_reports SET items = #{items}, gaps = #{gaps}, score = #{score}, "
             + "raw_score = #{rawScore}, capped = #{capped}, coverage_weighted = #{coverageWeighted}, "
-            + "coverage_total = #{coverageTotal}, coverage_ratio = #{coverageRatio} "
-            + "WHERE id = #{id} AND user_id = #{userId}")
+            + "coverage_total = #{coverageTotal}, coverage_ratio = #{coverageRatio}, "
+            + "version = version + 1 WHERE id = #{id} AND user_id = #{userId} AND version = #{version}")
     int updateManualJudgement(MatchReportEntity report);
 }

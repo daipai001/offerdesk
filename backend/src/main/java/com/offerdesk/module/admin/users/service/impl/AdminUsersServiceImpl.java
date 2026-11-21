@@ -33,6 +33,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,6 +61,7 @@ import com.offerdesk.module.admin.auth.security.AdminPermissions;
 @Service
 public class AdminUsersServiceImpl implements AdminUsersService {
 
+    private static final Logger log = LoggerFactory.getLogger(AdminUsersServiceImpl.class);
     private static final int RECENT_AUDIT_LIMIT = 5;
     private static final int RECENT_REQUEST_LIMIT = 10;
     private static final Duration COOLING_DURATION = Duration.ofDays(7);
@@ -217,10 +220,21 @@ public class AdminUsersServiceImpl implements AdminUsersService {
 
         adminAuditService.log(userId, "USER_EXPORT_CREATE", "EXPORT", ticket.id, "SUCCESS",
                 Map.of("format", formatFiltered), ip);
-        // 工单提交后再投递，避免消费线程读不到未提交的任务
+        // 工单提交后再投递，避免消费线程读不到未提交的任务；投递失败要回写 FAILED，
+        // 否则线程池拒绝/事件异常会让工单永久停在 RUNNING。
         long ticketId = ticket.id;
-        AfterCommit.run(() -> eventPublisher.publishEvent(
-                new ExportRequestedEvent(userId, ticketId, "ALL", formatFiltered)));
+        AfterCommit.run(() -> {
+            try {
+                eventPublisher.publishEvent(new ExportRequestedEvent(userId, ticketId, "ALL", formatFiltered));
+            } catch (RuntimeException ex) {
+                log.error("admin export {} dispatch failed", ticketId, ex);
+                try {
+                    adminDataRequestMapper.markExportDispatchFailed(ticketId, "DISPATCH_FAILED");
+                } catch (RuntimeException markEx) {
+                    log.error("admin export {} mark dispatch failed error", ticketId, markEx);
+                }
+            }
+        });
         return ExportRequestVO.of(adminDataRequestMapper.findExportById(ticketId));
     }
 

@@ -31,7 +31,7 @@ public interface AdminDataRequestMapper {
     int insertExport(ExportRowEntity row);
 
     String EXPORT_SELECT = "SELECT e.id, e.user_id, u.nickname AS user_name, e.scope, e.format, e.status, "
-            + "e.error_type, a.email AS requested_by_admin, e.created_at, e.expires_at, e.delivered_at "
+            + "e.error_type, e.file_key, a.email AS requested_by_admin, e.created_at, e.expires_at, e.delivered_at "
             + "FROM exports e "
             + "LEFT JOIN users u ON u.id = e.user_id "
             + "LEFT JOIN admin_users a ON a.id = e.requested_by_admin_id ";

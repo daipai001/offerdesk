@@ -48,10 +48,11 @@ public interface ReminderMapper {
             + "WHERE u.status = 'ACTIVE' AND u.deleted_at IS NULL ORDER BY u.id")
     List<ReminderSettingsEntity> listActiveUserSettings();
 
-    /** 截止时间落在提醒窗口内的岗位：只提醒仍处于暂存岗、且没有进行中投递的岗位。 */
+    /** 截止时间落在提醒窗口内、或最近 30 天内已过截止的岗位：停机跨过截止时间后仍能补提醒。 */
     @Select("SELECT id AS job_id, deadline AS plan_deadline FROM jobs "
             + "WHERE user_id = #{userId} AND deleted_at IS NULL AND decision = 'STASHED' "
-            + "AND deadline IS NOT NULL AND deadline > #{now} AND deadline <= #{until} "
+            + "AND deadline IS NOT NULL AND deadline > DATE_SUB(#{now}, INTERVAL 30 DAY) "
+            + "AND deadline <= #{until} "
             + "AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.user_id = jobs.user_id "
             + "AND a.job_id = jobs.id AND a.current_status NOT IN ('WITHDRAWN','REJECTED','DECLINED','ACCEPTED')) "
             + "ORDER BY deadline, id")

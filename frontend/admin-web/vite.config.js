@@ -13,6 +13,17 @@ export default defineConfig({
     port: 5173,
     strictPort: true
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // 把稳定依赖拆出来，避免业务页面变动导致整包缓存失效。
+        manualChunks: {
+          vue: ['vue', 'vue-router'],
+          element: ['element-plus', '@element-plus/icons-vue']
+        }
+      }
+    }
+  },
   test: {
     environment: 'jsdom',
     globals: true,

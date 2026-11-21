@@ -18,7 +18,7 @@ com.offerdesk
 │  ├─ settings/                  system_settings 读取（service/mapper/domain）
 │  ├─ storage/                   本地 / OSS 文件存储
 │  ├─ util/                      UserTime / AdminTime / Strings / AfterCommit
-│  └─ web/                       请求上下文、健康检查
+│  └─ web/                       请求上下文、健康检查（liveness/readiness）、安全响应头
 ├─ config/                       应用级配置（OpenAPI、CORS）
 └─ module/
    ├─ user/                      小程序用户端

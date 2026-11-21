@@ -16,6 +16,7 @@ public class ExportRowEntity {
     public String format;
     public String status;
     public String errorType;
+    public String fileKey;
     public String requestedByAdmin;
     public Long requestedByAdminId;
     public LocalDateTime createdAt;

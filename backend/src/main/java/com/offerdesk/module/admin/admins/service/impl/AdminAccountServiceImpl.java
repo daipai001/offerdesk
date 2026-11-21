@@ -15,6 +15,7 @@ import com.offerdesk.module.admin.admins.domain.vo.RoleListVO;
 import com.offerdesk.module.admin.admins.domain.vo.RoleVO;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -349,6 +350,10 @@ public class AdminAccountServiceImpl implements AdminAccountService {
                 || password.length() < MIN_PASSWORD_LENGTH || password.length() > MAX_PASSWORD_LENGTH) {
             throw new BizException(ErrorCode.INVALID_PARAM,
                     "password 长度必须在 " + MIN_PASSWORD_LENGTH + " 到 " + MAX_PASSWORD_LENGTH + " 之间");
+        }
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            // BCrypt 只处理前 72 字节；中文密码必须按 UTF-8 字节数限制，否则会被静默截断。
+            throw new BizException(ErrorCode.INVALID_PARAM, "password UTF-8 长度不能超过 72 字节");
         }
         if (!password.equals(password.strip())) {
             throw new BizException(ErrorCode.INVALID_PARAM, "password 首尾不能有空白字符");
