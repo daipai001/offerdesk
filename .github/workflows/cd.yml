@@ -58,11 +58,13 @@ jobs:
           cp deploy/remote-deploy-backend.sh deploy/remote-deploy-admin.sh release/
 
       - uses: actions/upload-artifact@v4
+        # 只在真正部署时上传 release；未配置部署时不要占用 artifact 配额。
+        if: vars.DEPLOY_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
         with:
           name: release
           path: release/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
 
   deployment-gate:
     name: Deployment configuration

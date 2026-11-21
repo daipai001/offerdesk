@@ -30,14 +30,6 @@ jobs:
           cache: maven
       - name: Run Maven tests
         run: mvn -B test
-      - name: Package backend jar
-        run: mvn -B -DskipTests package
-      - uses: actions/upload-artifact@v4
-        with:
-          name: backend-jar
-          path: backend/target/offerdesk-backend-*.jar
-          if-no-files-found: error
-          retention-days: 7
 
   admin-build:
     name: Admin build
@@ -60,12 +52,6 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: admin-dist
-          path: frontend/admin-web/dist
-          if-no-files-found: error
-          retention-days: 7
 
   db-init:
     name: Database init smoke
