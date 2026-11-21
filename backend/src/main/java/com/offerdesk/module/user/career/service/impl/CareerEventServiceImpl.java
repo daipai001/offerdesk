@@ -11,6 +11,7 @@ import com.offerdesk.module.user.job.domain.entity.JobEntity;
 import com.offerdesk.module.user.career.mapper.CareerEventMapper;
 import com.offerdesk.module.user.career.mapper.CareerMarketMapper;
 import com.offerdesk.module.user.job.mapper.JobMapper;
+import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -84,5 +85,9 @@ public class CareerEventServiceImpl implements CareerEventService {
             entity.source = entity.source.substring(0, 16);
         }
         careerEventMapper.insert(entity);
+    }
+
+    public int purgeOlderThan(LocalDateTime cutoff, int batchSize) {
+        return careerEventMapper.deleteOlderThan(cutoff, batchSize);
     }
 }

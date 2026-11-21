@@ -66,7 +66,7 @@ gunzip -c /tmp/offerdesk.sql.gz | mysql -uroot -p offerdesk
 # gunzip -c /data/backups/offerdesk-YYYYMMDD-HHMMSS.sql.gz | mysql -uroot -p offerdesk
 ```
 
-备份密钥优先取 `BACKUP_ENCRYPTION_KEY`，未设置时回退到 `ADMIN_JWT_SECRET`；生产建议单独设置，轮换前先确认旧备份仍能解密。生产还应使用专用备份账号（不要 root）并开启 MySQL TLS。
+备份密钥优先取 `BACKUP_ENCRYPTION_KEY`，未设置时回退到 `ADMIN_JWT_SECRET`；生产建议单独设置，轮换前先确认旧备份仍能解密。生产还应使用专用备份账号（不要 root）并开启 MySQL TLS，账号授权示例见 `docs/sql/create-backup-user.example.sql`；创建后设置 `DB_BACKUP_USER` / `DB_BACKUP_PASSWORD`，TLS 可用时设 `DB_BACKUP_DISABLE_SSL=false`。
 
 后端启用 `server.forward-headers-strategy=native`，Nginx 只传真实 `$remote_addr`；不要改回 `$proxy_add_x_forwarded_for`，否则客户端可伪造 `X-Forwarded-For` 绕过登录限流。
 
@@ -433,6 +433,7 @@ sudo systemctl reload nginx
 - `2026-11-19-purge-user-missing-tables.sql` 重建 `purge_user`，补齐物理外键删除后遗漏的画像、AI 分析、职业事件、能力证据、岗位能力抽取等表；已有库升级时必须执行，否则注销后这些表会留下孤儿数据。
 - `2026-11-19-file-cleanup-tasks.sql` 新增注销文件清理 outbox；已有库升级时也必须执行，否则注销会在文件删除失败时留下无法追踪的简历/导出/头像。
 - `2026-11-21-match-report-version.sql` 给匹配报告增加 `version` 乐观锁；已有库升级时必须执行，否则人工改判接口会因缺少列失败。
+- `2026-11-21-performance-indexes.sql` 补高频查询索引；迁移会按索引名判断，重复执行不会报错，但大表首次加索引仍建议在低峰期执行。
 
 ## 七、本地验证
 

@@ -3,7 +3,7 @@ package com.offerdesk.module.admin.settings.service;
 import com.offerdesk.module.admin.audit.mapper.AdminAuditMapper;
 import com.offerdesk.module.admin.auth.mapper.AdminSessionMapper;
 import com.offerdesk.common.observability.mapper.AnalyzerLogMapper;
-import com.offerdesk.module.user.career.mapper.CareerEventMapper;
+import com.offerdesk.module.user.career.service.CareerEventService;
 import com.offerdesk.common.settings.service.SystemSettingsService;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -37,7 +37,7 @@ class RetentionSchedulerTest {
     @Mock
     private AdminSessionMapper adminSessionMapper;
     @Mock
-    private CareerEventMapper careerEventMapper;
+    private CareerEventService careerEventService;
     @Mock
     private SystemSettingsService systemSettingsService;
     @Mock
@@ -48,14 +48,14 @@ class RetentionSchedulerTest {
     @BeforeEach
     void setUp() {
         scheduler = new RetentionScheduler(adminAuditMapper, analyzerLogMapper, adminSessionMapper,
-                careerEventMapper, systemSettingsService, databaseBackupService);
+                careerEventService, systemSettingsService, databaseBackupService);
     }
 
     @Test
     void switchOffSkipsWholeRound() {
         when(systemSettingsService.purgeJobEnabled()).thenReturn(false);
         scheduler.purgeExpiredLogs();
-        verifyNoInteractions(adminAuditMapper, analyzerLogMapper, adminSessionMapper, careerEventMapper);
+        verifyNoInteractions(adminAuditMapper, analyzerLogMapper, adminSessionMapper, careerEventService);
     }
 
     @Test
@@ -66,6 +66,7 @@ class RetentionSchedulerTest {
         when(adminAuditMapper.deleteOlderThan(any(LocalDateTime.class), eq(BATCH_SIZE))).thenReturn(0);
         when(analyzerLogMapper.deleteOlderThan(any(LocalDateTime.class), eq(BATCH_SIZE))).thenReturn(0);
         when(adminSessionMapper.deleteExpired(any(LocalDateTime.class))).thenReturn(0);
+        when(careerEventService.purgeOlderThan(any(LocalDateTime.class), eq(BATCH_SIZE))).thenReturn(0);
 
         scheduler.purgeExpiredLogs();
 
@@ -74,7 +75,7 @@ class RetentionSchedulerTest {
         ArgumentCaptor<LocalDateTime> analyzerBefore = ArgumentCaptor.forClass(LocalDateTime.class);
         verify(analyzerLogMapper).deleteOlderThan(analyzerBefore.capture(), eq(BATCH_SIZE));
         ArgumentCaptor<LocalDateTime> careerBefore = ArgumentCaptor.forClass(LocalDateTime.class);
-        verify(careerEventMapper).deleteOlderThan(careerBefore.capture(), eq(BATCH_SIZE));
+        verify(careerEventService).purgeOlderThan(careerBefore.capture(), eq(BATCH_SIZE));
 
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         assertTrue(Math.abs(java.time.Duration.between(auditBefore.getValue(), now.minusDays(90)).getSeconds()) < 60);

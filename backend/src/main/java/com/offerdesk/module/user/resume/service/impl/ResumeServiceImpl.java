@@ -617,8 +617,16 @@ public class ResumeServiceImpl implements ResumeService {
     }
 
     private List<ResumeSummaryVO> listResumeVOs(long userId) {
-        return resumeMapper.listResumes(userId).stream()
-                .map(resume -> toResumeVO(resume, resumeMapper.listItems(userId, resume.id).size()))
+        return resumeMapper.listResumeSummaries(userId).stream()
+                .map(row -> new ResumeSummaryVO(
+                        Long.toString(row.id),
+                        row.name,
+                        Boolean.TRUE.equals(row.isCurrent),
+                        row.itemCount == null ? 0 : row.itemCount,
+                        row.defaultVersionId == null ? null : Long.toString(row.defaultVersionId),
+                        row.defaultVersionName,
+                        row.versionCount == null ? 0 : row.versionCount,
+                        UserTime.toOffset(row.updatedAt)))
                 .toList();
     }
 

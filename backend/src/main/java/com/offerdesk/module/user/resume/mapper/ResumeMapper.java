@@ -2,6 +2,7 @@ package com.offerdesk.module.user.resume.mapper;
 
 import com.offerdesk.module.user.resume.domain.entity.ResumeEntity;
 import com.offerdesk.module.user.resume.domain.entity.ResumeItemEntity;
+import com.offerdesk.module.user.resume.domain.entity.ResumeSummaryRow;
 import com.offerdesk.module.user.resume.domain.entity.ResumeVersionContext;
 import com.offerdesk.module.user.resume.domain.entity.ResumeVersionEntity;
 import java.util.List;
@@ -38,6 +39,20 @@ public interface ResumeMapper {
     @Select("SELECT " + RESUME_COLUMNS + "FROM resumes WHERE user_id = #{userId} AND deleted_at IS NULL "
             + "ORDER BY is_current DESC, id")
     List<ResumeEntity> listResumes(@Param("userId") long userId);
+
+    /** 简历列表聚合查询：默认版本、版本数、条目数一次带出。 */
+    @Select("SELECT r.id, r.name, r.is_current, "
+            + "(SELECT COUNT(*) FROM resume_items ri WHERE ri.user_id = r.user_id "
+            + "AND ri.resume_id = r.id AND ri.deleted_at IS NULL) AS item_count, "
+            + "(SELECT rv.id FROM resume_versions rv WHERE rv.user_id = r.user_id "
+            + "AND rv.resume_id = r.id AND rv.is_default = 1 AND rv.archived_at IS NULL LIMIT 1) AS default_version_id, "
+            + "(SELECT rv.name FROM resume_versions rv WHERE rv.user_id = r.user_id "
+            + "AND rv.resume_id = r.id AND rv.is_default = 1 AND rv.archived_at IS NULL LIMIT 1) AS default_version_name, "
+            + "(SELECT COUNT(*) FROM resume_versions rv WHERE rv.user_id = r.user_id "
+            + "AND rv.resume_id = r.id AND rv.archived_at IS NULL) AS version_count, r.updated_at "
+            + "FROM resumes r WHERE r.user_id = #{userId} AND r.deleted_at IS NULL "
+            + "ORDER BY r.is_current DESC, r.id")
+    List<ResumeSummaryRow> listResumeSummaries(@Param("userId") long userId);
 
     @Select("SELECT COUNT(*) FROM resumes WHERE user_id = #{userId} AND deleted_at IS NULL")
     int countResumes(@Param("userId") long userId);

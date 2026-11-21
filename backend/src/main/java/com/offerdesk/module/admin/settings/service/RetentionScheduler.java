@@ -3,7 +3,7 @@ package com.offerdesk.module.admin.settings.service;
 import com.offerdesk.module.admin.audit.mapper.AdminAuditMapper;
 import com.offerdesk.module.admin.auth.mapper.AdminSessionMapper;
 import com.offerdesk.common.observability.mapper.AnalyzerLogMapper;
-import com.offerdesk.module.user.career.mapper.CareerEventMapper;
+import com.offerdesk.module.user.career.service.CareerEventService;
 import com.offerdesk.common.settings.service.SystemSettingsService;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -36,17 +36,17 @@ public class RetentionScheduler {
     private final AdminAuditMapper adminAuditMapper;
     private final AnalyzerLogMapper analyzerLogMapper;
     private final AdminSessionMapper adminSessionMapper;
-    private final CareerEventMapper careerEventMapper;
+    private final CareerEventService careerEventService;
     private final SystemSettingsService systemSettingsService;
     private final DatabaseBackupService databaseBackupService;
 
     public RetentionScheduler(AdminAuditMapper adminAuditMapper, AnalyzerLogMapper analyzerLogMapper,
-            AdminSessionMapper adminSessionMapper, CareerEventMapper careerEventMapper,
+            AdminSessionMapper adminSessionMapper, CareerEventService careerEventService,
             SystemSettingsService systemSettingsService, DatabaseBackupService databaseBackupService) {
         this.adminAuditMapper = adminAuditMapper;
         this.analyzerLogMapper = analyzerLogMapper;
         this.adminSessionMapper = adminSessionMapper;
-        this.careerEventMapper = careerEventMapper;
+        this.careerEventService = careerEventService;
         this.systemSettingsService = systemSettingsService;
         this.databaseBackupService = databaseBackupService;
     }
@@ -64,7 +64,7 @@ public class RetentionScheduler {
                     now.minusDays(systemSettingsService.auditRetentionDays()), BATCH_SIZE));
             int analyzers = deleteInBatches(() -> analyzerLogMapper.deleteOlderThan(
                     now.minusDays(systemSettingsService.analyzerRetentionDays()), BATCH_SIZE));
-            int careerEvents = deleteInBatches(() -> careerEventMapper.deleteOlderThan(
+            int careerEvents = deleteInBatches(() -> careerEventService.purgeOlderThan(
                     now.minusDays(CAREER_EVENT_RETENTION_DAYS), BATCH_SIZE));
             // 会话行不参与「保留天数」配置：过期一天后直接清掉，避免表无限增长
             int sessions = adminSessionMapper.deleteExpired(now.minusDays(1));
