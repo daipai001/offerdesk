@@ -54,6 +54,12 @@ public class ReminderEngine {
         return created;
     }
 
+    /** 单个用户刷新提醒，岗位从撤回改回已投等状态变化后立即补任务。 */
+    public int runForUser(long userId) {
+        ReminderSettingsEntity settings = reminderMapper.findActiveUserSettings(userId);
+        return settings == null ? 0 : runUser(settings, LocalDateTime.now(ZoneOffset.UTC));
+    }
+
     private int runUser(ReminderSettingsEntity settings, LocalDateTime now) {
         if (settings.userId == null) {
             return 0;

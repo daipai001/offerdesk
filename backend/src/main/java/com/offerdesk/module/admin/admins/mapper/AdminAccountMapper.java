@@ -58,6 +58,12 @@ public interface AdminAccountMapper {
     /**
      * 除指定账号外仍有多少个 ACTIVE 的 OPS_ADMIN —— 「系统必须保留至少一个」的护栏依据。
      */
+    @Select("SELECT a.id FROM admin_users a "
+            + "JOIN admin_user_roles ur ON ur.admin_id = a.id "
+            + "JOIN admin_roles r ON r.id = ur.role_id "
+            + "WHERE r.code = 'OPS_ADMIN' AND a.status = 'ACTIVE' AND a.deleted_at IS NULL FOR UPDATE")
+    List<Long> lockActiveOpsAdmins();
+
     @Select("SELECT COUNT(*) FROM admin_users a "
             + "JOIN admin_user_roles ur ON ur.admin_id = a.id "
             + "JOIN admin_roles r ON r.id = ur.role_id "

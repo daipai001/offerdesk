@@ -59,6 +59,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.offerdesk.module.user.task.service.ReminderService;
 import com.offerdesk.module.user.task.service.TaskService;
 import com.offerdesk.common.util.UserTime;
+import com.offerdesk.common.util.AfterCommit;
 import com.offerdesk.common.util.Strings;
 import com.offerdesk.common.paging.PageSupport;
 /**
@@ -482,6 +483,8 @@ public class ApplicationServiceImpl implements ApplicationService {
             }
             appendEvent(userId, applicationId, "STATUS_CHANGE",
                     "WITHDRAWN", "APPLIED", "USER", Strings.blankToNull(note), occurredAt);
+            // 撤回时已取消 SILENT_7D；改回已投后立即按当前规则补回提醒。
+            AfterCommit.run(() -> reminderService.refreshForUser(userId));
             return true;
         }
         if (!WITHDRAWABLE.contains(application.currentStatus)) {

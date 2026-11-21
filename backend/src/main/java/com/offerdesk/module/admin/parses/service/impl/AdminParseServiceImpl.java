@@ -11,6 +11,7 @@ import com.offerdesk.module.admin.parses.domain.vo.ParseTaskVO;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.paging.CursorCodec;
+import com.offerdesk.module.user.account.service.DesensitizeService;
 import com.offerdesk.module.user.job.service.JobService;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -53,13 +54,16 @@ public class AdminParseServiceImpl implements AdminParseService {
     private final JobService jobService;
     private final AdminAuditService adminAuditService;
     private final StringRedisTemplate redis;
+    private final DesensitizeService desensitizeService;
 
     public AdminParseServiceImpl(AdminParseMapper adminParseMapper, JobService jobService,
-            AdminAuditService adminAuditService, StringRedisTemplate redis) {
+            AdminAuditService adminAuditService, StringRedisTemplate redis,
+            DesensitizeService desensitizeService) {
         this.adminParseMapper = adminParseMapper;
         this.jobService = jobService;
         this.adminAuditService = adminAuditService;
         this.redis = redis;
+        this.desensitizeService = desensitizeService;
     }
 
     /** 解析任务列表：q/用户 ID/状态/引擎筛选 + created_at 倒序游标分页。 */
@@ -94,7 +98,9 @@ public class AdminParseServiceImpl implements AdminParseService {
 
     /** 解析任务详情：附带解析任务 ID、脱敏摘要与 request_id，用于排查问题。 */
     public ParseTaskDetailVO detail(long id) {
-        return ParseTaskDetailVO.of(requireLog(id));
+        ParseLogRowEntity row = requireLog(id);
+        String excerpt = ParseTaskDetailVO.excerpt(desensitizeService.mask(row.jdExcerpt));
+        return ParseTaskDetailVO.of(row, excerpt);
     }
 
     /** 重试：只有失败/超时的解析可以重试，重新走一次同样的引擎。 */

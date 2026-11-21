@@ -33,6 +33,21 @@ public interface ReminderMapper {
             + "WHERE user_id = #{userId}")
     int update(ReminderSettingsEntity settings);
 
+    /** 单个正常用户的有效提醒规则；没有设置行时按 PRD 默认值补足。 */
+    @Select("SELECT u.id AS user_id, "
+            + "COALESCE(s.deadline_hours, 48) AS deadline_hours, "
+            + "COALESCE(s.silent_days, 7) AS silent_days, "
+            + "COALESCE(s.no_response_days, 21) AS no_response_days, "
+            + "COALESCE(s.thanks_hours, 2) AS thanks_hours, "
+            + "COALESCE(s.review_hour, 9) AS review_hour, "
+            + "COALESCE(s.daily_limit, 2) AS daily_limit, "
+            + "COALESCE(s.quiet_start, 22) AS quiet_start, "
+            + "COALESCE(s.quiet_end, 8) AS quiet_end, "
+            + "COALESCE(s.wechat_enabled, 1) AS wechat_enabled "
+            + "FROM users u LEFT JOIN reminder_settings s ON s.user_id = u.id "
+            + "WHERE u.id = #{userId} AND u.status = 'ACTIVE' AND u.deleted_at IS NULL")
+    ReminderSettingsEntity findActiveUserSettings(@Param("userId") long userId);
+
     /** 所有正常用户的有效提醒规则；没有设置行的用户按 PRD 默认值补足。 */
     @Select("SELECT u.id AS user_id, "
             + "COALESCE(s.deadline_hours, 48) AS deadline_hours, "

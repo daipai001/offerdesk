@@ -31,6 +31,10 @@ public record ParseTaskDetailVO(
     private static final int EXCERPT_LIMIT = 120;
 
     public static ParseTaskDetailVO of(ParseLogRowEntity row) {
+        return of(row, excerpt(row.jdExcerpt));
+    }
+
+    public static ParseTaskDetailVO of(ParseLogRowEntity row, String redactedExcerpt) {
         ParseTaskVO summary = ParseTaskVO.of(row);
         return new ParseTaskDetailVO(
                 summary.id(),
@@ -47,12 +51,12 @@ public record ParseTaskDetailVO(
                 summary.retryCount(),
                 summary.createdAt(),
                 row.parseTaskId,
-                excerpt(row.jdExcerpt),
+                redactedExcerpt == null ? "" : redactedExcerpt,
                 row.requestId);
     }
 
     /** 折叠换行与连续空白，超长截断并加省略号。 */
-    static String excerpt(String raw) {
+    public static String excerpt(String raw) {
         if (raw == null || raw.isBlank()) {
             return "";
         }

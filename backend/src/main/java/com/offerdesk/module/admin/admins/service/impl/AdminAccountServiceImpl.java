@@ -122,6 +122,8 @@ public class AdminAccountServiceImpl implements AdminAccountService {
     @Transactional
     public AdminUserVO update(long id, AdminUpdateRequest request, String ip) {
         AdminContext.requirePermission(AdminPermissions.ADMIN_MANAGE);
+        // 先把当前 OPS_ADMIN 集合锁住，下面的“至少保留一个”检查才不会被并发绕过。
+        adminAccountMapper.lockActiveOpsAdmins();
         AdminUserEntity target = requireAdmin(id);
         long operatorId = AdminContext.requireAdminId();
         List<String> currentRoles = adminUserMapper.findRoleCodes(id);
@@ -248,6 +250,7 @@ public class AdminAccountServiceImpl implements AdminAccountService {
     @Transactional
     public AdminUserVO delete(long id, String ip) {
         AdminContext.requirePermission(AdminPermissions.ADMIN_MANAGE);
+        adminAccountMapper.lockActiveOpsAdmins();
         AdminUserEntity target = requireAdmin(id);
         if (id == AdminContext.requireAdminId()) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "不能删除自己");

@@ -7,4 +7,5 @@ public interface ReminderService {
 
     ReminderSettingsVO get();
     ReminderSettingsVO update(ReminderSettingsUpdateRequest request);
+    void refreshForUser(long userId);
 }

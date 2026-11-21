@@ -34,7 +34,7 @@ const CONSENT_OPTIONS = [
 ]
 const PAGE_SIZE = 20
 
-const filters = reactive({ q: '', status: '', consent: '' })
+const filters = reactive({ q: '', openid: '', status: '', consent: '' })
 const items = ref([])
 const total = ref(0)
 const page = ref(1)
@@ -96,6 +96,7 @@ function onPageSizeChange(value) {
 
 function resetFilters() {
   filters.q = ''
+  filters.openid = ''
   filters.status = ''
   filters.consent = ''
   page.value = 1
@@ -170,7 +171,8 @@ onMounted(loadFirstPage)
   <div class="users">
     <section class="card">
       <form class="filters" @submit.prevent="loadFirstPage">
-        <input v-model.trim="filters.q" class="input" type="search" placeholder="搜索昵称或 openid" />
+        <input v-model.trim="filters.q" class="input" type="search" placeholder="搜索昵称" />
+        <input v-model.trim="filters.openid" class="input" type="search" placeholder="openid 精确匹配" />
         <select v-model="filters.status" class="input">
           <option v-for="option in STATUS_OPTIONS" :key="option.value" :value="option.value">
             {{ option.label }}

@@ -12,14 +12,13 @@ import com.offerdesk.module.admin.settings.domain.vo.AdminBackupVO;
 import com.offerdesk.module.admin.settings.domain.vo.AdminSettingsVO;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
+import com.offerdesk.common.security.OutboundUrlValidator;
 import com.offerdesk.common.security.SettingsSecretCipher;
 import com.offerdesk.common.util.AdminTime;
 import com.offerdesk.common.settings.domain.SystemSettingEntity;
 import com.offerdesk.common.settings.mapper.SystemSettingsMapper;
 import com.offerdesk.common.settings.service.SystemSettingsService;
 import java.math.BigDecimal;
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -333,14 +332,9 @@ public class AdminSettingsServiceImpl implements AdminSettingsService {
             throw new BizException(ErrorCode.INVALID_PARAM, "base_url 不能超过 " + MAX_BASE_URL_LENGTH + " 个字符");
         }
         try {
-            URI uri = new URI(text);
-            String scheme = uri.getScheme();
-            boolean http = "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
-            if (!http || uri.getHost() == null || uri.getHost().isBlank()) {
-                throw new URISyntaxException(text, "必须是 http/https 地址");
-            }
-        } catch (URISyntaxException ex) {
-            throw new BizException(ErrorCode.INVALID_PARAM, "base_url 必须是有效的 http 或 https 地址");
+            OutboundUrlValidator.requirePublicHttpUrl(text);
+        } catch (IllegalArgumentException ex) {
+            throw new BizException(ErrorCode.INVALID_PARAM, ex.getMessage());
         }
         if (!text.equals(target.get("baseUrl"))) {
             changed.add(MODEL_CONFIG_KEY + ".baseUrl");

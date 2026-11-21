@@ -47,12 +47,13 @@ public class AdminUsersController {
     @AdminPermission(AdminPermissions.USER_READ)
     public ApiResponse<UserPageVO> list(
             @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "openid", required = false) String openid,
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "consent", required = false) String consent,
             @RequestParam(value = "cursor", required = false) String cursor,
             @RequestParam(value = "limit", required = false) Integer limit,
             @RequestParam(value = "offset", required = false) Integer offset) {
-        return ApiResponse.ok(adminUsersService.list(q, status, consent, cursor, limit, offset));
+        return ApiResponse.ok(adminUsersService.list(q, openid, status, consent, cursor, limit, offset));
     }
 
     @GetMapping("/{id}")

@@ -96,8 +96,8 @@ public class AdminUsersServiceImpl implements AdminUsersService {
     // ------------------------------------------------------------------
 
     /** 用户列表：q/status/consent 筛选 + created_at 倒序游标分页。 */
-    public UserPageVO list(String q, String status, String consent, String cursor, Integer limit,
-            Integer offset) {
+    public UserPageVO list(String q, String openid, String status, String consent, String cursor,
+            Integer limit, Integer offset) {
         String statusFilter = Strings.blankToNull(status);
         if (statusFilter != null && !USER_STATUSES.contains(statusFilter)) {
             throw new BizException(ErrorCode.INVALID_PARAM, "status 非法");
@@ -113,6 +113,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
         Long cursorId = cursorPoint.id();
 
         String qFilter = Strings.blankToNull(q);
+        String openidFilter = Strings.blankToNull(openid);
         boolean consentExternal = "EXTERNAL".equals(consentFilter);
         boolean consentWechat = "WECHAT".equals(consentFilter);
         int pageOffset = offset == null || offset < 0 ? 0 : offset;
@@ -121,8 +122,8 @@ public class AdminUsersServiceImpl implements AdminUsersService {
             cursorId = null;
         }
 
-        List<UserRowEntity> rows = adminUsersMapper.list(qFilter, statusFilter, consentExternal, consentWechat,
-                cursorCreatedAt, cursorId, pageSize + 1, pageOffset);
+        List<UserRowEntity> rows = adminUsersMapper.list(qFilter, openidFilter, statusFilter,
+                consentExternal, consentWechat, cursorCreatedAt, cursorId, pageSize + 1, pageOffset);
         boolean hasMore = rows.size() > pageSize;
         if (hasMore) {
             rows = rows.subList(0, pageSize);
@@ -132,7 +133,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
             UserRowEntity last = rows.get(rows.size() - 1);
             nextCursor = CursorCodec.encode(last.createdAt.toString(), last.id);
         }
-        long total = adminUsersMapper.count(qFilter, statusFilter, consentExternal, consentWechat);
+        long total = adminUsersMapper.count(qFilter, openidFilter, statusFilter, consentExternal, consentWechat);
         return new UserPageVO(rows.stream().map(UserSummaryVO::of).toList(), nextCursor, total);
     }
 

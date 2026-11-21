@@ -7,6 +7,7 @@ import com.offerdesk.module.user.task.domain.dto.ReminderSettingsUpdateRequest;
 import com.offerdesk.module.user.task.domain.entity.ReminderSettingsEntity;
 import com.offerdesk.module.user.task.mapper.ReminderMapper;
 import com.offerdesk.module.user.task.mapper.TaskMapper;
+import com.offerdesk.module.user.task.service.ReminderEngine;
 import com.offerdesk.module.user.task.domain.vo.ReminderSettingsVO;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -23,14 +24,21 @@ public class ReminderServiceImpl implements ReminderService {
 
     private final ReminderMapper reminderMapper;
     private final TaskMapper taskMapper;
+    private final ReminderEngine reminderEngine;
 
-    public ReminderServiceImpl(ReminderMapper reminderMapper, TaskMapper taskMapper) {
+    public ReminderServiceImpl(ReminderMapper reminderMapper, TaskMapper taskMapper,
+            ReminderEngine reminderEngine) {
         this.reminderMapper = reminderMapper;
         this.taskMapper = taskMapper;
+        this.reminderEngine = reminderEngine;
     }
 
     public ReminderSettingsVO get() {
         return toVO(findOrCreate(RequestContext.requireUserId()));
+    }
+
+    public void refreshForUser(long userId) {
+        reminderEngine.runForUser(userId);
     }
 
     @Transactional

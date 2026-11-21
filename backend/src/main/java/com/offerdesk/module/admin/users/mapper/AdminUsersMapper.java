@@ -30,8 +30,10 @@ public interface AdminUsersMapper {
     /** 列表与计数共用的筛选条件；consent 已由 Service 校验并翻译成两个布尔开关。 */
     String FILTERS = "WHERE u.deleted_at IS NULL "
             + "<if test='q != null and q != \"\"'>"
-            + "AND (u.nickname LIKE CONCAT('%', #{q}, '%') OR u.openid LIKE CONCAT('%', #{q}, '%')) "
+            + "AND u.nickname LIKE CONCAT('%', #{q}, '%') "
             + "</if>"
+            // openid 只允许精确匹配，避免管理员用模糊搜索做前缀推断。
+            + "<if test='openid != null and openid != \"\"'>AND u.openid = #{openid} </if>"
             + "<if test='status != null and status != \"\"'>AND u.status = #{status} </if>"
             + "<if test='consentExternal'>AND u.ai_consent = 1 </if>"
             + "<if test='consentWechat'>"
@@ -52,6 +54,7 @@ public interface AdminUsersMapper {
             + "ORDER BY u.created_at DESC, u.id DESC LIMIT #{limit} OFFSET #{offset}"
             + "</script>")
     List<UserRowEntity> list(@Param("q") String q,
+            @Param("openid") String openid,
             @Param("status") String status,
             @Param("consentExternal") boolean consentExternal,
             @Param("consentWechat") boolean consentWechat,
@@ -63,6 +66,7 @@ public interface AdminUsersMapper {
     /** 与 list 完全相同的筛选口径（不含游标），供 total 使用。 */
     @Select("<script>SELECT COUNT(*) FROM users u " + FILTERS + "</script>")
     long count(@Param("q") String q,
+            @Param("openid") String openid,
             @Param("status") String status,
             @Param("consentExternal") boolean consentExternal,
             @Param("consentWechat") boolean consentWechat);

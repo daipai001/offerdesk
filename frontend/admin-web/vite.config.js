@@ -1,14 +1,23 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import Components from 'unplugin-vue-components/vite'
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 
 /**
- * 管理端前端构建配置。
+ * 管理端前端工程配置。
  *
- * 开发期直接跨域访问后端（后端 AdminWebConfig 已放开 localhost 端口的 CORS），
- * 所以这里不配 proxy —— 只留一套机制，避免「本地走代理、线上走跨域」两边行为不一致。
+ * 测试环境使用 @vue/test-utils 手动安装 ElementPlus，不启用自动导入插件，
+ * 避免 Vitest 处理自动注入的 CSS；生产构建启用按需组件导入以减小包体。
  */
-export default defineConfig({
-  plugins: [vue()],
+export default defineConfig(({ mode }) => ({
+  plugins: [
+    vue(),
+    ...(mode === 'test' ? [] : [
+      Components({
+        resolvers: [ElementPlusResolver({ importStyle: 'css' })]
+      })
+    ])
+  ],
   server: {
     port: 5173,
     strictPort: true
@@ -16,10 +25,9 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        // 把稳定依赖拆出来，避免业务页面变动导致整包缓存失效。
+        // 只拆稳定框架；Element Plus 交给按需组件插件自然分块。
         manualChunks: {
-          vue: ['vue', 'vue-router'],
-          element: ['element-plus', '@element-plus/icons-vue']
+          vue: ['vue', 'vue-router']
         }
       }
     }
@@ -29,4 +37,4 @@ export default defineConfig({
     globals: true,
     include: ['src/**/*.test.js']
   }
-})
+}))
