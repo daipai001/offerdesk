@@ -41,6 +41,26 @@ class JobFamilySupportTest {
     }
 
     @Test
+    void ambiguousTitlesFollowDeclaredOrder() {
+        // 顺序即优先级：DATA -> OPERATION -> TECH -> PRODUCT -> DESIGN -> SALES -> OTHER
+        // 这些断言把顺序锁死，防止有人调换数组顺序导致分类漂移
+        assertEquals("DATA", support.resolve("\u6570\u636e\u5f00\u53d1"));
+        assertEquals("OPERATION", support.resolve("\u4ea7\u54c1\u8fd0\u8425"));
+        assertEquals("OPERATION", support.resolve("\u5e02\u573a\u8fd0\u8425"));
+        assertEquals("TECH", support.resolve("\u540e\u7aef\u5f00\u53d1"));
+        assertEquals("DESIGN", support.resolve("\u8bbe\u8ba1\u5e08"));
+        assertEquals("SALES", support.resolve("\u9500\u552e\u7ecf\u7406"));
+    }
+
+    @Test
+    void catalogOrderIsStable() {
+        assertEquals("DATA", JobFamilyCatalog.families().get(0).code());
+        assertEquals("OTHER", JobFamilyCatalog.families()
+                .get(JobFamilyCatalog.families().size() - 1).code());
+        assertEquals("\u6280\u672f", JobFamilyCatalog.byCode("TECH").name());
+    }
+
+    @Test
     void matchesTargetList() {
         assertTrue(support.matches("TECH", List.of("后端")));
         assertFalse(support.matches("TECH", List.of("设计")));

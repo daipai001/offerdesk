@@ -69,35 +69,37 @@ public class CapabilityMatchEngine {
                     List.of(), List.of(), 0.0, null, null);
         }
 
-        Set<Long> bestHitIds = Set.of();
+        Set<Long> unionHitIds = new LinkedHashSet<>();
         EvidenceView bestEvidence = null;
-        int bestHits = -1;
+        int bestHits = 0;
         for (int index = 0; index < evidence.size(); index++) {
             Map<Long, Integer> evidenceCapabilities = matches.size() > requirementCount + index
                     ? matches.get(requirementCount + index) : Map.of();
             Set<Long> hits = new LinkedHashSet<>(required);
             hits.retainAll(evidenceCapabilities.keySet());
+            // 覆盖度按所有证据的并集计算：Java 在一段经历、Spring 在另一段，也应视为整体覆盖。
+            unionHitIds.addAll(hits);
             if (hits.size() > bestHits) {
                 bestHits = hits.size();
-                bestHitIds = hits;
                 bestEvidence = evidence.get(index);
             }
         }
-        if (bestHits < 0) {
-            bestHits = 0;
-        }
 
-        List<Long> matchedIds = sorted(bestHitIds);
+        List<Long> matchedIds = sorted(unionHitIds);
         List<Long> missingIds = new ArrayList<>(requiredIds);
-        missingIds.removeAll(bestHitIds);
+        missingIds.removeAll(unionHitIds);
 
         List<String> requiredCodes = requiredIds.stream().map(id -> codeOf(id, catalog)).toList();
         List<String> requiredNames = requiredIds.stream().map(id -> nameOf(id, catalog)).toList();
         List<String> matchedCodes = matchedIds.stream().map(id -> codeOf(id, catalog)).toList();
         List<String> matchedNames = matchedIds.stream().map(id -> nameOf(id, catalog)).toList();
         List<String> missingNames = missingIds.stream().map(id -> nameOf(id, catalog)).toList();
-        double ratio = alternative && bestHits > 0
-                ? 1.0 : (double) bestHits / required.size();
+        int hitCount = unionHitIds.size();
+        // 纯「或」语义下命中一个即满足；出现「且/同时/以及」等并列语义时，
+        // 仍按实际覆盖比例计算，避免「Java 或 Go，且熟悉 SQL」被一条 Java 证据满分。
+        boolean pureAlternative = alternative && !RequirementSupport.hasConjunction(content);
+        double ratio = pureAlternative && hitCount > 0
+                ? 1.0 : (double) hitCount / required.size();
         return new RequirementMatch(true, alternative, requiredCodes, requiredNames, matchedCodes,
                 matchedNames, missingNames, ratio, bestEvidence == null ? null : bestEvidence.id(),
                 bestEvidence == null ? null : bestEvidence.title());

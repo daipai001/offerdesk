@@ -2,14 +2,17 @@ package com.offerdesk.module.user.job.service;
 
 import com.offerdesk.common.web.RequestContext;
 import com.offerdesk.module.user.job.domain.entity.JobCapabilityExtractionEntity;
+import com.offerdesk.module.user.job.domain.entity.JobEntity;
 import com.offerdesk.module.user.job.domain.entity.RequirementEntity;
 import com.offerdesk.module.user.job.mapper.JobCapabilityExtractionMapper;
+import com.offerdesk.module.user.job.mapper.JobMapper;
 import com.offerdesk.module.user.job.mapper.RequirementMapper;
 import com.offerdesk.module.user.job.support.RequirementSupport;
 import com.offerdesk.module.user.job.domain.vo.JobCapabilityVO;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,13 +31,16 @@ public class JobCapabilityExtractionService {
     private final RequirementMapper requirementMapper;
     private final JobCapabilityExtractionMapper extractionMapper;
     private final CareerMarketService careerMarketService;
+    private final JobMapper jobMapper;
 
     public JobCapabilityExtractionService(RequirementMapper requirementMapper,
             JobCapabilityExtractionMapper extractionMapper,
-            CareerMarketService careerMarketService) {
+            CareerMarketService careerMarketService,
+            JobMapper jobMapper) {
         this.requirementMapper = requirementMapper;
         this.extractionMapper = extractionMapper;
         this.careerMarketService = careerMarketService;
+        this.jobMapper = jobMapper;
     }
 
     @Transactional
@@ -44,6 +50,7 @@ public class JobCapabilityExtractionService {
                 .map(item -> item.content == null ? "" : item.content)
                 .toList();
         List<Map<Long, Integer>> matches = careerMarketService.matchCapabilitiesPerText(texts);
+        String source = sourceOf(jobMapper.findById(userId, jobId));
 
         List<JobCapabilityExtractionEntity> rows = new ArrayList<>();
         for (int i = 0; i < requirements.size(); i++) {
@@ -63,7 +70,7 @@ public class JobCapabilityExtractionService {
                 row.capabilityId = capabilityId;
                 row.importance = importance;
                 row.confidence = confidence;
-                row.source = "RULE";
+                row.source = source;
                 rows.add(row);
             }
         }
@@ -87,6 +94,15 @@ public class JobCapabilityExtractionService {
 
     public List<JobCapabilityVO> currentJobCapabilities(long jobId) {
         return list(RequestContext.requireUserId(), jobId);
+    }
+
+    /** 解析引擎为 LLM 时，能力抽取来自 AI 解析后的要求项，来源应记为 AI，便于追溯。 */
+    private static String sourceOf(JobEntity job) {
+        if (job == null || job.parseEngine == null) {
+            return "RULE";
+        }
+        String engine = job.parseEngine.trim().toUpperCase(Locale.ROOT);
+        return "LLM".equals(engine) || "AI".equals(engine) ? "AI" : "RULE";
     }
 
     private JobCapabilityVO toVO(JobCapabilityExtractionEntity row) {

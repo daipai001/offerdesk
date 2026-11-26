@@ -34,6 +34,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 import com.offerdesk.module.user.capability.service.UserCapabilityProfileService;
 import com.offerdesk.module.user.career.service.impl.CareerDirectionMatchServiceImpl;
+import com.offerdesk.module.user.career.config.CareerRuleProperties;
 
 /** 方向匹配：能力覆盖优先，目标岗位族和投递行为做修正；结论来自规则而非 AI。 */
 @ExtendWith(MockitoExtension.class)
@@ -65,7 +66,7 @@ class CareerDirectionMatchServiceTest {
         service = new CareerDirectionMatchServiceImpl(careerMarketMapper, careerMarketQueryService,
                 careerMarketService, userCapabilityProfileService, userProfileMapper,
                 applicationMapper, jobMapper, jobFamilySupport, careerFeedbackService,
-                new ObjectMapper());
+                new ObjectMapper(), new CareerRuleProperties());
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.offerdesk.module.user.match.config;
 
 import jakarta.annotation.PostConstruct;
+import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -25,6 +26,22 @@ public class MatchRuleProperties {
     private int gateFailCap = 60;
     private int gateNearCap = 75;
     private int softWeight = 1;
+    /** 薪资门槛容差：固定下限（K）与按岗位上限比例取较大值。 */
+    private double salaryToleranceMinK = 3;
+    private double salaryToleranceRatio = 0.15;
+    /** 经验差不超过该年限时判 NEAR，而不是 FAIL。 */
+    private double experienceNearYears = 1;
+    /** 画像未填目标岗位族时，投递次数达到该值才用行为偏好补位。 */
+    private int behaviorPreferenceMinApplications = 10;
+    /** 学历要求识别词；可由 MATCH_EDUCATION_WORDS 覆盖。 */
+    private List<String> educationWords = List.of(
+            "学历", "本科", "硕士", "博士", "大专", "专科", "统招", "985", "211",
+            "bachelor", "master's", "masters", "master degree", "phd", "doctorate",
+            "doctoral", "associate degree", "undergraduate");
+    /** 语言要求识别词；可由 MATCH_LANGUAGE_WORDS 覆盖。 */
+    private List<String> languageWords = List.of(
+            "英语", "英文", "四级", "六级", "cet", "雅思", "托福", "双语",
+            "english", "toefl", "ielts", "bilingual");
 
     @PostConstruct
     void validate() {
@@ -48,6 +65,21 @@ public class MatchRuleProperties {
         }
         if (softWeight < 0) {
             throw new IllegalStateException("MATCH_SOFT_WEIGHT 不能为负数");
+        }
+        if (salaryToleranceMinK < 0 || salaryToleranceRatio < 0) {
+            throw new IllegalStateException("MATCH_SALARY_TOLERANCE_* 不能为负数");
+        }
+        if (experienceNearYears < 0) {
+            throw new IllegalStateException("MATCH_EXPERIENCE_NEAR_YEARS 不能为负数");
+        }
+        if (behaviorPreferenceMinApplications < 0) {
+            throw new IllegalStateException("MATCH_BEHAVIOR_MIN_APPLICATIONS 不能为负数");
+        }
+        if (educationWords == null || educationWords.isEmpty()) {
+            throw new IllegalStateException("MATCH_EDUCATION_WORDS 不能为空");
+        }
+        if (languageWords == null || languageWords.isEmpty()) {
+            throw new IllegalStateException("MATCH_LANGUAGE_WORDS 不能为空");
         }
     }
 
@@ -129,5 +161,53 @@ public class MatchRuleProperties {
 
     public void setSoftWeight(int softWeight) {
         this.softWeight = softWeight;
+    }
+
+    public double getSalaryToleranceMinK() {
+        return salaryToleranceMinK;
+    }
+
+    public void setSalaryToleranceMinK(double salaryToleranceMinK) {
+        this.salaryToleranceMinK = salaryToleranceMinK;
+    }
+
+    public double getSalaryToleranceRatio() {
+        return salaryToleranceRatio;
+    }
+
+    public void setSalaryToleranceRatio(double salaryToleranceRatio) {
+        this.salaryToleranceRatio = salaryToleranceRatio;
+    }
+
+    public double getExperienceNearYears() {
+        return experienceNearYears;
+    }
+
+    public void setExperienceNearYears(double experienceNearYears) {
+        this.experienceNearYears = experienceNearYears;
+    }
+
+    public int getBehaviorPreferenceMinApplications() {
+        return behaviorPreferenceMinApplications;
+    }
+
+    public void setBehaviorPreferenceMinApplications(int behaviorPreferenceMinApplications) {
+        this.behaviorPreferenceMinApplications = behaviorPreferenceMinApplications;
+    }
+
+    public List<String> getEducationWords() {
+        return educationWords;
+    }
+
+    public void setEducationWords(List<String> educationWords) {
+        this.educationWords = educationWords;
+    }
+
+    public List<String> getLanguageWords() {
+        return languageWords;
+    }
+
+    public void setLanguageWords(List<String> languageWords) {
+        this.languageWords = languageWords;
     }
 }

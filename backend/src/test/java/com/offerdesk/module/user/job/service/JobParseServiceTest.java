@@ -50,4 +50,49 @@ class JobParseServiceTest {
 
         assertEquals("全栈开发工程师", result.title());
     }
+
+    @Test
+    void extractsCityOutsideLegacyShortList() {
+        // 旧常量只有 63 个城市，莆田不在其中；改造后应能从城市字典命中
+        JobParseService service = new JobParseService();
+        String jd = """
+                高级 Java 开发工程师
+                工作地点：莆田
+                岗位职责：
+                1、负责后端服务开发；
+                2、参与系统设计。
+                任职要求：
+                1、熟悉 Java；
+                2、熟悉 MySQL。
+                """;
+
+        JobParseService.ParseResult result = service.parse(jd, null);
+
+        assertEquals("莆田", result.city());
+    }
+
+    @Test
+    void preferredClauseDoesNotDowngradeCoreRequirement() {
+        JobParseService service = new JobParseService();
+        String jd = """
+                岗位要求：
+                1、熟悉 Java，有微服务经验优先；
+                2、有 AI 开发经验优先。
+                """;
+
+        JobParseService.ParseResult result = service.parse(jd, null);
+
+        assertEquals(2, result.requirements().size());
+        assertEquals(3, result.requirements().get(0).weight());
+        assertEquals(1, result.requirements().get(1).weight());
+    }
+
+    @Test
+    void strongClauseUpgradesManualRequirement() {
+        JobParseService service = new JobParseService();
+        assertEquals(3, service.weightOf("必须熟悉 Java"));
+        assertEquals(3, service.weightOf("精通 Java，了解 Python"));
+        assertEquals(1, service.weightOf("有 AI 开发经验优先"));
+        assertEquals(1, service.weightOf("熟悉 Java，有微服务经验优先"));
+    }
 }

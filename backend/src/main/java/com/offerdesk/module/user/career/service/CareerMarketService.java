@@ -4,9 +4,12 @@ import com.offerdesk.module.user.capability.domain.entity.CapabilityAliasEntity;
 import com.offerdesk.module.user.capability.domain.entity.CapabilityEntity;
 import com.offerdesk.module.user.career.domain.entity.CareerTitleClusterEntity;
 import com.offerdesk.module.user.job.domain.entity.JobEntity;
+import com.offerdesk.module.user.career.domain.entity.DirectionParentRow;
+import com.offerdesk.module.user.career.domain.entity.DirectionRuleRow;
 import com.offerdesk.module.user.career.domain.entity.JobMarketSampleRow;
 import com.offerdesk.module.user.job.domain.entity.RequirementEntity;
 import com.offerdesk.module.user.career.mapper.CareerMarketMapper;
+import com.offerdesk.module.user.career.support.DirectionRuleCatalog;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
@@ -48,6 +51,10 @@ public class CareerMarketService {
     private static final Set<String> FAMILY_CODES = Set.of(
             "TECH", "PRODUCT_DESIGN", "OPERATIONS", "MARKETING_SALES", "CORPORATE",
             "SUPPLY_CHAIN", "EDUCATION_HEALTH", "FINANCE", "OTHER");
+    /**
+     * 方向 → 所属大类的内置兜底。运行时优先读 career_directions.parent_code，
+     * 读不到（技术方向的 parent_code 为空）或读表失败时，回退到这张表。
+     */
     private static final Map<String, String> DIRECTION_FAMILY = Map.ofEntries(
             Map.entry("BACKEND", "TECH"),
             Map.entry("FULLSTACK", "TECH"),
@@ -77,6 +84,13 @@ public class CareerMarketService {
 
     private final CareerMarketMapper careerMarketMapper;
     private final TransactionTemplate transactionTemplate;
+
+    /** 方向父级映射缓存：与 JobFamilySupport 一致，30 秒过期，读失败不影响主流程。 */
+    private static final long DIRECTION_CACHE_TTL_MILLIS = 30_000L;
+    private volatile Map<String, String> directionFamily = DIRECTION_FAMILY;
+    private volatile long directionFamilyLoadedAt = 0L;
+    private volatile List<DirectionRuleCatalog.Rule> directionRules = DirectionRuleCatalog.rules();
+    private volatile long directionRulesLoadedAt = 0L;
 
     public CareerMarketService(CareerMarketMapper careerMarketMapper,
             PlatformTransactionManager transactionManager) {
@@ -436,6 +450,44 @@ public class CareerMarketService {
         boolean explicitOther = "OTHER".equals(family);
         String direction = null;
 
+        // 规则来自 direction_rules 表（读不到时回退 data/direction-rules.json）：
+        // 按 priority 升序匹配，命中第一条即停。加方向、调顺序只改数据，不用动 Java。
+        for (DirectionRuleCatalog.Rule rule : currentRules()) {
+            if (containsAny(text, rule.keywords())) {
+                family = rule.family();
+                direction = rule.direction();
+                break;
+            }
+        }
+        if (family == null) {
+            family = "OTHER";
+        }
+        if (direction == null && "PRODUCT_DESIGN".equals(family) && text.contains("产品")) {
+            direction = "PRODUCT";
+        }
+        if (direction == null && "OTHER".equals(family)
+                && (explicitOther || text.contains("其他") || text.contains("综合"))) {
+            direction = "GENERAL";
+        }
+        if (direction != null) {
+            String mappedFamily = currentDirectionFamily().get(direction);
+            if (mappedFamily != null) {
+                family = mappedFamily;
+            }
+        }
+        return new Classification(family, direction, seniority(title));
+    }
+
+    /**
+     * 迁移期保留的旧实现，仅用于对比测试；确认与规则表一致后可删除。
+     */
+    @Deprecated
+    Classification classifyLegacy(String title, String jobFamily) {
+        String text = title.toLowerCase(Locale.ROOT);
+        String family = normalizeFamily(jobFamily);
+        boolean explicitOther = "OTHER".equals(family);
+        String direction = null;
+
         // 标题关键词优先于旧 job_family，避免 "AI 产品经理" 被当成技术岗。
         if (text.contains("产品运营")) {
             family = "OPERATIONS";
@@ -521,12 +573,119 @@ public class CareerMarketService {
             direction = "GENERAL";
         }
         if (direction != null) {
-            String directionFamily = DIRECTION_FAMILY.get(direction);
-            if (directionFamily != null) {
-                family = directionFamily;
+            String mappedFamily = currentDirectionFamily().get(direction);
+            if (mappedFamily != null) {
+                family = mappedFamily;
             }
         }
         return new Classification(family, direction, seniority(title));
+    }
+
+    /**
+     * 当前生效的方向 → 大类映射：数据库优先、内置表兜底，30 秒缓存。
+     *
+     * <p>技术方向在 career_directions 里 parent_code 为空，SQL 已过滤掉，
+     * 它们继续使用内置映射，行为与改造前一致。
+     */
+    private Map<String, String> currentDirectionFamily() {
+        long now = System.currentTimeMillis();
+        Map<String, String> cached = directionFamily;
+        if (now - directionFamilyLoadedAt < DIRECTION_CACHE_TTL_MILLIS) {
+            return cached;
+        }
+        synchronized (this) {
+            if (now - directionFamilyLoadedAt < DIRECTION_CACHE_TTL_MILLIS) {
+                return directionFamily;
+            }
+            directionFamily = loadDirectionFamily();
+            directionFamilyLoadedAt = now;
+            return directionFamily;
+        }
+    }
+
+    /**
+     * 当前生效的分类规则：数据库优先、JSON 兜底，30 秒缓存。
+     *
+     * <p>表不存在、表为空或查询失败时使用 {@code data/direction-rules.json}，
+     * 保证任何环境下分类都可用。
+     */
+    private List<DirectionRuleCatalog.Rule> currentRules() {
+        long now = System.currentTimeMillis();
+        List<DirectionRuleCatalog.Rule> cached = directionRules;
+        if (now - directionRulesLoadedAt < DIRECTION_CACHE_TTL_MILLIS) {
+            return cached;
+        }
+        synchronized (this) {
+            if (now - directionRulesLoadedAt < DIRECTION_CACHE_TTL_MILLIS) {
+                return directionRules;
+            }
+            directionRules = loadDirectionRules();
+            directionRulesLoadedAt = now;
+            return directionRules;
+        }
+    }
+
+    private List<DirectionRuleCatalog.Rule> loadDirectionRules() {
+        try {
+            List<DirectionRuleCatalog.Rule> loaded =
+                    toRules(careerMarketMapper.listDirectionRules());
+            return loaded.isEmpty() ? DirectionRuleCatalog.rules() : loaded;
+        } catch (RuntimeException ex) {
+            log.warn("read direction_rules failed, fallback to json rules: {}", ex.getMessage());
+            return DirectionRuleCatalog.rules();
+        }
+    }
+
+    /** 把扁平的规则行按 priority 分组：同一 priority 共用 direction/family，关键词合并。 */
+    static List<DirectionRuleCatalog.Rule> toRules(List<DirectionRuleRow> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return List.of();
+        }
+        Map<Integer, String> directions = new LinkedHashMap<>();
+        Map<Integer, String> families = new LinkedHashMap<>();
+        Map<Integer, List<String>> keywords = new LinkedHashMap<>();
+        for (DirectionRuleRow row : rows) {
+            if (row == null || row.priority == null || blank(row.directionCode)
+                    || blank(row.familyCode) || blank(row.keyword)) {
+                continue;
+            }
+            directions.putIfAbsent(row.priority, row.directionCode.trim());
+            families.putIfAbsent(row.priority, row.familyCode.trim());
+            keywords.computeIfAbsent(row.priority, key -> new ArrayList<>()).add(row.keyword.trim());
+        }
+        List<DirectionRuleCatalog.Rule> rules = new ArrayList<>();
+        for (Map.Entry<Integer, List<String>> entry : keywords.entrySet()) {
+            int priority = entry.getKey();
+            rules.add(new DirectionRuleCatalog.Rule(priority, directions.get(priority),
+                    families.get(priority), List.copyOf(entry.getValue())));
+        }
+        rules.sort(Comparator.comparingInt(DirectionRuleCatalog.Rule::priority));
+        return List.copyOf(rules);
+    }
+
+    private Map<String, String> loadDirectionFamily() {
+        try {
+            return mergeDirectionFamily(careerMarketMapper.listDirectionParents());
+        } catch (RuntimeException ex) {
+            log.warn("read career_directions failed, fallback to built-in direction mapping: {}",
+                    ex.getMessage());
+            return DIRECTION_FAMILY;
+        }
+    }
+
+    /** 内置映射打底，数据库里有父级的方向覆盖它；空值忽略，避免把技术方向映射成 null。 */
+    static Map<String, String> mergeDirectionFamily(List<DirectionParentRow> rows) {
+        Map<String, String> merged = new LinkedHashMap<>(DIRECTION_FAMILY);
+        if (rows != null) {
+            for (DirectionParentRow row : rows) {
+                if (row == null || row.code == null || row.parentCode == null
+                        || row.parentCode.isBlank()) {
+                    continue;
+                }
+                merged.put(row.code, row.parentCode.trim());
+            }
+        }
+        return Map.copyOf(merged);
     }
 
     private static String normalizeFamily(String value) {
@@ -565,6 +724,15 @@ public class CareerMarketService {
             return "MID";
         }
         return "UNKNOWN";
+    }
+
+    private static boolean containsAny(String text, List<String> keywords) {
+        for (String keyword : keywords) {
+            if (text.contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean containsAny(String text, String... keywords) {
@@ -622,7 +790,7 @@ public class CareerMarketService {
         return value == null || value.isBlank();
     }
 
-    private record Classification(String familyCode, String directionCode, String seniority) {
+    record Classification(String familyCode, String directionCode, String seniority) {
     }
 
     public record JobClassification(String familyCode, String directionCode, String seniority) {

@@ -1,0 +1,277 @@
+{
+  "note": "岗位方向分类规则，按 priority 升序匹配，命中第一条即停。priority 对应原 if-else 的书写顺序，改动顺序会改变分类结果。",
+  "rules": [
+    {
+      "priority": 10,
+      "direction": "OPERATION",
+      "family": "OPERATIONS",
+      "keywords": [
+        "产品运营"
+      ]
+    },
+    {
+      "priority": 20,
+      "direction": "PRODUCT",
+      "family": "PRODUCT_DESIGN",
+      "keywords": [
+        "产品经理",
+        "产品专员",
+        "产品助理",
+        "产品总监",
+        "产品负责人",
+        "product manager"
+      ]
+    },
+    {
+      "priority": 30,
+      "direction": "OPERATION",
+      "family": "OPERATIONS",
+      "keywords": [
+        "运营",
+        "内容编辑",
+        "新媒体",
+        "用户增长",
+        "社群"
+      ]
+    },
+    {
+      "priority": 40,
+      "direction": "DESIGN",
+      "family": "PRODUCT_DESIGN",
+      "keywords": [
+        "设计师",
+        "ui",
+        "ux",
+        "交互设计",
+        "视觉设计",
+        "平面设计",
+        "工业设计",
+        "用户研究"
+      ]
+    },
+    {
+      "priority": 50,
+      "direction": "DATA_ANALYST",
+      "family": "TECH",
+      "keywords": [
+        "数据分析",
+        "商业分析",
+        "bi分析",
+        "数据运营",
+        "数据科学",
+        "data analyst"
+      ]
+    },
+    {
+      "priority": 60,
+      "direction": "DATA_ENGINEER",
+      "family": "TECH",
+      "keywords": [
+        "数据开发",
+        "数据仓库",
+        "数仓",
+        "etl",
+        "大数据开发",
+        "数据平台",
+        "data engineer"
+      ]
+    },
+    {
+      "priority": 70,
+      "direction": "FULLSTACK",
+      "family": "TECH",
+      "keywords": [
+        "全栈",
+        "full stack",
+        "fullstack"
+      ]
+    },
+    {
+      "priority": 80,
+      "direction": "FRONTEND",
+      "family": "TECH",
+      "keywords": [
+        "前端",
+        "h5",
+        "小程序",
+        "react",
+        "vue",
+        "web开发"
+      ]
+    },
+    {
+      "priority": 90,
+      "direction": "TEST_DEV",
+      "family": "TECH",
+      "keywords": [
+        "测试",
+        "qa",
+        "quality assurance"
+      ]
+    },
+    {
+      "priority": 100,
+      "direction": "AI_APP",
+      "family": "TECH",
+      "keywords": [
+        "算法",
+        "人工智能",
+        "大模型",
+        "llm",
+        "机器学习",
+        "深度学习",
+        "nlp",
+        "计算机视觉",
+        "ai开发",
+        "ai工程师"
+      ]
+    },
+    {
+      "priority": 110,
+      "direction": "BACKEND",
+      "family": "TECH",
+      "keywords": [
+        "后端",
+        "java",
+        "服务端",
+        "golang",
+        "go开发",
+        "python开发",
+        "php",
+        "c++",
+        "c#",
+        ".net",
+        "node.js",
+        "nodejs",
+        "开发工程师"
+      ]
+    },
+    {
+      "priority": 120,
+      "direction": "SALES",
+      "family": "MARKETING_SALES",
+      "keywords": [
+        "销售",
+        "客户经理",
+        "商务拓展",
+        "bd",
+        "大客户",
+        "渠道经理"
+      ]
+    },
+    {
+      "priority": 130,
+      "direction": "MARKETING",
+      "family": "MARKETING_SALES",
+      "keywords": [
+        "市场",
+        "品牌",
+        "营销",
+        "推广",
+        "投放",
+        "公关"
+      ]
+    },
+    {
+      "priority": 140,
+      "direction": "HR",
+      "family": "CORPORATE",
+      "keywords": [
+        "人力资源",
+        "hr",
+        "招聘",
+        "员工关系",
+        "薪酬",
+        "绩效"
+      ]
+    },
+    {
+      "priority": 150,
+      "direction": "LEGAL_ADMIN",
+      "family": "CORPORATE",
+      "keywords": [
+        "行政",
+        "法务",
+        "合规",
+        "秘书",
+        "前台"
+      ]
+    },
+    {
+      "priority": 160,
+      "direction": "RISK",
+      "family": "FINANCE",
+      "keywords": [
+        "风控",
+        "风险",
+        "信用"
+      ]
+    },
+    {
+      "priority": 170,
+      "direction": "FINANCE_ANALYSIS",
+      "family": "FINANCE",
+      "keywords": [
+        "财务",
+        "会计",
+        "审计",
+        "税务",
+        "出纳",
+        "金融",
+        "投资",
+        "投研",
+        "证券",
+        "基金",
+        "银行"
+      ]
+    },
+    {
+      "priority": 180,
+      "direction": "PROCUREMENT",
+      "family": "SUPPLY_CHAIN",
+      "keywords": [
+        "采购",
+        "供应链",
+        "物流",
+        "仓储"
+      ]
+    },
+    {
+      "priority": 190,
+      "direction": "QUALITY_MFG",
+      "family": "SUPPLY_CHAIN",
+      "keywords": [
+        "生产",
+        "制造",
+        "质量",
+        "工艺",
+        "设备",
+        "厂务"
+      ]
+    },
+    {
+      "priority": 200,
+      "direction": "TEACHING",
+      "family": "EDUCATION_HEALTH",
+      "keywords": [
+        "教师",
+        "讲师",
+        "教学",
+        "课程",
+        "教研"
+      ]
+    },
+    {
+      "priority": 210,
+      "direction": "HEALTHCARE",
+      "family": "EDUCATION_HEALTH",
+      "keywords": [
+        "医生",
+        "护士",
+        "临床",
+        "护理",
+        "健康管理"
+      ]
+    }
+  ]
+}

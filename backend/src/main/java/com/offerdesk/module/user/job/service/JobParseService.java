@@ -13,6 +13,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.offerdesk.common.dictionary.KeywordDictionary;
+import com.offerdesk.module.user.job.support.CityDictionary;
 import com.offerdesk.module.user.job.support.JobFamilySupport;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -49,23 +51,13 @@ public class JobParseService {
     private static final Pattern REQUIREMENT_STOP = Pattern.compile(
             "^(岗位职责|工作职责|职位描述|工作内容|福利待遇|薪资福利|加分项|关于我们|公司介绍|联系方式).*$");
 
-    private static final List<String> CITIES = List.of(
-            "北京", "上海", "广州", "深圳", "杭州", "成都", "武汉", "南京", "西安", "苏州", "重庆", "长沙",
-            "厦门", "合肥", "郑州", "天津", "青岛", "大连", "珠海", "东莞", "佛山", "宁波", "无锡", "福州",
-            "济南", "昆明", "南昌", "贵阳", "石家庄", "太原", "沈阳", "长春", "哈尔滨", "海口", "兰州",
-            "乌鲁木齐", "呼和浩特", "银川", "西宁", "拉萨", "南宁", "惠州", "中山", "绍兴", "嘉兴", "金华",
-            "台州", "常州", "南通", "徐州", "扬州", "盐城", "泰州", "镇江", "湖州", "温州", "泉州", "漳州",
-            "烟台", "潍坊", "淄博", "威海", "临沂");
-
-    private static final List<String> TECH_KEYWORDS = List.of(
-            "开发", "后端", "前端", "全栈", "Java", "Go", "Python", "C++", "算法", "数据开发", "测试",
-            "运维", "客户端", "Android", "iOS", "嵌入式", "安全", "架构", "服务端", "研发");
-    private static final List<String> SKILL_KEYWORDS = List.of(
-            "熟悉", "掌握", "精通", "了解", "具备", "技能", "工具", "框架", "语言", "Java", "Python",
-            "MySQL", "SQL", "Redis", "Spring", "Excel", "Office", "设计软件", "Figma", "数据分析");
     private static final List<String> REQUIREMENT_KEYWORDS = List.of(
             "熟悉", "掌握", "精通", "了解", "具备", "能够", "经验", "本科", "硕士", "博士", "学历",
             "专业", "技能", "能力", "优先", "加分");
+    private static final List<String> PREFERRED_WORDS = List.of("优先", "加分", "更佳", "最好");
+    private static final List<String> STRONG_WORDS = List.of("精通", "必须", "至少", "熟练", "核心", "要求");
+    private static final Pattern CLAUSE_SPLIT =
+            Pattern.compile("[，,；;。\\n]|并且|同时|以及|且");
 
     /**
      * 规则解析入口：从 JD 原文抽取公司、岗位、城市、薪资、截止时间和要求项。
@@ -159,7 +151,7 @@ public class JobParseService {
         if (containsAny(text, List.of("经验", "实习", "工作年限", "年以上", "应届"))) {
             return "EXPERIENCE";
         }
-        if (containsAny(text, SKILL_KEYWORDS)) {
+        if (containsAny(text, KeywordDictionary.skillKeywords())) {
             return "SKILL";
         }
         return "OTHER";
@@ -194,7 +186,7 @@ public class JobParseService {
         if (containsAny(text, List.of("销售", "市场", "商务", "客户"))) {
             return "SALES";
         }
-        if (containsAny(text, TECH_KEYWORDS)) {
+        if (containsAny(text, KeywordDictionary.techKeywords())) {
             return "TECH";
         }
         return "OTHER";
@@ -209,15 +201,27 @@ public class JobParseService {
 
     /**
      * 解析“任职要求”段落时使用 defaultWeight=3（必须项）；
-     * 命中“优先 / 加分 / 更佳”则降为 1（加分项）。
+     * 按子句识别“优先 / 加分 / 更佳”，只有整个子句都是加分语义时才降为 1。
+     * 例如「熟悉 Java，有微服务经验优先」整体仍是必须项，不能因为后半句被降权。
      */
     private int weightOf(String content, int defaultWeight) {
         String text = content == null ? "" : content;
-        if (containsAny(text, List.of("优先", "加分", "更佳", "最好"))) {
-            return 1;
+        int base = Math.max(1, Math.min(3, defaultWeight));
+        int result = 1;
+        for (String clause : CLAUSE_SPLIT.split(text, -1)) {
+            String trimmed = clause.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            int clauseWeight = base;
+            if (containsAny(trimmed, PREFERRED_WORDS)) {
+                clauseWeight = 1;
+            } else if (containsAny(trimmed, STRONG_WORDS)) {
+                clauseWeight = 3;
+            }
+            result = Math.max(result, clauseWeight);
         }
-        return containsAny(text, List.of("精通", "必须", "至少", "熟练", "核心", "要求"))
-                ? 3 : defaultWeight;
+        return result;
     }
 
     private void collectRequirements(List<LineInfo> candidates, String fullText, double confidence,
@@ -434,11 +438,9 @@ public class JobParseService {
 
     private Value fallbackCity(List<String> lines, double confidence) {
         for (int i = 0; i < Math.min(lines.size(), 15); i++) {
-            String line = lines.get(i);
-            for (String city : CITIES) {
-                if (line.contains(city)) {
-                    return new Value(city, confidence);
-                }
+            String city = CityDictionary.match(lines.get(i));
+            if (city != null) {
+                return new Value(city, confidence);
             }
         }
         return null;

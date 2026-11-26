@@ -4,8 +4,8 @@
 // 体验版和正式版必须使用已在小程序后台配置的 HTTPS 合法域名；缓存覆盖只在 develop 生效，
 // 避免测试机上的残留地址被带到线上。
 const DEV_BASE_URL = 'http://172.16.10.90:8080/api/v1'
-const TRIAL_BASE_URL = 'https://trial-api.example.com/api/v1'
-const RELEASE_BASE_URL = 'https://api.example.com/api/v1'
+const TRIAL_BASE_URL = 'https://myhyw.asia/api/v1'
+const RELEASE_BASE_URL = 'https://myhyw.asia/api/v1'
 
 function envVersion() {
   try {

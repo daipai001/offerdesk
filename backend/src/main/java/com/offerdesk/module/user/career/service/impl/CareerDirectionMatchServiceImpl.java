@@ -18,6 +18,7 @@ import com.offerdesk.module.user.job.support.JobFamilySupport;
 import com.offerdesk.module.user.match.support.SalaryParser;
 import com.offerdesk.module.user.career.domain.vo.CareerCapabilitySet;
 import com.offerdesk.module.user.career.domain.vo.CareerCapabilityStat;
+import com.offerdesk.module.user.career.config.CareerRuleProperties;
 import com.offerdesk.module.user.career.domain.vo.CareerDirectionMatchVO;
 import com.offerdesk.module.user.career.domain.vo.CareerGapVO;
 import com.offerdesk.module.user.career.domain.vo.CareerNeighborVO;
@@ -73,6 +74,7 @@ public class CareerDirectionMatchServiceImpl implements CareerDirectionMatchServ
     private final JobFamilySupport jobFamilySupport;
     private final CareerFeedbackService careerFeedbackService;
     private final ObjectMapper objectMapper;
+    private final CareerRuleProperties careerRuleProperties;
 
     public CareerDirectionMatchServiceImpl(CareerMarketMapper careerMarketMapper,
             CareerMarketQueryService careerMarketQueryService,
@@ -83,7 +85,8 @@ public class CareerDirectionMatchServiceImpl implements CareerDirectionMatchServ
             JobMapper jobMapper,
             JobFamilySupport jobFamilySupport,
             CareerFeedbackService careerFeedbackService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            CareerRuleProperties careerRuleProperties) {
         this.careerMarketMapper = careerMarketMapper;
         this.careerMarketQueryService = careerMarketQueryService;
         this.careerMarketService = careerMarketService;
@@ -94,6 +97,7 @@ public class CareerDirectionMatchServiceImpl implements CareerDirectionMatchServ
         this.jobFamilySupport = jobFamilySupport;
         this.careerFeedbackService = careerFeedbackService;
         this.objectMapper = objectMapper;
+        this.careerRuleProperties = careerRuleProperties;
     }
 
     public CareerRecommendationVO recommend() {
@@ -236,24 +240,33 @@ public class CareerDirectionMatchServiceImpl implements CareerDirectionMatchServ
         double coreRatio = core.isEmpty() ? 0 : (double) coreCovered / core.size();
         double importantRatio = important.isEmpty() ? 0 : (double) importantCovered / important.size();
         double coverage = core.isEmpty()
-                ? importantRatio * 0.6
-                : coreRatio * 0.7 + importantRatio * 0.3;
-        double evidenceQuality = confidenceCount == 0 ? 0.25 : confidenceSum / confidenceCount;
-        double capabilityScore = coverage * (0.75 + 0.25 * evidenceQuality);
+                ? importantRatio * careerRuleProperties.getCoverageImportantOnlyFactor()
+                : coreRatio * careerRuleProperties.getCoverageCoreWeight()
+                        + importantRatio * careerRuleProperties.getCoverageImportantWeight();
+        double evidenceQuality = confidenceCount == 0
+                ? careerRuleProperties.getDefaultEvidenceQuality()
+                : confidenceSum / confidenceCount;
+        double capabilityScore = coverage * (careerRuleProperties.getEvidenceBase()
+                + careerRuleProperties.getEvidenceScale() * evidenceQuality);
 
         PreferenceResult preferenceResult = preferenceScore(family, direction, targetFamilies,
                 targetCities, expectedSalary, userSeniority, directionJobs);
         double preferenceScore = preferenceResult.score();
         double behaviorScore = behavior.score();
         if ("INTERESTED".equals(feedback)) {
-            preferenceScore = Math.min(1.0, preferenceScore + 0.08);
+            preferenceScore = Math.min(1.0,
+                    preferenceScore + careerRuleProperties.getInterestedDelta());
         } else if ("NOT_INTERESTED".equals(feedback)) {
-            preferenceScore = Math.max(0.0, preferenceScore - 0.25);
+            preferenceScore = Math.max(0.0,
+                    preferenceScore - careerRuleProperties.getNotInterestedDelta());
         } else if ("APPLIED".equals(feedback)) {
-            behaviorScore = Math.min(1.0, behaviorScore + 0.08);
+            behaviorScore = Math.min(1.0,
+                    behaviorScore + careerRuleProperties.getAppliedDelta());
         }
 
-        double total = 0.65 * capabilityScore + 0.20 * preferenceScore + 0.15 * behaviorScore;
+        double total = careerRuleProperties.getCapabilityWeight() * capabilityScore
+                + careerRuleProperties.getPreferenceWeight() * preferenceScore
+                + careerRuleProperties.getBehaviorWeight() * behaviorScore;
         int score = (int) Math.round(Math.max(0, Math.min(1, total)) * 100);
 
         List<String> reasons = new ArrayList<>();
@@ -271,10 +284,15 @@ public class CareerDirectionMatchServiceImpl implements CareerDirectionMatchServ
             reasons.add("该方向公共数据还在积累，当前按基础能力参考");
         }
 
-        double confidence = 0.2 + 0.05 * Math.min(profile.itemCount(), 8)
-                + 0.04 * Math.min(behavior.applications, 5)
-                + ("OBSERVED".equals(set.source()) ? 0.05 : 0);
-        confidence = Math.min(0.9, confidence);
+        double confidence = careerRuleProperties.getConfidenceBase()
+                + careerRuleProperties.getConfidencePerItem()
+                        * Math.min(profile.itemCount(), careerRuleProperties.getConfidenceMaxItems())
+                + careerRuleProperties.getConfidencePerApplication()
+                        * Math.min(behavior.applications,
+                                careerRuleProperties.getConfidenceMaxApplications())
+                + ("OBSERVED".equals(set.source())
+                        ? careerRuleProperties.getConfidenceObservedBonus() : 0);
+        confidence = Math.min(careerRuleProperties.getConfidenceCap(), confidence);
         BigDecimal confidenceValue = BigDecimal.valueOf(confidence).setScale(2, RoundingMode.HALF_UP);
 
         return new ScoredDirection(direction, family, score, BigDecimal.valueOf(coverage)
@@ -322,7 +340,10 @@ public class CareerDirectionMatchServiceImpl implements CareerDirectionMatchServ
         double cityScore = cityScore(targetCities, jobs);
         double salaryScore = salaryScore(expectedSalary, jobs);
         double seniorityScore = seniorityScore(userSeniority, jobs);
-        double score = familyScore * 0.5 + cityScore * 0.2 + salaryScore * 0.2 + seniorityScore * 0.1;
+        double score = familyScore * careerRuleProperties.getPreferenceFamilyWeight()
+                + cityScore * careerRuleProperties.getPreferenceCityWeight()
+                + salaryScore * careerRuleProperties.getPreferenceSalaryWeight()
+                + seniorityScore * careerRuleProperties.getPreferenceSeniorityWeight();
 
         List<String> notes = new ArrayList<>();
         if (targetFamilies.isEmpty()) {
@@ -394,7 +415,7 @@ public class CareerDirectionMatchServiceImpl implements CareerDirectionMatchServ
                     ? actual.min() - expected.max()
                     : expected.min() - actual.max();
             double base = Math.max(1, Math.min(actual.max(), expected.max()));
-            if (gap / base <= 0.15) {
+            if (gap / base <= careerRuleProperties.getSalaryNearRatio()) {
                 best = Math.max(best, 0.6);
             }
         }

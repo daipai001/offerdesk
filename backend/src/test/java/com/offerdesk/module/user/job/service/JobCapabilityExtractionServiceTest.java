@@ -1,8 +1,10 @@
 package com.offerdesk.module.user.job.service;
 
 import com.offerdesk.module.user.job.domain.entity.JobCapabilityExtractionEntity;
+import com.offerdesk.module.user.job.domain.entity.JobEntity;
 import com.offerdesk.module.user.job.domain.entity.RequirementEntity;
 import com.offerdesk.module.user.job.mapper.JobCapabilityExtractionMapper;
+import com.offerdesk.module.user.job.mapper.JobMapper;
 import com.offerdesk.module.user.job.mapper.RequirementMapper;
 import java.math.BigDecimal;
 import java.util.List;
@@ -30,13 +32,15 @@ class JobCapabilityExtractionServiceTest {
     private JobCapabilityExtractionMapper extractionMapper;
     @Mock
     private CareerMarketService careerMarketService;
+    @Mock
+    private JobMapper jobMapper;
 
     private JobCapabilityExtractionService service;
 
     @BeforeEach
     void setUp() {
         service = new JobCapabilityExtractionService(requirementMapper, extractionMapper,
-                careerMarketService);
+                careerMarketService, jobMapper);
     }
 
     @Test
@@ -67,6 +71,25 @@ class JobCapabilityExtractionServiceTest {
         assertEquals(2, rows.size());
         assertEquals(3, rows.get(0).importance);
         assertEquals(3, rows.get(1).importance);
+        assertEquals("RULE", rows.get(0).source);
+    }
+
+    @Test
+    void aiParsedJobMarksCapabilitiesAsAiSource() {
+        when(requirementMapper.listByJob(58L, 79L)).thenReturn(List.of(
+                requirement(1L, "熟悉 Java", 3)));
+        when(careerMarketService.matchCapabilitiesPerText(anyList()))
+                .thenReturn(List.of(Map.of(1L, 1)));
+        JobEntity job = new JobEntity();
+        job.id = 79L;
+        job.parseEngine = "LLM";
+        when(jobMapper.findById(58L, 79L)).thenReturn(job);
+
+        service.extract(58L, 79L);
+
+        List<JobCapabilityExtractionEntity> rows = captureRows();
+        assertEquals(1, rows.size());
+        assertEquals("AI", rows.get(0).source);
     }
 
     @SuppressWarnings("unchecked")

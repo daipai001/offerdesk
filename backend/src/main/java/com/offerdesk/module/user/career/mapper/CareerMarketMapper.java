@@ -5,6 +5,8 @@ import com.offerdesk.module.user.capability.domain.entity.CapabilityEntity;
 import com.offerdesk.module.user.career.domain.entity.CareerCapabilityStatRow;
 import com.offerdesk.module.user.career.domain.entity.CareerDirectionRow;
 import com.offerdesk.module.user.career.domain.entity.CareerTitleClusterEntity;
+import com.offerdesk.module.user.career.domain.entity.DirectionParentRow;
+import com.offerdesk.module.user.career.domain.entity.DirectionRuleRow;
 import com.offerdesk.module.user.job.domain.entity.JobEntity;
 import com.offerdesk.module.user.career.domain.entity.JobMarketSampleRow;
 import com.offerdesk.module.user.job.domain.entity.RequirementEntity;
@@ -46,6 +48,22 @@ public interface CareerMarketMapper {
 
     @Select("SELECT id, code, name FROM capability_taxonomy WHERE enabled = 1 ORDER BY id ASC")
     List<CapabilityEntity> listCapabilityCatalog();
+
+    /**
+     * 职业方向 → 所属大类。只取有父级且启用的行：
+     * 技术方向在库里 parent_code 为 NULL（它们是平铺的方向），这类行由调用方的内置表兜底。
+     */
+    @Select("SELECT code, parent_code FROM career_directions "
+            + "WHERE parent_code IS NOT NULL AND enabled = 1")
+    List<DirectionParentRow> listDirectionParents();
+
+    /**
+     * 岗位方向分类规则，按 priority 升序；调用方按 priority 分组还原成"一组关键词 → 一个方向"。
+     * 表不存在或为空时由调用方回退到 resources/data/direction-rules.json。
+     */
+    @Select("SELECT direction_code, family_code, keyword, priority FROM direction_rules "
+            + "WHERE enabled = 1 ORDER BY priority ASC, id ASC")
+    List<DirectionRuleRow> listDirectionRules();
 
     @Select("SELECT id, code, name FROM capability_taxonomy WHERE code = #{code} AND enabled = 1 LIMIT 1")
     CapabilityEntity findCapability(@Param("code") String code);

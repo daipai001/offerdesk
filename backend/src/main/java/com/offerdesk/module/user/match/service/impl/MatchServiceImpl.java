@@ -28,6 +28,7 @@ import com.offerdesk.module.user.resume.mapper.ResumeMapper;
 import com.offerdesk.module.user.account.mapper.UserMapper;
 import com.offerdesk.module.user.account.mapper.UserProfileMapper;
 import com.offerdesk.module.user.match.support.CapabilityMatchEngine;
+import com.offerdesk.module.user.match.support.MatchTextRules;
 import com.offerdesk.module.user.match.support.SalaryParser;
 import com.offerdesk.module.user.job.support.CitySupport;
 import com.offerdesk.module.user.job.support.JobFamilySupport;
@@ -45,8 +46,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,11 +65,6 @@ public class MatchServiceImpl implements MatchService {
 
     private static final String ENGINE = "RULE";
     private static final int REPORT_HISTORY_LIMIT = 20;
-    private static final Pattern YEAR_PATTERN = Pattern.compile("(\\d{1,2}(?:\\.\\d+)?)\\s*年");
-    private static final List<String> EDUCATION_WORDS =
-            List.of("学历", "本科", "硕士", "博士", "大专", "专科", "统招", "985", "211");
-    private static final List<String> LANGUAGE_WORDS =
-            List.of("英语", "英文", "四级", "六级", "cet", "雅思", "托福", "双语");
 
     private final JobMapper jobMapper;
     private final RequirementMapper requirementMapper;
@@ -427,14 +421,14 @@ public class MatchServiceImpl implements MatchService {
 
     private GateResult educationGate(List<RequirementEntity> requirements, List<EvidenceItem> evidence,
             UserProfileEntity profile) {
-        RequirementEntity requirement = requirements.stream()
-                .filter(item -> "EDUCATION".equalsIgnoreCase(item.reqType)
-                        || containsAny(item.content, EDUCATION_WORDS))
-                .findFirst().orElse(null);
+        // 只有权重 >= 2 的学历要求才进入硬门槛；「硕士优先」这类 weight=1 的要求
+        // 不能被当成必须项，否则本科候选人会被误杀。
+        RequirementEntity requirement = MatchTextRules.pickHardEducationRequirement(
+                requirements, matchRuleProperties.getEducationWords());
         if (requirement == null) {
             return null;
         }
-        int required = degreeLevel(requirement.content);
+        int required = MatchTextRules.requiredDegreeLevel(requirement.content);
         if (required == 0) {
             return null;
         }
@@ -481,8 +475,9 @@ public class MatchServiceImpl implements MatchService {
         RequirementEntity target = null;
         BigDecimal requiredYears = null;
         for (RequirementEntity requirement : requirements) {
-            BigDecimal years = extractYears(requirement.content);
-            if (years != null && (requiredYears == null || years.compareTo(requiredYears) > 0)) {
+            BigDecimal years = MatchTextRules.requiredYears(requirement.content);
+            if (years != null && years.signum() > 0
+                    && (requiredYears == null || years.compareTo(requiredYears) > 0)) {
                 target = requirement;
                 requiredYears = years;
             }
@@ -499,7 +494,7 @@ public class MatchServiceImpl implements MatchService {
                 return new GateResult("经验", "MET", "画像经验 " + years + " 年，满足要求",
                         target.id, null, null);
             }
-            if (gap.compareTo(BigDecimal.ONE) <= 0) {
+            if (gap.compareTo(BigDecimal.valueOf(matchRuleProperties.getExperienceNearYears())) <= 0) {
                 return new GateResult("经验", "NEAR", "要求 " + requiredYears + " 年，画像经验 "
                         + years + " 年，接近门槛", target.id, null, null);
             }
@@ -518,7 +513,7 @@ public class MatchServiceImpl implements MatchService {
             return new GateResult(label, "MET", "能力库证据显示 " + hit.years() + " 年经验，满足要求",
                     target.id, hit.item().id(), hit.item().title());
         }
-        if (gap.compareTo(BigDecimal.ONE) <= 0) {
+        if (gap.compareTo(BigDecimal.valueOf(matchRuleProperties.getExperienceNearYears())) <= 0) {
             return new GateResult(label, "NEAR", "要求 " + requiredYears + " 年，现有证据 "
                     + hit.years() + " 年，接近门槛", target.id, hit.item().id(), hit.item().title());
         }
@@ -546,7 +541,8 @@ public class MatchServiceImpl implements MatchService {
         String source = "画像";
         if (targets.isEmpty()) {
             List<Map<String, Object>> topFamilies = profileMapper.topAppliedFamilies(userId);
-            if (!topFamilies.isEmpty() && toLong(topFamilies.get(0).get("count")) >= 10) {
+            if (!topFamilies.isEmpty() && toLong(topFamilies.get(0).get("count"))
+                    >= matchRuleProperties.getBehaviorPreferenceMinApplications()) {
                 String family = String.valueOf(topFamilies.get(0).get("family"));
                 targets = List.of(familySupport.textOf(family));
                 source = "投递行为";
@@ -601,12 +597,14 @@ public class MatchServiceImpl implements MatchService {
         }
         if (expected.min() > jobSalary.max()) {
             double gap = expected.min() - jobSalary.max();
-            double tolerance = Math.max(3, jobSalary.max() * 0.15);
+            double tolerance = Math.max(matchRuleProperties.getSalaryToleranceMinK(),
+                    jobSalary.max() * matchRuleProperties.getSalaryToleranceRatio());
             return new GateResult("薪资", gap <= tolerance ? "NEAR" : "FAIL",
                     note + "，期望高于 JD 上限约 " + Math.round(gap) + "K", null, null, null);
         }
         double gap = jobSalary.min() - expected.max();
-        double tolerance = Math.max(3, jobSalary.min() * 0.15);
+        double tolerance = Math.max(matchRuleProperties.getSalaryToleranceMinK(),
+                jobSalary.min() * matchRuleProperties.getSalaryToleranceRatio());
         return new GateResult("薪资", gap <= tolerance ? "NEAR" : "FAIL",
                 note + "，JD 下限高于期望约 " + Math.round(gap) + "K", null, null, null);
     }
@@ -656,13 +654,13 @@ public class MatchServiceImpl implements MatchService {
 
     private GateResult languageGate(List<RequirementEntity> requirements, List<EvidenceItem> evidence) {
         RequirementEntity requirement = requirements.stream()
-                .filter(item -> containsAny(item.content, LANGUAGE_WORDS))
+                .filter(item -> containsAny(item.content, matchRuleProperties.getLanguageWords()))
                 .findFirst().orElse(null);
         if (requirement == null) {
             return null;
         }
         EvidenceItem hit = evidence.stream()
-                .filter(item -> containsAny(item.searchText(), LANGUAGE_WORDS))
+                .filter(item -> containsAny(item.searchText(), matchRuleProperties.getLanguageWords()))
                 .findFirst().orElse(null);
         if (hit == null) {
             return new GateResult("语言", "NEAR", "JD 提出语言要求「" + safe(requirement.content)
@@ -710,16 +708,11 @@ public class MatchServiceImpl implements MatchService {
     }
 
     private GateResult gateFor(RequirementEntity requirement, List<GateResult> gates) {
+        if (requirement.id == null) {
+            return null;
+        }
         for (GateResult gate : gates) {
-            if ("学历".equals(gate.type())
-                    && ("EDUCATION".equalsIgnoreCase(requirement.reqType)
-                    || containsAny(requirement.content, EDUCATION_WORDS))) {
-                return gate;
-            }
-            if ("经验".equals(gate.type()) && extractYears(requirement.content) != null) {
-                return gate;
-            }
-            if ("语言".equals(gate.type()) && containsAny(requirement.content, LANGUAGE_WORDS)) {
+            if (requirement.id.equals(gate.requirementId())) {
                 return gate;
             }
         }
@@ -1012,28 +1005,11 @@ public class MatchServiceImpl implements MatchService {
         }
     }
 
-    private int degreeLevel(String text) {
-        String value = safe(text);
-        if (value.contains("博士")) {
-            return 4;
-        }
-        if (value.contains("硕士")) {
-            return 3;
-        }
-        if (value.contains("本科")) {
-            return 2;
-        }
-        if (value.contains("大专") || value.contains("专科")) {
-            return 1;
-        }
-        return 0;
-    }
-
     private DegreeEvidence highestDegree(List<EvidenceItem> evidence) {
         int best = 0;
         EvidenceItem bestItem = null;
         for (EvidenceItem item : evidence) {
-            int level = degreeLevel(item.searchText());
+            int level = MatchTextRules.highestDegreeLevel(item.searchText());
             if (level > best) {
                 best = level;
                 bestItem = item;
@@ -1042,25 +1018,13 @@ public class MatchServiceImpl implements MatchService {
         return best == 0 ? null : new DegreeEvidence(best, bestItem);
     }
 
-    private BigDecimal extractYears(String text) {
-        Matcher matcher = YEAR_PATTERN.matcher(safe(text));
-        BigDecimal result = null;
-        while (matcher.find()) {
-            BigDecimal years = new BigDecimal(matcher.group(1));
-            if (years.compareTo(BigDecimal.ZERO) > 0 && years.compareTo(BigDecimal.valueOf(20)) <= 0
-                    && (result == null || years.compareTo(result) > 0)) {
-                result = years;
-            }
-        }
-        return result;
-    }
-
     private YearEvidence highestYears(List<EvidenceItem> evidence) {
         BigDecimal best = null;
         EvidenceItem bestItem = null;
         for (EvidenceItem item : evidence) {
-            BigDecimal years = extractYears(item.searchText());
-            if (years != null && (best == null || years.compareTo(best) > 0)) {
+            BigDecimal years = MatchTextRules.requiredYears(item.searchText());
+            if (years != null && years.signum() > 0
+                    && (best == null || years.compareTo(best) > 0)) {
                 best = years;
                 bestItem = item;
             }

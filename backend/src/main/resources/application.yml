@@ -59,6 +59,46 @@ offerdesk:
     gate-near-cap: ${MATCH_GATE_NEAR_CAP:75}
     # 软性要求（沟通、自驱等）的计分权重
     soft-weight: ${MATCH_SOFT_WEIGHT:1}
+    # 薪资门槛容差：固定下限（K）与岗位上限比例取较大值
+    salary-tolerance-min-k: ${MATCH_SALARY_TOLERANCE_MIN_K:3}
+    salary-tolerance-ratio: ${MATCH_SALARY_TOLERANCE_RATIO:0.15}
+    # 经验差不超过该年限时判 NEAR
+    experience-near-years: ${MATCH_EXPERIENCE_NEAR_YEARS:1}
+    # 画像未填目标岗位族时，投递次数达到该值才启用行为偏好
+    behavior-preference-min-applications: ${MATCH_BEHAVIOR_MIN_APPLICATIONS:10}
+    # 学历 / 语言识别词；逗号分隔，可用环境变量覆盖
+    education-words: "${MATCH_EDUCATION_WORDS:学历,本科,硕士,博士,大专,专科,统招,985,211,bachelor,master's,masters,master degree,phd,doctorate,doctoral,associate degree,undergraduate}"
+    language-words: "${MATCH_LANGUAGE_WORDS:英语,英文,四级,六级,cet,雅思,托福,双语,english,toefl,ielts,bilingual}"
+  career:
+    # 方向推荐总分权重：能力覆盖 / 偏好 / 行为
+    capability-weight: ${CAREER_CAPABILITY_WEIGHT:0.65}
+    preference-weight: ${CAREER_PREFERENCE_WEIGHT:0.20}
+    behavior-weight: ${CAREER_BEHAVIOR_WEIGHT:0.15}
+    # 用户反馈修正
+    interested-delta: ${CAREER_INTERESTED_DELTA:0.08}
+    not-interested-delta: ${CAREER_NOT_INTERESTED_DELTA:0.25}
+    applied-delta: ${CAREER_APPLIED_DELTA:0.08}
+    # 偏好分内部权重：岗位族 / 城市 / 薪资 / 职级
+    preference-family-weight: ${CAREER_PREFERENCE_FAMILY_WEIGHT:0.5}
+    preference-city-weight: ${CAREER_PREFERENCE_CITY_WEIGHT:0.2}
+    preference-salary-weight: ${CAREER_PREFERENCE_SALARY_WEIGHT:0.2}
+    preference-seniority-weight: ${CAREER_PREFERENCE_SENIORITY_WEIGHT:0.1}
+    salary-near-ratio: ${CAREER_SALARY_NEAR_RATIO:0.15}
+    # 能力覆盖内部权重
+    coverage-core-weight: ${CAREER_COVERAGE_CORE_WEIGHT:0.7}
+    coverage-important-weight: ${CAREER_COVERAGE_IMPORTANT_WEIGHT:0.3}
+    coverage-important-only-factor: ${CAREER_COVERAGE_IMPORTANT_ONLY_FACTOR:0.6}
+    evidence-base: ${CAREER_EVIDENCE_BASE:0.75}
+    evidence-scale: ${CAREER_EVIDENCE_SCALE:0.25}
+    default-evidence-quality: ${CAREER_DEFAULT_EVIDENCE_QUALITY:0.25}
+    # 置信度公式
+    confidence-base: ${CAREER_CONFIDENCE_BASE:0.2}
+    confidence-per-item: ${CAREER_CONFIDENCE_PER_ITEM:0.05}
+    confidence-max-items: ${CAREER_CONFIDENCE_MAX_ITEMS:8}
+    confidence-per-application: ${CAREER_CONFIDENCE_PER_APPLICATION:0.04}
+    confidence-max-applications: ${CAREER_CONFIDENCE_MAX_APPLICATIONS:5}
+    confidence-observed-bonus: ${CAREER_CONFIDENCE_OBSERVED_BONUS:0.05}
+    confidence-cap: ${CAREER_CONFIDENCE_CAP:0.9}
   jwt:
     # 必须通过环境变量注入，长度至少 32 字节；本地开发在 config/application-local.yml 中配置
     secret: ${JWT_SECRET:}

@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.offerdesk.common.dictionary.KeywordDictionary;
 import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.ratelimit.RateLimitService;
@@ -71,12 +72,6 @@ public class ResumeOptimizationServiceImpl implements ResumeOptimizationService 
     private static final int MAX_SUMMARY_LENGTH = 512;
     private static final int MAX_VERSION_NAME_LENGTH = 32;
     private static final Pattern TOKEN_PATTERN = Pattern.compile("[A-Za-z][A-Za-z0-9+#./-]{1,}");
-    private static final List<String> SKILL_WORDS = List.of(
-            "java", "spring", "mysql", "redis", "rabbitmq", "kafka", "mybatis", "dubbo", "docker",
-            "kubernetes", "k8s", "linux", "python", "go", "sql", "mongodb", "elasticsearch",
-            "分布式", "高并发", "微服务", "消息队列", "缓存", "幂等", "分库分表", "性能优化",
-            "数据分析", "数据仓库", "机器学习", "算法", "云原生", "容器", "监控", "自动化",
-            "项目管理", "用户增长", "运营", "产品", "设计", "销售", "客户", "英语");
     private static final String SYSTEM_PROMPT = """
             你是简历岗位定制助手，只输出一个 JSON 对象，不要 markdown、不要解释。
             JSON 结构：
@@ -538,7 +533,7 @@ public class ResumeOptimizationServiceImpl implements ResumeOptimizationService 
     private Set<String> keywords(String content) {
         Set<String> values = new LinkedHashSet<>();
         String lower = content == null ? "" : content.toLowerCase(Locale.ROOT);
-        for (String word : SKILL_WORDS) {
+        for (String word : KeywordDictionary.skillWords()) {
             if (lower.contains(word)) {
                 values.add(word);
             }

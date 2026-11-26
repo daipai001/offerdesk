@@ -2,6 +2,7 @@ package com.offerdesk.module.user.job.support;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * 岗位要求项的展示与计分辅助规则。
@@ -22,6 +23,14 @@ public final class RequirementSupport {
     private static final List<String> ALTERNATIVE_WORDS = List.of(
             "或", "至少一门", "至少一种", "任选", "之一");
 
+    /** 出现这些并列词时，“或”只覆盖其中一部分，不能把整条要求直接判满分。 */
+    private static final List<String> CONJUNCTION_WORDS = List.of(
+            "且", "同时", "并且", "并需", "以及", "还需", "还要求", "并要求", "；", ";");
+
+    /** 按逗号、分号、句号、换行和并列连词切子句；避免一个“沟通”把整条技术要降权。 */
+    private static final Pattern CLAUSE_SPLIT =
+            Pattern.compile("[，,；;。\\n]|并且|同时|以及|且");
+
     private RequirementSupport() {
     }
 
@@ -30,9 +39,35 @@ public final class RequirementSupport {
         return ALTERNATIVE_WORDS.stream().anyMatch(text::contains);
     }
 
-    /** 是否属于软性/主观要求：直接看内容里的自述型关键词，不依赖解析出的类型。 */
+    /** 是否同时包含“且/同时/以及”等并列语义，用于避免 OR 规则误判整条要求。 */
+    public static boolean hasConjunction(String content) {
+        String text = content == null ? "" : content;
+        return CONJUNCTION_WORDS.stream().anyMatch(text::contains);
+    }
+
+    /**
+     * 是否属于软性 / 主观要求。
+     *
+     * <p>按子句判断：只有每个子句都是软性描述时才降权。
+     * 「熟悉 Java，具备良好的沟通能力」仍然保留技术要求的权重。</p>
+     */
     public static boolean isSoft(String content) {
-        String text = content == null ? "" : content.toLowerCase(Locale.ROOT);
+        String value = content == null ? "" : content;
+        boolean hasClause = false;
+        for (String clause : CLAUSE_SPLIT.split(value, -1)) {
+            String text = clause.trim().toLowerCase(Locale.ROOT);
+            if (text.isEmpty()) {
+                continue;
+            }
+            hasClause = true;
+            if (!containsSoftWord(text)) {
+                return false;
+            }
+        }
+        return hasClause;
+    }
+
+    private static boolean containsSoftWord(String text) {
         return SOFT_WORDS.stream().anyMatch(text::contains);
     }
 

@@ -10,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -20,10 +19,12 @@ import org.springframework.stereotype.Component;
  *
  * <p>两层来源：
  * <ol>
- *   <li>代码内置的六类别名表（TECH/DATA/PRODUCT/DESIGN/OPERATION/SALES/OTHER），保证规则表为空时行为不变；</li>
+ *   <li>内置别名表 {@link JobFamilyCatalog}（{@code resources/data/job-family-aliases.json}），
+ *       数组顺序即优先级，保证「产品运营」这类歧义标题在不同 JVM 启动后结果一致；</li>
  *   <li>管理端发布的 job_family_rules：family 必须能归一到上述枚举（枚举码或其中文名），
- *       keywords 作为该族的额外别名。family 无法归一的行会被忽略，不影响匹配。</li>
+ *       keywords 作为该族的额外别名。内置别名优先，规则表只做补充。</li>
  * </ol>
+ *
  * 规则表按 30 秒 TTL 缓存，发布规则后最多半分钟生效，避免每次匹配都查库。
  */
 @Component
@@ -31,16 +32,6 @@ public class JobFamilySupport {
 
     private static final Logger log = LoggerFactory.getLogger(JobFamilySupport.class);
     private static final long CACHE_TTL_MILLIS = 30_000L;
-
-    private static final Map<String, List<String>> ALIASES = Map.of(
-            "TECH", List.of("技术", "研发", "开发", "后端", "前端", "全栈", "测试", "运维",
-                    "客户端", "安卓", "android", "ios", "架构"),
-            "DATA", List.of("数据", "数据分析", "数据开发", "算法", "机器学习", "ai"),
-            "PRODUCT", List.of("产品", "产品经理"),
-            "DESIGN", List.of("设计", "ui", "ux", "交互", "视觉"),
-            "OPERATION", List.of("运营", "用户运营", "内容运营"),
-            "SALES", List.of("销售", "市场", "商务", "客户"),
-            "OTHER", List.of("其他"));
 
     private final JobFamilyRuleMapper jobFamilyRuleMapper;
     private final ObjectMapper objectMapper;
@@ -55,18 +46,8 @@ public class JobFamilySupport {
 
     /** 枚举转中文名。 */
     public String textOf(String family) {
-        if (family == null) {
-            return "其他";
-        }
-        return switch (family) {
-            case "TECH" -> "技术";
-            case "DATA" -> "数据";
-            case "PRODUCT" -> "产品";
-            case "DESIGN" -> "设计";
-            case "OPERATION" -> "运营";
-            case "SALES" -> "销售/市场";
-            default -> "其他";
-        };
+        JobFamilyCatalog.Family definition = JobFamilyCatalog.byCode(family);
+        return definition == null ? "其他" : definition.name();
     }
 
     /** 自由文本转岗位族枚举；无法识别时返回 null。内置别名优先，其次查规则表。 */
@@ -75,7 +56,7 @@ public class JobFamilySupport {
             return null;
         }
         String value = target.trim().toLowerCase(Locale.ROOT);
-        String builtIn = resolveBuiltIn(value);
+        String builtIn = JobFamilyCatalog.resolve(value);
         if (builtIn != null) {
             return builtIn;
         }
@@ -103,31 +84,17 @@ public class JobFamilySupport {
 
     // ------------------------------------------------------------------
 
-    private static String resolveBuiltIn(String value) {
-        for (Map.Entry<String, List<String>> entry : ALIASES.entrySet()) {
-            if (entry.getKey().equalsIgnoreCase(value)) {
-                return entry.getKey();
-            }
-            for (String alias : entry.getValue()) {
-                if (value.contains(alias)) {
-                    return entry.getKey();
-                }
-            }
-        }
-        return null;
-    }
-
     /** 把规则表的族名归一到枚举；归不到的行会被忽略（family 建议用六类族名或其中文名）。 */
     private static String codeOfFamily(String family) {
         if (family == null || family.isBlank()) {
             return null;
         }
         String trimmed = family.trim();
-        String upper = trimmed.toUpperCase(Locale.ROOT);
-        if (ALIASES.containsKey(upper)) {
-            return upper;
+        JobFamilyCatalog.Family exact = JobFamilyCatalog.byCode(trimmed.toUpperCase(Locale.ROOT));
+        if (exact != null) {
+            return exact.code();
         }
-        return resolveBuiltIn(trimmed.toLowerCase(Locale.ROOT));
+        return JobFamilyCatalog.resolve(trimmed.toLowerCase(Locale.ROOT));
     }
 
     private Map<String, String> currentRuleAliases() {
@@ -148,8 +115,12 @@ public class JobFamilySupport {
 
     private Map<String, String> loadRuleAliases() {
         try {
+            List<JobFamilyRuleEntity> active = jobFamilyRuleMapper.listActive();
             Map<String, String> loaded = new LinkedHashMap<>();
-            for (JobFamilyRuleEntity rule : jobFamilyRuleMapper.listActive()) {
+            if (active == null) {
+                return loaded;
+            }
+            for (JobFamilyRuleEntity rule : active) {
                 String code = codeOfFamily(rule.family);
                 if (code == null) {
                     log.warn("job family rule ignored, family cannot map to enum: {}", rule.family);

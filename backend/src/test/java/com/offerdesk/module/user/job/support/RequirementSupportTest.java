@@ -29,4 +29,19 @@ class RequirementSupportTest {
         assertTrue(RequirementSupport.isSoft("具备良好的沟通能力和团队协作精神"));
         assertEquals(1, RequirementSupport.scoringWeight("具备良好的沟通能力和团队协作精神", 3));
     }
+
+    @Test
+    void mixedTechnicalAndSoftClauseKeepsTechnicalWeight() {
+        assertFalse(RequirementSupport.isSoft("熟悉 Java，具备良好的沟通能力"));
+        assertEquals(3, RequirementSupport.scoringWeight("熟悉 Java，具备良好的沟通能力", 3));
+        assertTrue(RequirementSupport.isSoft("学习能力强，且具备良好的沟通能力"));
+    }
+
+    @Test
+    void detectsConjunctionInsideAlternativeRequirement() {
+        assertTrue(RequirementSupport.hasConjunction("Java 或 Python，且熟悉 SQL"));
+        assertTrue(RequirementSupport.hasConjunction("Java 或 Go，同时了解 Redis"));
+        assertFalse(RequirementSupport.hasConjunction("Java 或 Python"));
+        assertFalse(RequirementSupport.hasConjunction("至少一门语言（Java/Python）"));
+    }
 }
