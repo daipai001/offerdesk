@@ -95,4 +95,25 @@ class JobParseServiceTest {
         assertEquals(1, service.weightOf("有 AI 开发经验优先"));
         assertEquals(1, service.weightOf("熟悉 Java，有微服务经验优先"));
     }
+
+    @Test
+    void parsesEnglishRequirementSection() {
+        JobParseService service = new JobParseService();
+        String jd = """
+                Senior Backend Engineer
+                Requirements:
+                - Bachelor's degree or above
+                - 3+ years of Java experience
+                - Experience with Spring Boot and MySQL
+                Benefits:
+                - Health insurance
+                """;
+
+        JobParseService.ParseResult result = service.parse(jd, null);
+
+        assertEquals(3, result.requirements().size());
+        assertEquals("EDUCATION", result.requirements().get(0).reqType());
+        assertEquals("EXPERIENCE", result.requirements().get(1).reqType());
+        assertEquals("SKILL", result.requirements().get(2).reqType());
+    }
 }

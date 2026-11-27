@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
 import com.offerdesk.common.dictionary.KeywordDictionary;
 import com.offerdesk.module.user.job.support.CityDictionary;
 import com.offerdesk.module.user.job.support.JobFamilySupport;
+import com.offerdesk.module.user.job.support.RequirementSupport;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -47,15 +48,23 @@ public class JobParseService {
     private static final Pattern BULLET_PREFIX = Pattern.compile(
             "^[\\s\\u3000•·●○◦\\-—*]+|^\\d{1,2}[、.．)）]\\s*|^[一二三四五六七八九十]{1,2}[、.．)）]\\s*");
     private static final Pattern REQUIREMENT_HEADING = Pattern.compile(
-            "^(任职要求|岗位要求|职位要求|任职资格|能力要求|我们希望你|你需要具备|要求)[:：]?.*$");
+            "^(任职要求|岗位要求|职位要求|任职资格|能力要求|我们希望你|你需要具备|要求)[:：]?.*$"
+                    + "|^(requirements?|qualifications?|what you.{0,2}ll need|what we.{0,2}re looking for"
+                    + "|about you|your profile|skills?)[:：]?$",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern REQUIREMENT_STOP = Pattern.compile(
-            "^(岗位职责|工作职责|职位描述|工作内容|福利待遇|薪资福利|加分项|关于我们|公司介绍|联系方式).*$");
+            "^(岗位职责|工作职责|职位描述|工作内容|福利待遇|薪资福利|加分项|关于我们|公司介绍|联系方式).*$"
+                    + "|^(responsibilities|what you.{0,2}ll do|job description|benefits?|perks?"
+                    + "|about us|company|contact)[:：]?$",
+            Pattern.CASE_INSENSITIVE);
 
     private static final List<String> REQUIREMENT_KEYWORDS = List.of(
             "熟悉", "掌握", "精通", "了解", "具备", "能够", "经验", "本科", "硕士", "博士", "学历",
-            "专业", "技能", "能力", "优先", "加分");
-    private static final List<String> PREFERRED_WORDS = List.of("优先", "加分", "更佳", "最好");
-    private static final List<String> STRONG_WORDS = List.of("精通", "必须", "至少", "熟练", "核心", "要求");
+            "专业", "技能", "能力", "优先", "加分",
+            "experience", "proficient", "familiar", "knowledge", "degree", "years");
+    private static final List<String> STRONG_WORDS = List.of(
+            "精通", "必须", "至少", "熟练", "核心", "要求",
+            "must", "required", "at least", "proficient", "minimum");
     private static final Pattern CLAUSE_SPLIT =
             Pattern.compile("[，,；;。\\n]|并且|同时|以及|且");
 
@@ -114,7 +123,7 @@ public class JobParseService {
                 if (explicitSection.contains(line)) {
                     continue;
                 }
-                if (containsAny(line.text(), REQUIREMENT_KEYWORDS)) {
+                if (containsAnyIgnoreCase(line.text(), REQUIREMENT_KEYWORDS)) {
                     fallback.add(line);
                 }
             }
@@ -145,10 +154,16 @@ public class JobParseService {
      */
     public String classifyRequirement(String content) {
         String text = content == null ? "" : content;
-        if (containsAny(text, List.of("本科", "硕士", "博士", "学历", "专业", "985", "211", "统招"))) {
+        if (containsAnyIgnoreCase(text, List.of("本科", "硕士", "博士", "学历", "专业", "985", "211", "统招",
+                "bachelor", "master", "phd", "degree", "doctorate"))) {
             return "EDUCATION";
         }
-        if (containsAny(text, List.of("经验", "实习", "工作年限", "年以上", "应届"))) {
+        if (containsAnyIgnoreCase(text, List.of("experience with", "proficient", "familiar",
+                "knowledge of"))) {
+            return "SKILL";
+        }
+        if (containsAnyIgnoreCase(text, List.of("经验", "实习", "工作年限", "年以上", "应届",
+                "experience", "years", "intern"))) {
             return "EXPERIENCE";
         }
         if (containsAny(text, KeywordDictionary.skillKeywords())) {
@@ -214,9 +229,9 @@ public class JobParseService {
                 continue;
             }
             int clauseWeight = base;
-            if (containsAny(trimmed, PREFERRED_WORDS)) {
+            if (RequirementSupport.isPreferred(trimmed)) {
                 clauseWeight = 1;
-            } else if (containsAny(trimmed, STRONG_WORDS)) {
+            } else if (containsAnyIgnoreCase(trimmed, STRONG_WORDS)) {
                 clauseWeight = 3;
             }
             result = Math.max(result, clauseWeight);
@@ -503,6 +518,19 @@ public class JobParseService {
 
     private String cleanLine(String line) {
         return BULLET_PREFIX.matcher(line.trim()).replaceFirst("").trim();
+    }
+
+    private boolean containsAnyIgnoreCase(String text, List<String> keywords) {
+        if (text == null) {
+            return false;
+        }
+        String value = text.toLowerCase(Locale.ROOT);
+        for (String keyword : keywords) {
+            if (value.contains(keyword.toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean containsAny(String text, List<String> keywords) {

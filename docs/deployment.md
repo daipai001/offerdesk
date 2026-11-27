@@ -62,6 +62,10 @@ java -Dloader.main=com.offerdesk.common.security.BackupCipher \
   /tmp/offerdesk.sql.gz "$BACKUP_ENCRYPTION_KEY"
 gunzip -c /tmp/offerdesk.sql.gz | mysql -uroot -p offerdesk
 
+# 注意：2026-11-27 之前的加密备份是「未压缩 SQL + AES-GCM」，解密后直接导入，不要再 gunzip：
+# mysql -uroot -p offerdesk < /tmp/offerdesk.sql
+# 可先 `gunzip -t /tmp/offerdesk.sql.gz` 判断；若报 invalid magic，就按未压缩 SQL 处理。
+
 # 若显式设置 DB_BACKUP_ENCRYPTION_ENABLED=false，则生成明文 .sql.gz，可直接：
 # gunzip -c /data/backups/offerdesk-YYYYMMDD-HHMMSS.sql.gz | mysql -uroot -p offerdesk
 ```
@@ -154,28 +158,27 @@ CI 不接触生产环境，也不读取部署密钥。
 - push `v*` tag
 - 手动 `workflow_dispatch`
 
-流程：
+流程（当前生产使用 Docker Compose）：
 
 ```text
 build job
   ├─ 后端 mvn package（包含测试）
   ├─ 管理端 npm ci / audit / test / build
-  └─ 打包 release：jar、admin-dist.tar.gz、migrations.tar.gz、远程部署脚本
+  └─ 打包源码 release：git archive 生成 offerdesk-src.tar.gz + remote-deploy-docker.sh
         ↓
 deploy job（environment: production）
-  ├─ 校验部署 secrets / vars
+  ├─ 校验部署 secrets
   ├─ 上传 release 到服务器 /tmp/offerdesk-release-<sha>
-  ├─ remote-deploy-backend.sh
-  │    ├─ 解包到 /opt/offerdesk/releases/<sha>
-  │    ├─ 执行未应用的 docs/migrations/*.sql
-  │    ├─ 切换 /opt/offerdesk/current 软链
-  │    └─ systemctl restart；失败自动切回上一个 release
-  ├─ remote-deploy-admin.sh
-  │    ├─ 解包到 /var/www/offerdesk-admin/releases/<sha>
-  │    ├─ 切换 current 软链
-  │    └─ nginx -t + reload
+  ├─ remote-deploy-docker.sh
+  │    ├─ 备份现有 .env 和 docker-compose.yml
+  │    ├─ 解包源码到 APP_DIR（默认 /opt/offerdesk-src）
+  │    ├─ docker compose config 校验
+  │    ├─ docker compose up -d --build（db-init 自动执行未应用迁移）
+  │    └─ 轮询 /api/v1/health/ready
   └─ 可选健康检查 DEPLOY_HEALTH_URL
 ```
+
+> CD 只覆盖源码，不会覆盖服务器的 `.env`。数据库密码、JWT、AI/微信/OSS 密钥仍由服务器上的 `/opt/offerdesk-src/.env` 管理。
 
 为了首次接入不出现“每次 push 都失败”，deploy job 默认要求仓库变量：
 
@@ -203,18 +206,17 @@ DEPLOY_ENABLED=true
 | 名称 | 必填 | 示例 | 说明 |
 | --- | --- | --- | --- |
 | `DEPLOY_ENABLED` | 是 | `true` | 打开后 push main 才会自动部署 |
-| `DEPLOY_APP_DIR` | 是 | `/opt/offerdesk` | 后端 release 根目录 |
-| `DEPLOY_ADMIN_DIR` | 是 | `/var/www/offerdesk-admin` | 管理端静态文件根目录 |
-| `DEPLOY_SERVICE_NAME` | 否 | `offerdesk-backend` | systemd 服务名 |
-| `DEPLOY_ENV_FILE` | 否 | `/etc/offerdesk/backend.env` | 后端环境变量文件，迁移脚本从这里读 DB 配置 |
-| `DEPLOY_RUN_MIGRATIONS` | 否 | `true` | 是否在发布时自动执行迁移；`false` 可跳过 |
-| `DEPLOY_NGINX_SERVICE` | 否 | `nginx` | reload 的 Nginx 服务名 |
-| `DEPLOY_HEALTH_URL` | 否 | `https://admin.example.com/api/v1/health/ready` | 部署后健康检查地址（校验 MySQL/Redis） |
-| `VITE_API_BASE_URL` | 否 | `https://admin.example.com` | 管理端 API 地址；同域部署可留空，生产会走相对地址 |
+| `DEPLOY_APP_DIR` | 否 | `/opt/offerdesk-src` | Docker Compose 源码目录；默认 `/opt/offerdesk-src` |
+| `DEPLOY_HEALTH_URL` | 否 | `https://myhyw.asia/api/v1/health/ready` | 部署后健康检查地址；默认生产域名 |
+| `VITE_API_BASE_URL` | 否 | 留空 | 管理端 API 地址；同域部署留空，生产走相对地址 |
 
 `DEPLOY_SSH_KEY` 只放 Secrets，不要写进仓库。
 
 ## 五、服务器一次性准备
+
+> 以下是旧版原生 systemd 部署说明，仅保留兼容。当前生产使用 Docker Compose，
+> 服务器准备见「一、Docker 快速启动」；CD 通过 `remote-deploy-docker.sh` 覆盖
+> `/opt/offerdesk-src` 源码并执行 `docker compose up -d --build`，不会覆盖 `.env`。
 
 以下示例假定：
 

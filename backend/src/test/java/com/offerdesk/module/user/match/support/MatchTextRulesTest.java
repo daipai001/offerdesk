@@ -85,6 +85,27 @@ class MatchTextRulesTest {
         assertEquals(2L, picked.id);
     }
 
+    @Test
+    void fallbackEducationRequirementWithWeightOneIsStillHard() {
+        RequirementEntity fallbackBachelor = requirement(3L, "本科", 1);
+
+        RequirementEntity picked = MatchTextRules.pickHardEducationRequirement(
+                List.of(fallbackBachelor), List.of("本科", "硕士"));
+
+        assertEquals(3L, picked.id);
+    }
+
+    @Test
+    void mixedPreferredEducationRequirementKeepsHardRequirement() {
+        RequirementEntity mixed = requirement(4L, "本科及以上，硕士优先", 3);
+
+        RequirementEntity picked = MatchTextRules.pickHardEducationRequirement(
+                List.of(mixed), List.of("本科", "硕士"));
+
+        assertEquals(4L, picked.id);
+        assertEquals(2, MatchTextRules.requiredDegreeLevel(mixed.content));
+    }
+
     private static void assertYears(String expected, BigDecimal actual) {
         assertEquals(0, new BigDecimal(expected).compareTo(actual));
     }

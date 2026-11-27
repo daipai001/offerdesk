@@ -14,6 +14,11 @@ import { setProfile } from '../stores/auth'
 const route = useRoute()
 const router = useRouter()
 
+const apiBase = import.meta.env.VITE_API_BASE_URL
+  || (import.meta.env.DEV ? 'http://127.0.0.1:8080' : window.location.origin)
+const apiHost = apiBase.replace(/^https?:\/\//, '').replace(/\/+$/, '')
+const environmentLabel = import.meta.env.DEV ? '本地开发环境' : '生产环境'
+
 const email = ref('')
 const password = ref('')
 const captcha = ref({ id: '', image: '' })
@@ -458,8 +463,8 @@ onBeforeUnmount(() => {
       </div>
 
       <footer class="poster-foot">
-        <span class="status"><i></i>本地开发环境</span>
-        <span class="mono">接口 127.0.0.1:8080</span>
+        <span class="status"><i></i>{{ environmentLabel }}</span>
+        <span class="mono">接口 {{ apiHost }}</span>
       </footer>
     </section>
 

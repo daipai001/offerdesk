@@ -1,15 +1,21 @@
 package com.offerdesk.module.admin.settings.service;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
+import com.offerdesk.common.security.BackupCipher;
 import com.offerdesk.common.settings.service.SystemSettingsService;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -40,5 +46,39 @@ class DatabaseBackupServiceTest {
         assertTrue(Files.notExists(old));
         assertTrue(Files.exists(recent));
         assertEquals(1, service.list().size());
+    }
+
+    @Test
+    void encryptedBackupIsGzipCompressed() throws Exception {
+        byte[] sql = "CREATE TABLE demo (id BIGINT);\n".getBytes(StandardCharsets.UTF_8);
+        Path raw = tempDir.resolve("raw.sql");
+        Path target = tempDir.resolve("backup.sql.gz.enc");
+        Files.write(raw, sql);
+        BackupCipher cipher = new BackupCipher("test-backup-secret");
+
+        DatabaseBackupService.writeBackup(raw, target, cipher);
+
+        ByteArrayOutputStream decrypted = new ByteArrayOutputStream();
+        try (InputStream input = Files.newInputStream(target)) {
+            cipher.decrypt(input, decrypted);
+        }
+        try (GZIPInputStream gzip = new GZIPInputStream(
+                new java.io.ByteArrayInputStream(decrypted.toByteArray()))) {
+            assertArrayEquals(sql, gzip.readAllBytes());
+        }
+    }
+
+    @Test
+    void plainBackupIsGzipCompressed() throws Exception {
+        byte[] sql = "CREATE TABLE demo (id BIGINT);\n".getBytes(StandardCharsets.UTF_8);
+        Path raw = tempDir.resolve("raw.sql");
+        Path target = tempDir.resolve("backup.sql.gz");
+        Files.write(raw, sql);
+
+        DatabaseBackupService.writeBackup(raw, target, null);
+
+        try (GZIPInputStream gzip = new GZIPInputStream(Files.newInputStream(target))) {
+            assertArrayEquals(sql, gzip.readAllBytes());
+        }
     }
 }

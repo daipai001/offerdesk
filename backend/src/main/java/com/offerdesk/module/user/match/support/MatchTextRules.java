@@ -1,6 +1,7 @@
 package com.offerdesk.module.user.match.support;
 
 import com.offerdesk.module.user.job.domain.entity.RequirementEntity;
+import com.offerdesk.module.user.job.support.RequirementSupport;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
@@ -109,7 +110,9 @@ public final class MatchTextRules {
             }
             boolean education = "EDUCATION".equalsIgnoreCase(item.reqType)
                     || containsAny(item.content, educationWords);
-            if (!education || (item.weight != null && item.weight < 2)) {
+            // 只有整条都是“优先/加分”语义时才跳过；fallback 段的 weight=1 学历要求
+            // 仍可能是硬要求，不能仅凭 weight 丢弃。
+            if (!education || RequirementSupport.isPreferred(item.content)) {
                 continue;
             }
             int level = requiredDegreeLevel(item.content);

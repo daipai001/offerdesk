@@ -44,7 +44,7 @@ class JobCapabilityExtractionServiceTest {
     }
 
     @Test
-    void alternativeRequirementDowngradesAllMatchedCapabilities() {
+    void alternativeRequirementKeepsRequirementImportance() {
         when(requirementMapper.listByJob(58L, 79L)).thenReturn(List.of(
                 requirement(1L, "熟悉 Python 或 Java", 3)));
         when(careerMarketService.matchCapabilitiesPerText(anyList()))
@@ -54,8 +54,8 @@ class JobCapabilityExtractionServiceTest {
 
         List<JobCapabilityExtractionEntity> rows = captureRows();
         assertEquals(2, rows.size());
-        assertEquals(1, rows.get(0).importance);
-        assertEquals(1, rows.get(1).importance);
+        assertEquals(3, rows.get(0).importance);
+        assertEquals(3, rows.get(1).importance);
     }
 
     @Test

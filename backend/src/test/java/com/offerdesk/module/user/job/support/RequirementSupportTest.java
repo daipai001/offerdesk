@@ -44,4 +44,21 @@ class RequirementSupportTest {
         assertFalse(RequirementSupport.hasConjunction("Java 或 Python"));
         assertFalse(RequirementSupport.hasConjunction("至少一门语言（Java/Python）"));
     }
+
+    @Test
+    void trailingPunctuationDoesNotTurnAlternativeIntoConjunction() {
+        assertFalse(RequirementSupport.hasConjunction("熟悉 Java 或 Python；"));
+        assertFalse(RequirementSupport.hasConjunction("熟悉 Java 或 Python。"));
+        assertTrue(RequirementSupport.hasConjunction("熟悉 Java 或 Python；且熟悉 SQL"));
+    }
+
+    @Test
+    void preferredDetectionIsClauseBased() {
+        assertTrue(RequirementSupport.isPreferred("硕士优先"));
+        assertTrue(RequirementSupport.isPreferred("有大型项目经验优先"));
+        assertTrue(RequirementSupport.isPreferred("Nice to have Go"));
+        assertFalse(RequirementSupport.isPreferred("本科及以上，硕士优先"));
+        assertFalse(RequirementSupport.isPreferred("熟悉 Java，有微服务经验优先"));
+        assertFalse(RequirementSupport.isPreferred("Must have Java, nice to have Go"));
+    }
 }

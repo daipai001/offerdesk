@@ -7,7 +7,6 @@ import com.offerdesk.module.user.job.domain.entity.RequirementEntity;
 import com.offerdesk.module.user.job.mapper.JobCapabilityExtractionMapper;
 import com.offerdesk.module.user.job.mapper.JobMapper;
 import com.offerdesk.module.user.job.mapper.RequirementMapper;
-import com.offerdesk.module.user.job.support.RequirementSupport;
 import com.offerdesk.module.user.job.domain.vo.JobCapabilityVO;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -59,9 +58,6 @@ public class JobCapabilityExtractionService {
             BigDecimal confidence = requirement.confidence == null
                     ? BigDecimal.valueOf(0.80) : requirement.confidence;
             List<Long> hits = new ArrayList<>(matches.get(i).keySet());
-            if (hits.size() > 1 && RequirementSupport.isAlternative(requirement.content)) {
-                importance = 1;
-            }
             for (Long capabilityId : hits) {
                 JobCapabilityExtractionEntity row = new JobCapabilityExtractionEntity();
                 row.userId = userId;

@@ -97,6 +97,16 @@ class JobFamilySupportTest {
         assertNull(support.resolve("小程序"));
     }
 
+    @Test
+    void asciiAliasesRequireWordBoundary() {
+        // 不能因为 maintain 里有 ai、build 里有 ui、scenarios 里有 ios 就误判岗位族。
+        assertNull(support.resolve("maintain"));
+        assertNull(support.resolve("build"));
+        assertNull(support.resolve("scenarios"));
+        assertEquals("DATA", support.resolve("AI 工程师"));
+        assertEquals("DESIGN", support.resolve("UI 设计师"));
+    }
+
     private static JobFamilyRuleEntity rule(String family, String keywords) {
         JobFamilyRuleEntity entity = new JobFamilyRuleEntity();
         entity.family = family;

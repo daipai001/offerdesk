@@ -46,12 +46,50 @@ public final class JobFamilyCatalog {
         }
         for (Family family : FAMILIES) {
             for (String alias : family.aliases()) {
-                if (lowercasedText.contains(alias)) {
+                if (containsAlias(lowercasedText, alias)) {
                     return family.code();
                 }
             }
         }
         return null;
+    }
+
+    /**
+     * 中文别名按子串匹配；英文/数字别名要求左右不是 ASCII 字母或数字，
+     * 避免「ai」命中「maintain」、「ui」命中「build」、「ios」命中「scenarios」。
+     */
+    private static boolean containsAlias(String text, String alias) {
+        if (alias == null || alias.isEmpty()) {
+            return false;
+        }
+        int index = text.indexOf(alias);
+        while (index >= 0) {
+            if (!isAsciiAlias(alias) || hasAsciiBoundary(text, index, alias.length())) {
+                return true;
+            }
+            index = text.indexOf(alias, index + 1);
+        }
+        return false;
+    }
+
+    private static boolean hasAsciiBoundary(String text, int index, int length) {
+        boolean leftOk = index == 0 || !isAsciiWord(text.charAt(index - 1));
+        int end = index + length;
+        boolean rightOk = end >= text.length() || !isAsciiWord(text.charAt(end));
+        return leftOk && rightOk;
+    }
+
+    private static boolean isAsciiAlias(String alias) {
+        for (int i = 0; i < alias.length(); i++) {
+            if (alias.charAt(i) > 127) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isAsciiWord(char value) {
+        return (value >= 'a' && value <= 'z') || (value >= '0' && value <= '9');
     }
 
     private static Map<String, Family> indexByCode(List<Family> families) {

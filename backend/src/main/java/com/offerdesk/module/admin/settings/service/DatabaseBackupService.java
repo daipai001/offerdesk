@@ -131,16 +131,7 @@ public class DatabaseBackupService {
                         + (detail.isBlank() ? "" : "：" + detail));
             }
 
-            try (InputStream input = Files.newInputStream(temp);
-                    OutputStream output = Files.newOutputStream(target)) {
-                if (backupCipher == null) {
-                    try (GZIPOutputStream gzip = new GZIPOutputStream(output)) {
-                        input.transferTo(gzip);
-                    }
-                } else {
-                    backupCipher.encrypt(input, output);
-                }
-            }
+            writeBackup(temp, target, backupCipher);
             cleanupExpired();
             long size = Files.size(target);
             log.info("database backup done: file={}, size={}, trigger={}", fileName, size, trigger);
@@ -153,6 +144,36 @@ public class DatabaseBackupService {
             if (temp != null) {
                 deleteQuietly(temp);
             }
+        }
+    }
+
+    /**
+     * 备份统一先 gzip 再（可选）AES-GCM 加密，保证 {@code .sql.gz.enc} 名副其实。
+     * 2026-11-27 之前已有的加密备份是未压缩 SQL，解密后直接导入即可，不需要 gunzip。
+     */
+    static void writeBackup(Path rawInput, Path target, BackupCipher backupCipher) throws IOException {
+        if (backupCipher == null) {
+            try (InputStream input = Files.newInputStream(rawInput);
+                    OutputStream output = Files.newOutputStream(target);
+                    GZIPOutputStream gzip = new GZIPOutputStream(output)) {
+                input.transferTo(gzip);
+            }
+            return;
+        }
+        // BackupCipher 的 nonce 必须是文件开头，不能被 gzip 压缩；先压缩到临时文件再加密。
+        Path compressed = Files.createTempFile("offerdesk-backup-", ".sql.gz");
+        try {
+            try (InputStream input = Files.newInputStream(rawInput);
+                    OutputStream output = Files.newOutputStream(compressed);
+                    GZIPOutputStream gzip = new GZIPOutputStream(output)) {
+                input.transferTo(gzip);
+            }
+            try (InputStream input = Files.newInputStream(compressed);
+                    OutputStream output = Files.newOutputStream(target)) {
+                backupCipher.encrypt(input, output);
+            }
+        } finally {
+            Files.deleteIfExists(compressed);
         }
     }
 

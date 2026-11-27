@@ -27,9 +27,17 @@ public final class RequirementSupport {
     private static final List<String> CONJUNCTION_WORDS = List.of(
             "且", "同时", "并且", "并需", "以及", "还需", "还要求", "并要求", "；", ";");
 
+    /** 加分/优先语义。只有整条要求的每个子句都是加分项时才降权。 */
+    private static final List<String> PREFERRED_WORDS = List.of(
+            "优先", "加分", "更佳", "最好", "preferred", "plus", "bonus", "nice to have");
+
     /** 按逗号、分号、句号、换行和并列连词切子句；避免一个“沟通”把整条技术要降权。 */
     private static final Pattern CLAUSE_SPLIT =
             Pattern.compile("[，,；;。\\n]|并且|同时|以及|且");
+
+    /** 判断并列语义前先去掉尾部分号/句号，避免“Java 或 Python；”被当成混合条件。 */
+    private static final Pattern TRAILING_PUNCTUATION =
+            Pattern.compile("[\\s，,；;。.!！?？]+$");
 
     private RequirementSupport() {
     }
@@ -42,7 +50,34 @@ public final class RequirementSupport {
     /** 是否同时包含“且/同时/以及”等并列语义，用于避免 OR 规则误判整条要求。 */
     public static boolean hasConjunction(String content) {
         String text = content == null ? "" : content;
+        text = TRAILING_PUNCTUATION.matcher(text).replaceFirst("");
         return CONJUNCTION_WORDS.stream().anyMatch(text::contains);
+    }
+
+    /**
+     * 是否整条都是“优先/加分/更佳”语义。
+     *
+     * <p>按子句判断：「硕士优先」是加分项；「本科及以上，硕士优先」整体仍是硬要求。
+     * 英文 JD 的 preferred / plus / nice to have 也识别。</p>
+     */
+    public static boolean isPreferred(String content) {
+        String value = content == null ? "" : content;
+        boolean hasClause = false;
+        for (String clause : CLAUSE_SPLIT.split(value, -1)) {
+            String text = clause.trim().toLowerCase(Locale.ROOT);
+            if (text.isEmpty()) {
+                continue;
+            }
+            hasClause = true;
+            if (!containsPreferredWord(text)) {
+                return false;
+            }
+        }
+        return hasClause;
+    }
+
+    private static boolean containsPreferredWord(String text) {
+        return PREFERRED_WORDS.stream().anyMatch(text::contains);
     }
 
     /**
