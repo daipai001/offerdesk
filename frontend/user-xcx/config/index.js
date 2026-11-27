@@ -1,9 +1,11 @@
 // 接口环境配置。
-// 开发环境（微信开发者工具 / 真机联调）默认走开发机后端，同时允许用本地缓存临时覆盖：
-//   wx.setStorageSync('offerdesk.apiBaseUrl', 'http://192.168.x.x:8080/api/v1')
+// 默认统一走生产域名，避免微信开发者工具/体验版因合法域名校验报“url not in domain list”。
+// 需要临时连本机后端时，在开发者工具控制台执行：
+//   wx.setStorageSync('offerdesk.apiBaseUrl', 'http://127.0.0.1:8080/api/v1')
+// 并在“详情 → 本地设置”里勾选“不校验合法域名”。
 // 体验版和正式版必须使用已在小程序后台配置的 HTTPS 合法域名；缓存覆盖只在 develop 生效，
 // 避免测试机上的残留地址被带到线上。
-const DEV_BASE_URL = 'http://172.16.10.90:8080/api/v1'
+const DEV_BASE_URL = 'https://myhyw.asia/api/v1'
 const TRIAL_BASE_URL = 'https://myhyw.asia/api/v1'
 const RELEASE_BASE_URL = 'https://myhyw.asia/api/v1'
 
