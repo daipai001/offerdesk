@@ -75,17 +75,27 @@ public final class BackupCipher {
     }
 
     /**
-     * 运维解密入口：
-     * {@code java -cp offerdesk-backend.jar com.offerdesk.common.security.BackupCipher <in> <out> <secret>}
+     * 运维入口：
+     * <ul>
+     *   <li>解密（默认）：{@code BackupCipher <in> <out> <secret>}</li>
+     *   <li>加密：{@code BackupCipher --encrypt <in> <out> <secret>}</li>
+     * </ul>
      */
     public static void main(String[] args) throws Exception {
-        if (args.length != 3) {
-            System.err.println("usage: BackupCipher <encrypted-file> <output-file> <secret>");
+        boolean encrypt = args.length == 4 && "--encrypt".equals(args[0]);
+        int offset = encrypt ? 1 : 0;
+        if (args.length != offset + 3) {
+            System.err.println("usage: BackupCipher [--encrypt] <input-file> <output-file> <secret>");
             System.exit(2);
         }
-        try (InputStream input = Files.newInputStream(Path.of(args[0]));
-                OutputStream output = Files.newOutputStream(Path.of(args[1]))) {
-            new BackupCipher(args[2]).decrypt(input, output);
+        try (InputStream input = Files.newInputStream(Path.of(args[offset]));
+                OutputStream output = Files.newOutputStream(Path.of(args[offset + 1]))) {
+            BackupCipher cipher = new BackupCipher(args[offset + 2]);
+            if (encrypt) {
+                cipher.encrypt(input, output);
+            } else {
+                cipher.decrypt(input, output);
+            }
         }
     }
 }
