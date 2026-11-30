@@ -72,6 +72,8 @@ gunzip -c /tmp/offerdesk.sql.gz | mysql -uroot -p offerdesk
 
 备份密钥优先取 `BACKUP_ENCRYPTION_KEY`，未设置时回退到 `ADMIN_JWT_SECRET`；生产建议单独设置，轮换前先确认旧备份仍能解密。生产还应使用专用备份账号（不要 root）并开启 MySQL TLS，账号授权示例见 `docs/sql/create-backup-user.example.sql`；创建后设置 `DB_BACKUP_USER` / `DB_BACKUP_PASSWORD`，TLS 可用时设 `DB_BACKUP_DISABLE_SSL=false`。
 
+城市、关键词和岗位族 JSON 位于 `backend/src/main/resources/data/`，Docker 会挂载到容器 `/app/dictionaries`。修改 `cities.json`、`keywords.json` 或 `job-family-aliases.json` 后，应用在 30 秒内自动加载，不需要重建镜像；外部文件损坏会回退到镜像内 classpath 版本。匹配权重、职业权重仍来自环境变量，修改后需要重启 backend。
+
 后端启用 `server.forward-headers-strategy=native`，Nginx 只传真实 `$remote_addr`；不要改回 `$proxy_add_x_forwarded_for`，否则客户端可伪造 `X-Forwarded-For` 绕过登录限流。
 
 `/api/v1/health` 只表示进程存活；负载均衡/发布门禁应使用 `/api/v1/health/ready`，它会检查 MySQL 和 Redis。Swagger/OpenAPI 默认关闭，本地导出契约时设置 `SPRINGDOC_ENABLED=true`；生产不要开启。

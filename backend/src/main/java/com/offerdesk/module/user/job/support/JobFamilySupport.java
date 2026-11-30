@@ -19,10 +19,10 @@ import org.springframework.stereotype.Component;
  *
  * <p>两层来源：
  * <ol>
- *   <li>内置别名表 {@link JobFamilyCatalog}（{@code resources/data/job-family-aliases.json}），
- *       数组顺序即优先级，保证「产品运营」这类歧义标题在不同 JVM 启动后结果一致；</li>
  *   <li>管理端发布的 job_family_rules：family 必须能归一到上述枚举（枚举码或其中文名），
- *       keywords 作为该族的额外别名。内置别名优先，规则表只做补充。</li>
+ *       keywords 作为该族的别名。数据库规则优先，可覆盖内置别名；</li>
+ *   <li>内置别名表 {@link JobFamilyCatalog}（{@code resources/data/job-family-aliases.json}），
+ *       数组顺序即优先级，作为兜底保证规则表为空时行为不变。</li>
  * </ol>
  *
  * 规则表按 30 秒 TTL 缓存，发布规则后最多半分钟生效，避免每次匹配都查库。
@@ -50,22 +50,17 @@ public class JobFamilySupport {
         return definition == null ? "其他" : definition.name();
     }
 
-    /** 自由文本转岗位族枚举；无法识别时返回 null。内置别名优先，其次查规则表。 */
+    /** 自由文本转岗位族枚举；无法识别时返回 null。数据库规则优先，内置别名兜底。 */
     public String resolve(String target) {
         if (target == null || target.isBlank()) {
             return null;
         }
         String value = target.trim().toLowerCase(Locale.ROOT);
-        String builtIn = JobFamilyCatalog.resolve(value);
-        if (builtIn != null) {
-            return builtIn;
+        String rule = resolveRule(value);
+        if (rule != null) {
+            return rule;
         }
-        for (Map.Entry<String, String> entry : currentRuleAliases().entrySet()) {
-            if (value.contains(entry.getKey())) {
-                return entry.getValue();
-            }
-        }
-        return null;
+        return JobFamilyCatalog.resolve(value);
     }
 
     /** 岗位族是否命中任一目标（支持自由文本）。 */
@@ -83,6 +78,26 @@ public class JobFamilySupport {
     }
 
     // ------------------------------------------------------------------
+
+    /** 数据库规则取最长命中；同长度按关键字字典序，结果与 DB 返回顺序无关。 */
+    private String resolveRule(String value) {
+        String bestKeyword = null;
+        String bestFamily = null;
+        for (Map.Entry<String, String> entry : currentRuleAliases().entrySet()) {
+            String keyword = entry.getKey();
+            if (!value.contains(keyword)) {
+                continue;
+            }
+            if (bestKeyword == null
+                    || keyword.length() > bestKeyword.length()
+                    || (keyword.length() == bestKeyword.length()
+                    && keyword.compareTo(bestKeyword) < 0)) {
+                bestKeyword = keyword;
+                bestFamily = entry.getValue();
+            }
+        }
+        return bestFamily;
+    }
 
     /** 把规则表的族名归一到枚举；归不到的行会被忽略（family 建议用六类族名或其中文名）。 */
     private static String codeOfFamily(String family) {

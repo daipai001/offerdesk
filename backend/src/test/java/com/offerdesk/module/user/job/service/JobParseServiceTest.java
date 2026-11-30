@@ -116,4 +116,26 @@ class JobParseServiceTest {
         assertEquals("EXPERIENCE", result.requirements().get(1).reqType());
         assertEquals("SKILL", result.requirements().get(2).reqType());
     }
+
+    @Test
+    void parsesEnglishHeaderLabels() {
+        JobParseService service = new JobParseService();
+        String jd = """
+                Company: Acme Technologies
+                Job Title: Senior Backend Engineer
+                Location: Shanghai
+                Salary: 20-35K
+                Requirements:
+                - Bachelor's degree or above
+                - 3+ years of Java experience
+                """;
+
+        JobParseService.ParseResult result = service.parse(jd, null);
+
+        assertEquals("Acme Technologies", result.company());
+        assertEquals("Senior Backend Engineer", result.title());
+        assertEquals("上海", result.city());
+        assertEquals("20-35K", result.salaryRange());
+        assertEquals("TECH", result.jobFamily());
+    }
 }

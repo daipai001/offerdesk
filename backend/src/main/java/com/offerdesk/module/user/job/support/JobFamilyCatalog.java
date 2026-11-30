@@ -1,9 +1,7 @@
 package com.offerdesk.module.user.job.support;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
-import java.io.InputStream;
+import com.offerdesk.common.dictionary.ReloadableJson;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,32 +9,33 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 岗位族别名表：从 {@code resources/data/job-family-aliases.json} 加载。
+ * 岗位族别名表：优先从 {@code DICTIONARY_DIR/job-family-aliases.json} 加载，
+ * 30 秒缓存；外部文件不存在时回退 classpath {@code resources/data/job-family-aliases.json}。
  *
  * <p>数组顺序即匹配优先级，命中第一个即返回。<b>顺序必须稳定</b>：
  * 原实现用 {@code Map.of} 保存同样的数据，而不可变 Map 的遍历顺序由 JVM 启动时
  * 随机生成的 SALT 决定，「产品运营」这类同时能命中「产品」和「运营」的标题，
- * 在不同进程里会归到不同岗位族。改成有序数组后结果固定。
+ * 在不同进程里会归到不同岗位族。改成有序数组后结果固定。</p>
  *
- * <p>这张表是内置兜底；运营发布的 {@code job_family_rules} 只做补充，不覆盖它。
+ * <p>这张表是内置兜底；运营发布的 {@code job_family_rules} 优先覆盖它。</p>
  */
 public final class JobFamilyCatalog {
 
-    private static final String RESOURCE = "/data/job-family-aliases.json";
+    private static final long TTL_MILLIS = 30_000L;
 
-    private static final List<Family> FAMILIES = load();
-    private static final Map<String, Family> BY_CODE = indexByCode(FAMILIES);
+    private static volatile Snapshot snapshot;
+    private static volatile long loadedAt;
 
     private JobFamilyCatalog() {
     }
 
     public static List<Family> families() {
-        return FAMILIES;
+        return current().families();
     }
 
     /** 按枚举 code 取族定义，找不到返回 null。 */
     public static Family byCode(String code) {
-        return code == null ? null : BY_CODE.get(code.trim().toUpperCase(Locale.ROOT));
+        return code == null ? null : current().byCode().get(code.trim().toUpperCase(Locale.ROOT));
     }
 
     /** 自由文本按顺序匹配别名，返回第一个命中的族 code；无命中返回 null。 */
@@ -44,7 +43,7 @@ public final class JobFamilyCatalog {
         if (lowercasedText == null || lowercasedText.isEmpty()) {
             return null;
         }
-        for (Family family : FAMILIES) {
+        for (Family family : current().families()) {
             for (String alias : family.aliases()) {
                 if (containsAlias(lowercasedText, alias)) {
                     return family.code();
@@ -92,25 +91,25 @@ public final class JobFamilyCatalog {
         return (value >= 'a' && value <= 'z') || (value >= '0' && value <= '9');
     }
 
-    private static Map<String, Family> indexByCode(List<Family> families) {
-        Map<String, Family> index = new LinkedHashMap<>();
-        for (Family family : families) {
-            index.put(family.code(), family);
+    private static Snapshot current() {
+        long now = System.currentTimeMillis();
+        Snapshot cached = snapshot;
+        if (cached != null && now - loadedAt < TTL_MILLIS) {
+            return cached;
         }
-        return Map.copyOf(index);
+        synchronized (JobFamilyCatalog.class) {
+            if (snapshot != null && now - loadedAt < TTL_MILLIS) {
+                return snapshot;
+            }
+            snapshot = load();
+            loadedAt = now;
+            return snapshot;
+        }
     }
 
-    private static List<Family> load() {
-        JsonNode root;
-        try (InputStream in = JobFamilyCatalog.class.getResourceAsStream(RESOURCE)) {
-            if (in == null) {
-                throw new IllegalStateException("classpath 缺少 " + RESOURCE);
-            }
-            root = new ObjectMapper().readTree(in);
-        } catch (IOException ex) {
-            throw new IllegalStateException("加载岗位族别名表失败", ex);
-        }
-
+    private static Snapshot load() {
+        JsonNode root = ReloadableJson.read("job-family-aliases.json",
+                "/data/job-family-aliases.json");
         List<Family> loaded = new ArrayList<>();
         for (JsonNode node : root.path("families")) {
             String code = node.path("code").asText("");
@@ -128,12 +127,23 @@ public final class JobFamilyCatalog {
             loaded.add(new Family(code, name, List.copyOf(aliases)));
         }
         if (loaded.isEmpty()) {
-            throw new IllegalStateException("岗位族别名表为空：" + RESOURCE);
+            throw new IllegalStateException("岗位族别名表为空");
         }
-        return List.copyOf(loaded);
+        return new Snapshot(List.copyOf(loaded), indexByCode(loaded));
+    }
+
+    private static Map<String, Family> indexByCode(List<Family> families) {
+        Map<String, Family> index = new LinkedHashMap<>();
+        for (Family family : families) {
+            index.put(family.code(), family);
+        }
+        return Map.copyOf(index);
     }
 
     /** 一个岗位族：枚举 code、中文名、别名列表（已转小写）。 */
     public record Family(String code, String name, List<String> aliases) {
+    }
+
+    private record Snapshot(List<Family> families, Map<String, Family> byCode) {
     }
 }

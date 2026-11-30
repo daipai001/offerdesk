@@ -15,6 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import com.offerdesk.common.dictionary.KeywordDictionary;
 import com.offerdesk.module.user.job.support.CityDictionary;
+import com.offerdesk.module.user.job.support.JobFamilyCatalog;
 import com.offerdesk.module.user.job.support.JobFamilySupport;
 import com.offerdesk.module.user.job.support.RequirementSupport;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -79,13 +80,15 @@ public class JobParseService {
 
         List<Double> confidences = new ArrayList<>();
 
-        Value company = firstLabeled(lines, 0.85, "公司名称", "企业名称", "单位名称", "公司", "企业", "单位");
+        Value company = firstLabeled(lines, 0.85, "公司名称", "企业名称", "单位名称", "公司", "企业", "单位",
+                "Company", "Employer", "Organization");
         if (company == null) {
             company = fallbackCompany(lines, 0.6);
         }
         if (company != null) confidences.add(company.confidence());
 
-        Value title = firstLabeled(lines, 0.85, "岗位名称", "职位名称", "招聘岗位", "招聘职位", "职位", "岗位");
+        Value title = firstLabeled(lines, 0.85, "岗位名称", "职位名称", "招聘岗位", "招聘职位", "职位", "岗位",
+                "Job Title", "Position", "Role", "Title");
         if (title == null) {
             title = fallbackTitle(lines, 0.6);
         }
@@ -94,13 +97,21 @@ public class JobParseService {
         }
         if (title != null) confidences.add(title.confidence());
 
-        Value city = firstLabeled(lines, 0.85, "工作地点", "工作城市", "办公地点", "城市", "地点", "base");
+        Value city = firstLabeled(lines, 0.85, "工作地点", "工作城市", "办公地点", "城市", "地点", "base",
+                "Location", "Work Location", "City", "Based in");
         if (city == null) {
             city = fallbackCity(lines, 0.55);
         }
-        if (city != null) confidences.add(city.confidence());
+        if (city != null) {
+            String normalizedCity = CityDictionary.match(city.value());
+            if (normalizedCity != null) {
+                city = new Value(normalizedCity, city.confidence());
+            }
+            confidences.add(city.confidence());
+        }
 
-        Value salary = firstLabeled(lines, 0.85, "薪资范围", "薪资", "薪酬", "工资", "待遇", "月薪", "年包");
+        Value salary = firstLabeled(lines, 0.85, "薪资范围", "薪资", "薪酬", "工资", "待遇", "月薪", "年包",
+                "Salary", "Compensation", "Pay", "CTC", "Package");
         if (salary == null) {
             salary = fallbackSalary(text, 0.6);
         }
@@ -182,6 +193,10 @@ public class JobParseService {
             if (resolved != null) {
                 return resolved;
             }
+        }
+        String catalog = JobFamilyCatalog.resolve(text.toLowerCase(Locale.ROOT));
+        if (catalog != null) {
+            return catalog;
         }
         if (containsAny(text, List.of("数据分析", "数据科学", "商业分析", "BI"))) {
             return "DATA";
@@ -390,9 +405,10 @@ public class JobParseService {
 
     private Value firstLabeled(List<String> lines, double confidence, String... labels) {
         for (String label : labels) {
+            String lowerLabel = label.toLowerCase(Locale.ROOT);
             for (String raw : lines) {
                 String line = raw.trim();
-                int index = line.indexOf(label);
+                int index = line.toLowerCase(Locale.ROOT).indexOf(lowerLabel);
                 if (index < 0) {
                     continue;
                 }
@@ -416,7 +432,9 @@ public class JobParseService {
     }
 
     private Value fallbackCompany(List<String> lines, double confidence) {
-        Pattern pattern = Pattern.compile(".*(?:有限公司|有限责任公司|集团|股份|科技|银行|研究院|事务所).*");
+        Pattern pattern = Pattern.compile(
+                "(?i).*(?:有限公司|有限责任公司|集团|股份|科技|银行|研究院|事务所|"
+                        + "ltd|inc|llc|corp|corporation|group|technologies|technology|bank|university|institute).*");
         for (int i = 0; i < Math.min(lines.size(), 12); i++) {
             String line = lines.get(i).trim();
             if (line.isBlank() || line.length() > 60 || line.contains("招聘") || line.contains("岗位")) {
@@ -432,7 +450,9 @@ public class JobParseService {
 
     private Value fallbackTitle(List<String> lines, double confidence) {
         List<String> keywords = List.of("工程师", "开发", "产品经理", "设计师", "运营", "分析师", "实习生",
-                "管培生", "经理", "专员", "顾问", "研究员", "架构师", "测试", "运维");
+                "管培生", "经理", "专员", "顾问", "研究员", "架构师", "测试", "运维",
+                "engineer", "developer", "manager", "designer", "analyst", "intern",
+                "consultant", "architect", "specialist", "lead");
         for (int i = 0; i < Math.min(lines.size(), 20); i++) {
             String line = lines.get(i).trim();
             if (line.isBlank() || line.length() > 100) {
@@ -442,7 +462,7 @@ public class JobParseService {
                     || line.contains("今日回复")) {
                 continue;
             }
-            if (containsAny(line, keywords)) {
+            if (containsAnyIgnoreCase(line, keywords)) {
                 String title = line.replaceFirst(
                         "\\s+\\d+(?:\\.\\d+)?\\s*[-~—至]\\s*\\d+(?:\\.\\d+)?\\s*[kK千万]?.*$", "").trim();
                 return new Value(title.isEmpty() ? line : title, confidence);
@@ -476,7 +496,8 @@ public class JobParseService {
     }
 
     private Deadline extractDeadline(List<String> lines, String text) {
-        Value labeled = firstLabeled(lines, 0.85, "投递截止", "报名截止", "截止日期", "截止时间", "截止");
+        Value labeled = firstLabeled(lines, 0.85, "投递截止", "报名截止", "截止日期", "截止时间", "截止",
+                "Deadline", "Apply Before", "Closing Date");
         String source = labeled == null ? text : labeled.value();
         LocalDate date = parseDate(source);
         if (date == null && labeled == null) {

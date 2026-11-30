@@ -39,6 +39,16 @@ class CityDictionaryTest {
     }
 
     @Test
+    void matchesEnglishCityNames() {
+        assertEquals("上海", CityDictionary.match("Location: Shanghai"));
+        assertEquals("北京", CityDictionary.match("based in Beijing, China"));
+        assertEquals("深圳", CityDictionary.match("Shenzhen-based team"));
+        assertEquals("远程", CityDictionary.match("Remote position"));
+        // Xian 不能命中 Xiang
+        assertNull(CityDictionary.match("The Xiang system"));
+    }
+
+    @Test
     void returnsNullForEmptyInput() {
         assertNull(CityDictionary.match(null));
         assertNull(CityDictionary.match(""));

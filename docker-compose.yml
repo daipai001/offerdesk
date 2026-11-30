@@ -8,7 +8,8 @@ x-logging: &default-logging
 
 services:
   mysql:
-    image: mysql:8.4
+    # digest 固定，升级时显式修改；避免浮动 tag 漂移
+    image: mysql:8.4@sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00
     restart: unless-stopped
     logging: *default-logging
     command:
@@ -33,7 +34,7 @@ services:
       start_period: 20s
 
   db-init:
-    image: mysql:8.4
+    image: mysql:8.4@sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00
     restart: "no"
     logging: *default-logging
     depends_on:
@@ -52,7 +53,7 @@ services:
     command: ["bash", "/init-db.sh"]
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     restart: unless-stopped
     logging: *default-logging
     command: ["redis-server", "--appendonly", "yes"]
@@ -129,9 +130,12 @@ services:
       BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
       AI_INPUT_PRICE_PER_MILLION_CNY: ${AI_INPUT_PRICE_PER_MILLION_CNY:-2.0}
       AI_OUTPUT_PRICE_PER_MILLION_CNY: ${AI_OUTPUT_PRICE_PER_MILLION_CNY:-8.0}
+      DICTIONARY_DIR: /app/dictionaries
       TZ: Asia/Shanghai
     volumes:
       - offerdesk-data:/data
+      # 城市 / 关键词 / 岗位族 JSON 挂载为可编辑目录，改完 30 秒内生效，无需重建镜像。
+      - ./backend/src/main/resources/data:/app/dictionaries:ro
     ports:
       - "${BACKEND_HOST_PORT:-8080}:8080"
     healthcheck:

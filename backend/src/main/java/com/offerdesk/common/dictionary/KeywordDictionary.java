@@ -1,21 +1,16 @@
 package com.offerdesk.common.dictionary;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 文本匹配用的关键词表，统一从 {@code resources/data/keywords.json} 加载。
- *
- * <p>原先这三份词表分散在 {@code JobParseService} 与 {@code ResumeOptimizationServiceImpl}
- * 的常量里，改一个词要动 Java。现在集中到数据文件，改词只需换 JSON。
+ * 文本匹配用的关键词表，优先从 {@code DICTIONARY_DIR/keywords.json} 加载，
+ * 30 秒缓存；外部文件不存在时回退 classpath {@code resources/data/keywords.json}。
  *
  * <p><b>大小写必须原样保留</b>：{@code techKeywords} 与 {@code skillKeywords} 的调用方
  * 没有统一转小写（{@code containsAny(text, ...)} 直接匹配原文），所以 "Java"、"iOS"
- * 这类首字母大写的词是有效条目，转成小写会让它们永远匹配不上。
+ * 这类首字母大写的词是有效条目，转成小写会让它们永远匹配不上。</p>
  *
  * <p>三份词表语义不同，不要合并成一个：
  * <ul>
@@ -26,31 +21,49 @@ import java.util.List;
  */
 public final class KeywordDictionary {
 
-    private static final String RESOURCE = "/data/keywords.json";
+    private static final long TTL_MILLIS = 30_000L;
 
-    private static final List<String> SKILL_WORDS;
-    private static final List<String> TECH_KEYWORDS;
-    private static final List<String> SKILL_KEYWORDS;
-
-    static {
-        JsonNode root = load();
-        SKILL_WORDS = read(root, "skillWords");
-        TECH_KEYWORDS = read(root, "techKeywords");
-        SKILL_KEYWORDS = read(root, "skillKeywords");
-    }
+    private static volatile Snapshot snapshot;
+    private static volatile long loadedAt;
 
     private KeywordDictionary() {
     }
 
-    private static JsonNode load() {
-        try (InputStream in = KeywordDictionary.class.getResourceAsStream(RESOURCE)) {
-            if (in == null) {
-                throw new IllegalStateException("classpath 缺少 " + RESOURCE);
-            }
-            return new ObjectMapper().readTree(in);
-        } catch (IOException ex) {
-            throw new IllegalStateException("加载关键词表失败", ex);
+    /** 简历技能词，全部小写。 */
+    public static List<String> skillWords() {
+        return current().skillWords();
+    }
+
+    /** 技术岗判断词，保留原始大小写。 */
+    public static List<String> techKeywords() {
+        return current().techKeywords();
+    }
+
+    /** 技能型要求判断词，保留原始大小写。 */
+    public static List<String> skillKeywords() {
+        return current().skillKeywords();
+    }
+
+    private static Snapshot current() {
+        long now = System.currentTimeMillis();
+        Snapshot cached = snapshot;
+        if (cached != null && now - loadedAt < TTL_MILLIS) {
+            return cached;
         }
+        synchronized (KeywordDictionary.class) {
+            if (snapshot != null && now - loadedAt < TTL_MILLIS) {
+                return snapshot;
+            }
+            snapshot = load();
+            loadedAt = now;
+            return snapshot;
+        }
+    }
+
+    private static Snapshot load() {
+        JsonNode root = ReloadableJson.read("keywords.json", "/data/keywords.json");
+        return new Snapshot(read(root, "skillWords"), read(root, "techKeywords"),
+                read(root, "skillKeywords"));
     }
 
     private static List<String> read(JsonNode root, String field) {
@@ -65,18 +78,7 @@ public final class KeywordDictionary {
         return List.copyOf(values);
     }
 
-    /** 简历技能词，全部小写。 */
-    public static List<String> skillWords() {
-        return SKILL_WORDS;
-    }
-
-    /** 技术岗判断词，保留原始大小写。 */
-    public static List<String> techKeywords() {
-        return TECH_KEYWORDS;
-    }
-
-    /** 技能型要求判断词，保留原始大小写。 */
-    public static List<String> skillKeywords() {
-        return SKILL_KEYWORDS;
+    private record Snapshot(List<String> skillWords, List<String> techKeywords,
+            List<String> skillKeywords) {
     }
 }

@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 /**
- * 岗位族映射：内置别名必须始终可用；规则表只做补充，且 family 归不到枚举的行要忽略。
+ * 岗位族映射：数据库规则优先，可覆盖内置别名；内置表始终作为兜底。
  */
 @ExtendWith(MockitoExtension.class)
 class JobFamilySupportTest {
@@ -95,6 +95,14 @@ class JobFamilySupportTest {
         when(jobFamilyRuleMapper.listActive()).thenThrow(new RuntimeException("db down"));
         assertEquals("TECH", support.resolve("后端"));
         assertNull(support.resolve("小程序"));
+    }
+
+    @Test
+    void databaseRuleOverridesBuiltInAlias() {
+        when(jobFamilyRuleMapper.listActive()).thenReturn(List.of(rule("DATA", "[\"后端\"]")));
+
+        // 运营把「后端」改归到数据族后，应覆盖内置的 TECH。
+        assertEquals("DATA", support.resolve("后端开发"));
     }
 
     @Test
