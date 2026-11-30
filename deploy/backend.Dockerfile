@@ -11,11 +11,14 @@ RUN mvn -B -DskipTests dependency:go-offline
 COPY backend/src ./src
 RUN mvn -B -DskipTests package
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21-jre-jammy
 
-RUN apk add --no-cache fontconfig ttf-dejavu mariadb-client mariadb-connector-c \
-    && addgroup -S offerdesk \
-    && adduser -S offerdesk -G offerdesk
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        fontconfig fonts-dejavu-core mysql-client wget \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system offerdesk \
+    && useradd --system --gid offerdesk --create-home --shell /usr/sbin/nologin offerdesk
 
 WORKDIR /app
 COPY --from=build /build/target/offerdesk-backend-*.jar /app/offerdesk-backend.jar

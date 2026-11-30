@@ -52,7 +52,7 @@ MySQL（仅本机调试）：127.0.0.1:13306
 
 `db-init` 容器会自动执行基础 schema 和全部增量迁移，并在新库灌入职业方向/能力基线；迁移失败时后端不会启动。
 
-数据库备份由后端每天 03:20 自动执行，文件写入 `offerdesk-data` 卷的 `/data/backups`，默认保留天数取管理端「系统设置 → 保留策略 → 备份保留」。Docker 后端镜像已安装 `mariadb-client`，Compose 默认使用 `mariadb-dump`；手动部署可用 `DB_BACKUP_DUMP_COMMAND=/usr/bin/mysqldump` 覆盖。系统设置页支持「立即备份」并查看最近文件。恢复示例：
+数据库备份由后端每天 03:20 自动执行，文件写入 `offerdesk-data` 卷的 `/data/backups`，默认保留天数取管理端「系统设置 → 保留策略 → 备份保留」。Docker 后端镜像已安装 MySQL 8 客户端，Compose 默认使用 `mysqldump`（不要用 MariaDB 的 `mariadb-dump`：它会把生成列写进 INSERT，MySQL 8 恢复时报 3105）。手动部署可用 `DB_BACKUP_DUMP_COMMAND=/usr/bin/mysqldump` 覆盖。系统设置页支持「立即备份」并查看最近文件。恢复示例：
 
 ```bash
 # 默认备份是 gzip + AES-GCM 加密：先用镜像内的 BackupCipher 解密，再解压恢复
