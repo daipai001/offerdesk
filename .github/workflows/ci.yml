@@ -133,10 +133,11 @@ jobs:
       - name: Verify dump command inside image
         run: |
           docker compose exec -T backend sh -c '
-            MYSQL_PWD="$DB_BACKUP_PASSWORD" mariadb-dump \
+            MYSQL_PWD="$DB_BACKUP_PASSWORD" mysqldump \
               --host=mysql --user="$DB_BACKUP_USER" \
               --single-transaction --quick --routines --events --triggers \
-              --no-tablespaces --skip-ssl --default-character-set=utf8mb4 offerdesk > /tmp/backup-smoke.sql
+              --no-tablespaces --set-gtid-purged=OFF --ssl-mode=DISABLED \
+              --default-character-set=utf8mb4 offerdesk > /tmp/backup-smoke.sql
             test -s /tmp/backup-smoke.sql
             grep -q "CREATE TABLE" /tmp/backup-smoke.sql
             grep -q "PROCEDURE" /tmp/backup-smoke.sql

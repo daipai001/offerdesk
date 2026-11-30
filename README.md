@@ -402,7 +402,7 @@ MFA（TOTP 动态码，不接短信网关）已前后端完整接入，入口在
 | `autoRetry` | 停止自动重试失败解析（每 10 分钟一批、最多 3 次），只保留管理端手动重试 |
 | `manualReview` | 新匹配报告直接标记 REVIEWED，不再进入管理端待复核队列 |
 
-数据库备份：每天 03:20 自动执行逻辑备份（`mysqldump` / Docker 内 `mariadb-dump`），
+数据库备份：每天 03:20 自动执行逻辑备份（Docker 内 `mysqldump`），
 默认 AES-GCM 加密为 `.sql.gz.enc`，按「系统设置 → 保留策略 → 备份保留天数」清理旧文件；系统设置页也支持「立即备份」并查看最近文件。解密命令见 `docs/deployment.md`，生产建议单独配置 `BACKUP_ENCRYPTION_KEY`。
 
 AI 成本：所有文本/视觉模型调用都经统一闸门检查全局开关、用户授权和每日预算；

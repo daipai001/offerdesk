@@ -26,7 +26,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * 数据库逻辑备份：调用 mysqldump/mariadb-dump 生成 gzip SQL，并按 backupDays 清理。
+ * 数据库逻辑备份：调用 mysqldump 生成 gzip SQL，并按 backupDays 清理。
  *
  * <p>不把数据库口令拼进命令行参数，而是通过进程环境变量 MYSQL_PWD 传入，
  * 避免出现在进程列表/日志里。备份失败只影响备份任务，不影响业务请求。
@@ -106,7 +106,7 @@ public class DatabaseBackupService {
                 // Docker/内网 MySQL 常用自签证书；需要 TLS 的环境可设 DB_BACKUP_DISABLE_SSL=false
                 command.add(lowerCommand.contains("mariadb") ? "--skip-ssl" : "--ssl-mode=DISABLED");
             }
-            // mysqldump 的 GTID 参数在 mariadb-dump 上不存在，Docker 默认用后者
+            // mysqldump 支持 --set-gtid-purged；MariaDB dump 不支持，历史镜像曾用后者。
             if (lowerCommand.contains("mysqldump")) {
                 command.add("--set-gtid-purged=OFF");
             }
