@@ -84,3 +84,6 @@ docs/migrations/manual/*-admin-bootstrap.sql
 *.orig
 *.rej
 *.tmp
+
+# 运营热更新词典：默认文件在 backend/src/main/resources/data，部署时复制到 data/dictionaries
+data/dictionaries/*.json

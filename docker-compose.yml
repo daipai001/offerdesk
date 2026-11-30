@@ -135,7 +135,8 @@ services:
     volumes:
       - offerdesk-data:/data
       # 城市 / 关键词 / 岗位族 JSON 挂载为可编辑目录，改完 30 秒内生效，无需重建镜像。
-      - ./backend/src/main/resources/data:/app/dictionaries:ro
+      # 独立于源码目录，CD 覆盖源码时不会冲掉运营修改。
+      - ./data/dictionaries:/app/dictionaries:ro
     ports:
       - "${BACKEND_HOST_PORT:-8080}:8080"
     healthcheck:
