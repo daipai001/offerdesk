@@ -247,7 +247,7 @@ public class AdminAssistantContextService {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("type", clean(node.path("type").asText(""), 32));
             item.put("judgement", clean(judgement, 16));
-            item.put("note", clean(node.path("note").asText(""), 80));
+            // 不发送 gate note：它由画像派生，可能包含城市、学历、薪资等个人信息。
             issues.add(item);
         }
         return new GateContext(total, met, fail, near, unknown, issues);

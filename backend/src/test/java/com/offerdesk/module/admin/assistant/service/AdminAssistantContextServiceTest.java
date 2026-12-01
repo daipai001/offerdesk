@@ -84,7 +84,8 @@ class AdminAssistantContextServiceTest {
                   "suggestion":"补充项目证据 13800138000"}]
                 """;
         row.inputSnapshot = """
-                {"profile":{"phone":"13800138000","highest_degree":"BACHELOR"},
+                {"profile":{"phone":"13800138000","highest_degree":"BACHELOR",
+                            "target_cities":["广州"],"expected_salary":"20-30K"},
                  "gate_items":[
                    {"type":"学历","judgement":"NEAR","note":"本科要求，当前大专 13800138000"},
                    {"type":"经验","judgement":"MET","note":"3 年"}
@@ -104,6 +105,11 @@ class AdminAssistantContextServiceTest {
         assertFalse(json.contains("alice@example.com"));
         assertFalse(json.contains("\"profile\""));
         assertFalse(json.contains("highest_degree"));
+        assertFalse(json.contains("BACHELOR"));
+        assertFalse(json.contains("本科"));
+        assertFalse(json.contains("大专"));
+        assertFalse(json.contains("广州"));
+        assertFalse(json.contains("20-30K"));
         assertFalse(json.contains("user_name"));
         assertTrue(json.contains("门槛封顶"));
     }

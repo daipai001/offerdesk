@@ -118,6 +118,9 @@ public class AdminAssistantServiceImpl implements AdminAssistantService {
         if (!aiClient.available()) {
             throw new AiUnavailableException("管理端 AI 助手未启用或缺少模型配置");
         }
+        if (!systemSettingsService.externalParseEnabled()) {
+            throw new AiUnavailableException("外部 AI 已在系统设置中关闭");
+        }
 
         AssistantContext context = contextService.build(request.contextType(), request.contextId());
         String userPrompt = buildUserPrompt(question, context);

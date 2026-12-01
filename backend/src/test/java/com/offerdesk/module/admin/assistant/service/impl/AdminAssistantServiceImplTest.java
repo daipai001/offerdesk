@@ -71,6 +71,7 @@ class AdminAssistantServiceImplTest {
                 new DesensitizeService(userMapper), new ObjectMapper());
         AdminContext.set(1L, 1L, "ops@test.local", List.of("OPS_ADMIN"),
                 Set.of("assistant.use", "user.read", "parse.read", "match.read"));
+        org.mockito.Mockito.lenient().when(systemSettingsService.externalParseEnabled()).thenReturn(true);
     }
 
     @AfterEach
@@ -130,6 +131,18 @@ class AdminAssistantServiceImplTest {
                 eq("deepseek-chat"), org.mockito.ArgumentMatchers.anyLong(), eq("AI_UNAVAILABLE"));
         verify(adminAuditService).log(isNull(), eq("ASSISTANT_CHAT"), eq("ASSISTANT"), eq(9L),
                 eq("FAILED"), anyMap(), eq("127.0.0.1"));
+    }
+
+    @Test
+    void externalAiSwitchOffBlocksModelCall() {
+        when(aiClient.available()).thenReturn(true);
+        when(systemSettingsService.externalParseEnabled()).thenReturn(false);
+
+        assertThrows(AiUnavailableException.class, () -> service.chat(
+                new AssistantChatRequest("解释这个分数", "MATCH", 9L), "127.0.0.1"));
+
+        verify(aiClient, never()).completeWithUsage(anyString(), anyString(), anyInt());
+        verify(contextService, never()).build(anyString(), any());
     }
 
     @Test
