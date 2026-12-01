@@ -72,8 +72,8 @@ public class AuthServiceImpl implements AuthService {
         if (user == null) {
             throw new BizException(ErrorCode.INTERNAL_ERROR, "用户创建失败");
         }
-        if (!"ACTIVE".equals(user.status)) {
-            throw new BizException(ErrorCode.UNAUTHORIZED, "账号已被禁用或正在注销，请联系管理员");
+        if (user == null || (!"ACTIVE".equals(user.status) && !"PENDING_DELETE".equals(user.status))) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "账号已被禁用，请联系管理员");
         }
 
         if (!agreementVersion.equals(user.agreementVersion)) {
@@ -114,8 +114,8 @@ public class AuthServiceImpl implements AuthService {
     public JwtService.TokenPair refresh(String refreshToken) {
         long userId = jwtService.refreshSubject(refreshToken);
         UserEntity user = userMapper.findById(userId);
-        if (user == null || !"ACTIVE".equals(user.status)) {
-            throw new BizException(ErrorCode.UNAUTHORIZED, "账号已被禁用或正在注销，请联系管理员");
+        if (user == null || (!"ACTIVE".equals(user.status) && !"PENDING_DELETE".equals(user.status))) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "账号已被禁用，请联系管理员");
         }
         return jwtService.rotate(refreshToken);
     }

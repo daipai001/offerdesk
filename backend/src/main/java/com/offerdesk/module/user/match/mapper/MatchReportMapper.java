@@ -56,8 +56,10 @@ public interface MatchReportMapper {
 
     /** 用户人工修正要求判定后，更新条目、缺口和重新计算出的分数。 */
     @Update("UPDATE match_reports SET items = #{items}, gaps = #{gaps}, score = #{score}, "
-            + "raw_score = #{rawScore}, capped = #{capped}, coverage_weighted = #{coverageWeighted}, "
-            + "coverage_total = #{coverageTotal}, coverage_ratio = #{coverageRatio}, "
+            + "raw_score = #{rawScore}, capped = #{capped}, cap_score = #{capScore}, cap_reason = #{capReason}, "
+            + "coverage_weighted = #{coverageWeighted}, coverage_total = #{coverageTotal}, "
+            + "coverage_ratio = #{coverageRatio}, gate_score = #{gateScore}, "
+            + "input_snapshot = #{inputSnapshot}, "
             + "version = version + 1 WHERE id = #{id} AND user_id = #{userId} AND version = #{version}")
     int updateManualJudgement(MatchReportEntity report);
 }

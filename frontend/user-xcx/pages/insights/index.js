@@ -47,6 +47,9 @@ Page({
     funnel: [],
     channels: [],
     total: 0,
+    maturedTotal: 0,
+    maturedInterviewRate: '—',
+    maturedOfferRate: '—',
   },
 
   onLoad() {
@@ -132,6 +135,15 @@ Page({
       item.width = maxChannel ? Math.max(Math.round((item.count / maxChannel) * 100), 2) : 0
     })
 
+    const matured = data.matured || {}
+    const maturedTotal = Number(matured.total) || 0
+    const maturedInterviewRate = maturedTotal
+      ? `${Math.round((Number(matured.interview_rate) || 0) * 100)}%`
+      : '—'
+    const maturedOfferRate = maturedTotal
+      ? `${Math.round((Number(matured.offer_rate) || 0) * 100)}%`
+      : '—'
+
     this.setData({
       loading: false,
       loaded: true,
@@ -140,6 +152,9 @@ Page({
       total,
       funnel,
       channels,
+      maturedTotal,
+      maturedInterviewRate,
+      maturedOfferRate,
       stats: {
         jobs: Number(counts.jobs) || 0,
         active: Number(counts.active_applications) || 0,

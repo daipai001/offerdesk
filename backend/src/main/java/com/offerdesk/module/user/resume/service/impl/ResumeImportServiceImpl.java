@@ -49,9 +49,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import com.offerdesk.module.user.account.service.DesensitizeService;
+import com.offerdesk.module.user.account.service.AccountWriteGuard;
 import com.offerdesk.module.user.resume.service.AiResumeParseService;
 import com.offerdesk.module.user.resume.service.ResumeService;
 
+import com.offerdesk.common.util.AfterCommit;
 import com.offerdesk.common.util.UserTime;
 /**
  * 简历导入：上传 PDF/DOCX/TXT → 提取文本 → 脱敏 → AI 归类为四类能力条目（失败回退规则解析）。
@@ -78,6 +80,7 @@ public class ResumeImportServiceImpl implements ResumeImportService {
     private final ObjectMapper objectMapper;
     private final RateLimitService rateLimitService;
     private final FileStorage resumeStorage;
+    private final AccountWriteGuard accountWriteGuard;
 
     public ResumeImportServiceImpl(ResumeImportMapper importMapper, UserMapper userMapper,
             ResumeService resumeService, ResumeFileTextExtractor textExtractor,
@@ -85,7 +88,8 @@ public class ResumeImportServiceImpl implements ResumeImportService {
             AiGate aiGate, AiUsageService aiUsageService,
             DesensitizeService desensitizeService,
             ObjectMapper objectMapper, RateLimitService rateLimitService,
-            @Qualifier("resumeFileStorage") FileStorage resumeStorage) {
+            @Qualifier("resumeFileStorage") FileStorage resumeStorage,
+            AccountWriteGuard accountWriteGuard) {
         this.importMapper = importMapper;
         this.userMapper = userMapper;
         this.resumeService = resumeService;
@@ -98,11 +102,13 @@ public class ResumeImportServiceImpl implements ResumeImportService {
         this.objectMapper = objectMapper;
         this.rateLimitService = rateLimitService;
         this.resumeStorage = resumeStorage;
+        this.accountWriteGuard = accountWriteGuard;
     }
 
     public ResumeImportVO upload(MultipartFile file) {
         long userId = RequestContext.requireUserId();
         rateLimitService.checkUserStrict("resume-import", userId, 10, Duration.ofHours(1));
+        accountWriteGuard.requireWritable(userId);
         if (file == null || file.isEmpty()) {
             throw new BizException(ErrorCode.INVALID_PARAM, "请选择简历文件");
         }
@@ -203,6 +209,7 @@ public class ResumeImportServiceImpl implements ResumeImportService {
     @Transactional
     public ResumeImportConfirmResponse confirm(long importId, ResumeImportConfirmRequest request) {
         long userId = RequestContext.requireUserId();
+        accountWriteGuard.requireWritable(userId);
         ResumeImportEntity entity = requireImport(userId, importId);
         if ("CONFIRMED".equals(entity.status)) {
             throw new BizException(ErrorCode.DUPLICATE_RESOURCE, "该简历已确认导入");
@@ -228,9 +235,24 @@ public class ResumeImportServiceImpl implements ResumeImportService {
             // 并发双击时只有一个请求能把 REVIEW_REQUIRED 改成 CONFIRMED，其余必须回滚已写入的版本/条目。
             throw new BizException(ErrorCode.DUPLICATE_RESOURCE, "该简历已确认导入");
         }
+        String storageKey = entity.storageKey;
+        AfterCommit.run(() -> cleanupConfirmedFile(userId, importId, storageKey));
         return new ResumeImportConfirmResponse(Long.toString(importId), "CONFIRMED",
                 Long.toString(version.id),
                 items.stream().filter(item -> item.content() != null && !item.content().isBlank()).toList().size());
+    }
+
+    private void cleanupConfirmedFile(long userId, long importId, String storageKey) {
+        try {
+            if (storageKey != null && !storageKey.isBlank()) {
+                resumeStorage.delete(storageKey);
+            }
+            importMapper.clearConfirmedFile(importId);
+        } catch (RuntimeException ex) {
+            // 删除失败时保留 storage_key / parsed_snapshot，交给过期清理任务重试。
+            log.warn("cleanup confirmed resume import {} failed, user_id={}: {}",
+                    importId, userId, ex.getMessage());
+        }
     }
 
     /**

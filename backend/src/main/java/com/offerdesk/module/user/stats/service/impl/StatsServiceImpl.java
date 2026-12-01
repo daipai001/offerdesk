@@ -9,6 +9,10 @@ import com.offerdesk.module.user.task.mapper.TaskMapper;
 import com.offerdesk.module.user.application.domain.vo.ApplicationStageVO;
 import com.offerdesk.module.user.stats.domain.vo.ChannelCountVO;
 import com.offerdesk.module.user.stats.domain.vo.StatsOverviewResponse;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -60,9 +64,30 @@ public class StatsServiceImpl implements StatsService {
                 new StatsOverviewResponse.FunnelStage("INTERVIEW", countAtLeast(bestRank, 3)),
                 new StatsOverviewResponse.FunnelStage("OFFER", countAtLeast(bestRank, 4)));
 
+        // 21 天成熟窗口：只统计已投递至少 21 天的样本，避免把刚投递的“在途”误读成失败。
+        LocalDateTime cutoff = LocalDateTime.now(ZoneOffset.UTC).minusDays(21);
+        Map<Long, Integer> maturedRank = new HashMap<>();
+        for (ApplicationStageVO row : applicationMapper.listMaturedStages(userId, cutoff)) {
+            if (row.applicationId != null) {
+                maturedRank.merge(row.applicationId, rankOf(row.status), Math::max);
+            }
+        }
+        long maturedTotal = maturedRank.size();
+        List<StatsOverviewResponse.FunnelStage> maturedFunnel = List.of(
+                new StatsOverviewResponse.FunnelStage("APPLIED", maturedTotal),
+                new StatsOverviewResponse.FunnelStage("VIEWED", countAtLeast(maturedRank, 1)),
+                new StatsOverviewResponse.FunnelStage("ASSESSMENT", countAtLeast(maturedRank, 2)),
+                new StatsOverviewResponse.FunnelStage("INTERVIEW", countAtLeast(maturedRank, 3)),
+                new StatsOverviewResponse.FunnelStage("OFFER", countAtLeast(maturedRank, 4)));
+        long interviewCount = countAtLeast(maturedRank, 3);
+        long offerCount = countAtLeast(maturedRank, 4);
+        StatsOverviewResponse.Matured matured = new StatsOverviewResponse.Matured(
+                maturedTotal, maturedFunnel, ratio(interviewCount, maturedTotal),
+                ratio(offerCount, maturedTotal));
+
         return new StatsOverviewResponse(
                 new StatsOverviewResponse.Counts(jobs, active, pendingTasks, stashed),
-                total, funnel, channels(userId));
+                total, funnel, channels(userId), matured);
     }
 
     /** 渠道计数补齐固定渠道，保证前端图表顺序稳定。 */
@@ -97,5 +122,11 @@ public class StatsServiceImpl implements StatsService {
 
     private long countAtLeast(Map<Long, Integer> bestRank, int threshold) {
         return bestRank.values().stream().filter(rank -> rank >= threshold).count();
+    }
+
+    private BigDecimal ratio(long numerator, long denominator) {
+        return denominator <= 0 ? BigDecimal.ZERO
+                : BigDecimal.valueOf(numerator)
+                        .divide(BigDecimal.valueOf(denominator), 4, RoundingMode.HALF_UP);
     }
 }

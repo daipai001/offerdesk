@@ -41,6 +41,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import com.offerdesk.module.user.export.domain.vo.ExportFile;
+import com.offerdesk.module.user.account.service.AccountWriteGuard;
 
 import com.offerdesk.common.util.UserTime;
 /**
@@ -60,15 +61,18 @@ public class ExportServiceImpl implements ExportService {
     private final RateLimitService rateLimitService;
     private final ApplicationEventPublisher eventPublisher;
     private final FileStorage exportStorage;
+    private final AccountWriteGuard accountWriteGuard;
 
     public ExportServiceImpl(ExportMapper exportMapper, ObjectMapper objectMapper,
             RateLimitService rateLimitService, ApplicationEventPublisher eventPublisher,
-            @Qualifier("exportFileStorage") FileStorage exportStorage) {
+            @Qualifier("exportFileStorage") FileStorage exportStorage,
+            AccountWriteGuard accountWriteGuard) {
         this.exportMapper = exportMapper;
         this.objectMapper = objectMapper;
         this.rateLimitService = rateLimitService;
         this.eventPublisher = eventPublisher;
         this.exportStorage = exportStorage;
+        this.accountWriteGuard = accountWriteGuard;
     }
 
     /** 创建任务并投递到异步线程池，立即返回 RUNNING 状态。 */
@@ -103,6 +107,11 @@ public class ExportServiceImpl implements ExportService {
         if (task == null || !"RUNNING".equals(task.status)) {
             return;
         }
+        // 注销是物理删除：异步任务开始前和上传前都确认用户行仍存在，避免删除后重新生成文件。
+        if (!accountWriteGuard.exists(userId)) {
+            log.warn("export task {} discarded because user {} no longer exists", taskId, userId);
+            return;
+        }
         Path tempFile = null;
         String uploadedKey = null;
         try {
@@ -113,6 +122,10 @@ public class ExportServiceImpl implements ExportService {
                 writeJson(tempFile, bundle.entities());
             } else {
                 writeCsv(tempFile, bundle.jobs(), bundle.applications());
+            }
+            if (!accountWriteGuard.exists(userId)) {
+                log.warn("export task {} discarded before upload because user {} was deleted", taskId, userId);
+                return;
             }
 
             String fileKey = userId + "/" + task.id + "." + extension;
@@ -219,36 +232,69 @@ public class ExportServiceImpl implements ExportService {
         List<Map<String, Object>> events = includeApplications ? exportMapper.listEvents(userId) : List.of();
         List<Map<String, Object>> interviews = includeApplications
                 ? exportMapper.listInterviews(userId) : List.of();
-        List<Map<String, Object>> tasks = exportMapper.listTasks(userId);
+        List<Map<String, Object>> reviews = includeApplications ? exportMapper.listReviews(userId) : List.of();
+        List<Map<String, Object>> tasks = includeApplications ? exportMapper.listTasks(userId) : List.of();
         List<Map<String, Object>> resumes = exportMapper.listResumes(userId);
         List<Map<String, Object>> resumeVersions = exportMapper.listResumeVersions(userId);
         List<Map<String, Object>> resumeItems = exportMapper.listResumeItems(userId);
-        List<Map<String, Object>> reports = exportMapper.listMatchReports(userId);
-        List<Map<String, Object>> reviews = includeApplications ? exportMapper.listReviews(userId) : List.of();
+        List<Map<String, Object>> reports = includeJobs ? exportMapper.listMatchReports(userId) : List.of();
+        List<Map<String, Object>> aiAnalyses = includeJobs ? exportMapper.listAiAnalyses(userId) : List.of();
+        List<Map<String, Object>> jobSources = includeJobs ? exportMapper.listJobSources(userId) : List.of();
+        List<Map<String, Object>> jobExtractions = includeJobs
+                ? exportMapper.listJobCapabilityExtractions(userId) : List.of();
+        List<Map<String, Object>> resumeImports = exportMapper.listResumeImports(userId);
+        List<Map<String, Object>> resumeOptimizations = exportMapper.listResumeOptimizations(userId);
+        List<Map<String, Object>> careerEvents = exportMapper.listCareerEvents(userId);
+        List<Map<String, Object>> careerFeedback = exportMapper.listCareerFeedback(userId);
+        List<Map<String, Object>> capabilitySnapshots = exportMapper.listCapabilitySnapshots(userId);
+        List<Map<String, Object>> capabilityEvidence = exportMapper.listCapabilityEvidence(userId);
+        List<Map<String, Object>> capabilityOverrides = exportMapper.listCapabilityOverrides(userId);
+        List<Map<String, Object>> notificationConsents = exportMapper.listNotificationConsents(userId);
+        Map<String, Object> profile = exportMapper.findProfile(userId);
+        Map<String, Object> reminderSettings = exportMapper.findReminderSettings(userId);
 
         parseJsonFields(resumeVersions, "item_snapshot");
         parseJsonFields(resumeItems, "skill_tags", "raw_tags");
         parseJsonFields(reports, "items", "gaps", "input_snapshot");
+        parseJsonFields(aiAnalyses, "content");
+        parseJsonFields(resumeImports, "parsed_snapshot");
+        parseJsonFields(resumeOptimizations, "suggestions", "selected_suggestion_ids", "input_snapshot");
+        if (profile != null) {
+            parseJsonFields(List.of(profile), "target_cities", "target_families");
+        }
 
         Map<String, Object> entities = new LinkedHashMap<>();
         entities.put("user", exportMapper.findUser(userId));
+        if (profile != null) {
+            entities.put("user_profile", profile);
+        }
+        entities.put("reminder_settings", reminderSettings);
+        entities.put("notification_consents", notificationConsents);
+        entities.put("career_events", careerEvents);
+        entities.put("career_direction_feedback", careerFeedback);
+        entities.put("resumes", resumes);
+        entities.put("resume_versions", resumeVersions);
+        entities.put("resume_items", resumeItems);
+        entities.put("resume_imports", resumeImports);
+        entities.put("resume_optimizations", resumeOptimizations);
+        entities.put("user_capability_snapshots", capabilitySnapshots);
+        entities.put("user_capability_evidence", capabilityEvidence);
+        entities.put("user_capability_overrides", capabilityOverrides);
+        entities.put("capabilities", capabilities(resumeItems));
         if (includeJobs) {
             entities.put("jobs", jobs);
+            entities.put("job_sources", jobSources);
+            entities.put("job_capability_extractions", jobExtractions);
+            entities.put("match_reports", reports);
+            entities.put("ai_analyses", aiAnalyses);
         }
         if (includeApplications) {
             entities.put("applications", applications);
             entities.put("application_events", events);
             entities.put("interviews", interviews);
-        }
-        entities.put("tasks", tasks);
-        entities.put("resumes", resumes);
-        entities.put("resume_versions", resumeVersions);
-        entities.put("resume_items", resumeItems);
-        entities.put("match_reports", reports);
-        if (includeApplications) {
             entities.put("reviews", reviews);
+            entities.put("tasks", tasks);
         }
-        entities.put("capabilities", capabilities(resumeItems));
 
         int rowCount = countEntities(entities);
         return new ExportBundle(entities, jobs, applications, rowCount);

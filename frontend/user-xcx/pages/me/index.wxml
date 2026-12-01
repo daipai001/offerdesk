@@ -174,7 +174,14 @@
         </view>
         <view class="toggle {{aiConsent ? 'on' : ''}}"></view>
       </view>
-      <view class="settings-row danger" bindtap="deleteAccount">
+      <view wx:if="{{deletionPending}}" class="settings-row danger">
+        <view class="settings-text">
+          <b>注销申请处理中</b>
+          <small>将于 {{deletionPurgeAt}} 清理；在此之前可撤销，仍可导出数据</small>
+        </view>
+        <button class="btn small danger" type="button" bindtap="cancelDeletion">撤销注销</button>
+      </view>
+      <view wx:else class="settings-row danger" bindtap="deleteAccount">
         <view class="settings-text">
           <b>注销账号</b>
           <small>立即永久删除账号与全部数据，不可恢复</small>

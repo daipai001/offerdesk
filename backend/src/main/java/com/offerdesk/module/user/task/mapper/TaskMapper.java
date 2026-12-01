@@ -158,6 +158,12 @@ public interface TaskMapper {
             + "WHERE user_id = #{userId} AND job_id = #{jobId} AND status = 'PENDING'")
     int cancelPendingByJob(@Param("userId") long userId, @Param("jobId") long jobId);
 
+    /** 删除面试时取消该场面试生成的感谢/复盘待办。 */
+    @Update("UPDATE follow_up_tasks SET status = 'CANCELED', updated_at = CURRENT_TIMESTAMP(3) "
+            + "WHERE user_id = #{userId} AND idempotency_key LIKE CONCAT(#{prefix}, '%') "
+            + "AND status = 'PENDING'")
+    int cancelPendingByKeyPrefix(@Param("userId") long userId, @Param("prefix") String prefix);
+
     /** 写完一条复盘后只完成最近的一条 REVIEW 任务，避免把同投递下多轮复盘全部标完成。 */
     @Update("UPDATE follow_up_tasks SET status = 'DONE', done_at = #{doneAt}, "
             + "updated_at = CURRENT_TIMESTAMP(3) WHERE user_id = #{userId} "

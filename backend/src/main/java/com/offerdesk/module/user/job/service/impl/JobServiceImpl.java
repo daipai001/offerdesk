@@ -64,6 +64,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import com.offerdesk.module.user.application.support.ApplicationStatusSupport;
+import com.offerdesk.module.user.account.service.AccountWriteGuard;
 import com.offerdesk.module.user.account.service.DesensitizeService;
 import com.offerdesk.module.user.application.service.ApplicationService;
 import com.offerdesk.module.user.task.mapper.TaskMapper;
@@ -71,6 +72,7 @@ import com.offerdesk.module.user.career.service.CareerMarketService;
 import com.offerdesk.module.user.job.service.AiJobParseService;
 import com.offerdesk.module.user.job.service.JobCapabilityExtractionService;
 import com.offerdesk.module.user.job.service.JobParseService;
+import com.offerdesk.module.user.job.support.JobDuplicateSupport;
 
 import com.offerdesk.common.util.UserTime;
 import com.offerdesk.common.util.Strings;
@@ -106,9 +108,9 @@ public class JobServiceImpl implements JobService {
     private final TaskMapper taskMapper;
     private final StringRedisTemplate redis;
     private final TransactionTemplate transactionTemplate;
+    private final AccountWriteGuard accountWriteGuard;
     /** 新建岗位时的默认解析引擎：RULE / AUTO / LLM，由 ANALYZER_MODE 配置。 */
     private final String analyzerMode;
-
     public JobServiceImpl(JobMapper jobMapper, RequirementMapper requirementMapper, JobParseService parseService,
             AiJobParseService aiParseService, MatchReportMapper matchReportMapper,
             DesensitizeService desensitizeService,
@@ -118,6 +120,7 @@ public class JobServiceImpl implements JobService {
             JobCapabilityExtractionService jobCapabilityExtractionService,
             TaskMapper taskMapper, StringRedisTemplate redis,
             PlatformTransactionManager transactionManager,
+            AccountWriteGuard accountWriteGuard,
             @Value("${offerdesk.analyzer.mode:RULE}") String analyzerMode) {
         this.jobMapper = jobMapper;
         this.requirementMapper = requirementMapper;
@@ -135,6 +138,7 @@ public class JobServiceImpl implements JobService {
         this.taskMapper = taskMapper;
         this.redis = redis;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.accountWriteGuard = accountWriteGuard;
         this.analyzerMode = analyzerMode;
     }
 
@@ -151,6 +155,14 @@ public class JobServiceImpl implements JobService {
             throw new BizException(ErrorCode.DUPLICATE_RESOURCE, "检测到重复岗位", Map.of(
                     "duplicate_job_id", Long.toString(duplicateId),
                     "draft_job_id", Long.toString(duplicateId)));
+        }
+        if (!Boolean.TRUE.equals(request.ignoreDuplicate())) {
+            Long fuzzyDuplicateId = fuzzyDuplicateId(userId, request);
+            if (fuzzyDuplicateId != null) {
+                throw new BizException(ErrorCode.DUPLICATE_RESOURCE, "检测到相似岗位", Map.of(
+                        "duplicate_job_id", Long.toString(fuzzyDuplicateId),
+                        "reason", "FUZZY_COMPANY_TITLE_CITY"));
+            }
         }
 
         JobEntity job = new JobEntity();
@@ -196,7 +208,7 @@ public class JobServiceImpl implements JobService {
     @Transactional
     public void deleteJob(long jobId) {
         long userId = RequestContext.requireUserId();
-        requireJob(userId, jobId);
+        JobEntity job = requireJob(userId, jobId);
         if (applicationService.statusForJob(userId, jobId) != null) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION,
                     "岗位已有投递记录，不能直接删除；请先处理投递或改为放弃岗");
@@ -209,6 +221,12 @@ public class JobServiceImpl implements JobService {
             throw new BizException(ErrorCode.NOT_FOUND);
         }
         taskMapper.cancelPendingByJob(userId, jobId);
+        try {
+            careerMarketService.removeJobSample(job.dedupeHash);
+        } catch (RuntimeException ex) {
+            // 公共样本清理失败不能回滚用户删除；orphan 清理会在重建/注销任务中兜底。
+            log.warn("remove career market sample failed, job_id={}: {}", jobId, ex.getMessage());
+        }
     }
 
     /**
@@ -628,6 +646,22 @@ public class JobServiceImpl implements JobService {
     }
 
     /**
+     * 模糊判重前先用规则解析提取公司/标题/城市。解析异常时跳过模糊判重，
+     * 不阻断正常创建；完全相同的 JD 仍由 dedupe_hash 拦截。
+     */
+    private Long fuzzyDuplicateId(long userId, CreateJobRequest request) {
+        try {
+            JobParseService.ParseResult preview = parseService.parse(request.jdRaw(), request.titleHint());
+            return JobDuplicateSupport.findDuplicate(
+                    jobMapper.listDedupeCandidates(userId, 200),
+                    preview.company(), preview.title(), preview.city());
+        } catch (RuntimeException ex) {
+            log.warn("fuzzy duplicate preview failed, skip: {}", ex.getMessage());
+            return null;
+        }
+    }
+
+    /**
      * 解析入口：AUTO 在 AI 可用时优先 AI，LLM 明确走 AI，RULE 只用规则。
      * AI 调用失败时回退规则并记录实际引擎，避免岗位停留在不可用状态。
      */
@@ -667,6 +701,9 @@ public class JobServiceImpl implements JobService {
         long startedAtNanos = System.nanoTime();
         String requested = normalizeParseEngine(engine);
         try {
+            if (!accountWriteGuard.writable(userId)) {
+                return "FAILED";
+            }
             // 外部模型调用放在事务外，避免慢请求长期占用数据库连接。
             String parseText = desensitizeService.maskForUser(userId,
                     job.jdRaw == null ? "" : job.jdRaw);
@@ -691,8 +728,12 @@ public class JobServiceImpl implements JobService {
             String resolvedEngine = actualEngine;
             JobParseService.ParseResult resolved = result;
             AiClient.AiCompletion resolvedUsage = usage;
-            transactionTemplate.executeWithoutResult(status -> applyParseResult(userId, jobId, resolved,
+            Boolean applied = transactionTemplate.execute(status -> applyParseResult(userId, jobId, resolved,
                     resolvedEngine));
+            if (!Boolean.TRUE.equals(applied)) {
+                log.warn("parse result discarded because job/user is no longer writable, job_id={}", jobId);
+                return "FAILED";
+            }
             try {
                 careerMarketService.ingestParsedJob(jobId);
             } catch (Exception marketEx) {
@@ -745,11 +786,17 @@ public class JobServiceImpl implements JobService {
         }
     }
 
-    /** 只把解析结果落库的部分放进短事务。 */
-    private void applyParseResult(long userId, long jobId, JobParseService.ParseResult result, String engine) {
-        jobMapper.updateParsedFields(userId, jobId, result.company(), result.title(), result.city(),
+    /** 只把解析结果落库的部分放进短事务；用户已删除时返回 false，禁止重新写入要求项。 */
+    private boolean applyParseResult(long userId, long jobId, JobParseService.ParseResult result, String engine) {
+        if (!accountWriteGuard.writable(userId)) {
+            return false;
+        }
+        int updated = jobMapper.updateParsedFields(userId, jobId, result.company(), result.title(), result.city(),
                 result.salaryRange(), result.deadline(), result.jobFamily(), engine,
                 result.avgConfidence());
+        if (updated == 0) {
+            return false;
+        }
 
         Long sourceId = jobMapper.findPrimarySourceId(userId, jobId);
         requirementMapper.deleteByJob(userId, jobId);
@@ -775,6 +822,7 @@ public class JobServiceImpl implements JobService {
         }
         // 要求项落库后立即归一为私人能力抽取，便于岗位详情和后续定制优化追溯。
         jobCapabilityExtractionService.extract(userId, jobId);
+        return true;
     }
 
     /** 引擎归一：空值或无法识别时按 AUTO；AUTO 在 AI 可用时优先 AI。 */

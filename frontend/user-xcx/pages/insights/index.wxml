@@ -49,6 +49,18 @@
           <text class="channel-value">{{item.count}}</text>
         </view>
       </view>
+
+      <block wx:if="{{maturedTotal}}">
+        <view class="section-title">
+          <b>21 天成熟样本</b>
+          <span>{{maturedTotal}} 份</span>
+        </view>
+        <view class="card matured-card">
+          <view class="between matured-row"><text>面试到达率</text><b>{{maturedInterviewRate}}</b></view>
+          <view class="between matured-row"><text>Offer 率</text><b>{{maturedOfferRate}}</b></view>
+          <text class="tiny muted">只统计已投递至少 21 天的记录，避免把在途投递误读成失败。</text>
+        </view>
+      </block>
     </block>
 
     <view class="section-title">

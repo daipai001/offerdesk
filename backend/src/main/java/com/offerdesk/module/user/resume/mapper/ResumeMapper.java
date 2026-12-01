@@ -145,6 +145,10 @@ public interface ResumeMapper {
             + "AND archived_at IS NULL LIMIT 1")
     ResumeVersionEntity findVersion(@Param("userId") long userId, @Param("id") long id);
 
+    /** 历史报告改判用：允许读取已归档版本，但仍按用户隔离。 */
+    @Select("SELECT " + VERSION_COLUMNS + "FROM resume_versions WHERE id = #{id} AND user_id = #{userId} LIMIT 1")
+    ResumeVersionEntity findVersionIncludingArchived(@Param("userId") long userId, @Param("id") long id);
+
     /** 新匹配、新投递、新优化只允许使用未删除简历下的版本。 */
     @Select("SELECT rv.id, rv.user_id, rv.resume_id, rv.name, rv.item_snapshot, rv.is_default, rv.created_at, "
             + "rv.archived_at FROM resume_versions rv JOIN resumes r ON r.id = rv.resume_id AND r.user_id = rv.user_id "

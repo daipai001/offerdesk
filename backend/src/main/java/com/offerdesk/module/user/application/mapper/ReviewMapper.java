@@ -25,4 +25,14 @@ public interface ReviewMapper {
             + "VALUES (#{applicationId}, #{userId}, #{round}, #{rawText}, #{summary})")
     @Options(useGeneratedKeys = true, keyProperty = "id", keyColumn = "id")
     int insert(ReviewEntity review);
+
+    @Select("SELECT " + COLUMNS + "FROM reviews WHERE id = #{id} AND user_id = #{userId} LIMIT 1")
+    ReviewEntity findById(@Param("userId") long userId, @Param("id") long id);
+
+    @org.apache.ibatis.annotations.Update("UPDATE reviews SET round = #{round}, raw_text = #{rawText} "
+            + "WHERE id = #{id} AND user_id = #{userId}")
+    int update(ReviewEntity review);
+
+    @org.apache.ibatis.annotations.Delete("DELETE FROM reviews WHERE id = #{id} AND user_id = #{userId}")
+    int delete(@Param("userId") long userId, @Param("id") long id);
 }

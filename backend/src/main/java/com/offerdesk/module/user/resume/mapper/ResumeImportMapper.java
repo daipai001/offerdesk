@@ -39,13 +39,19 @@ public interface ResumeImportMapper {
     int confirm(@Param("userId") long userId, @Param("id") long id,
             @Param("versionId") long versionId, @Param("confirmedAt") LocalDateTime confirmedAt);
 
-    /** 找出已过期但仍保留原文文件/解析快照的简历导入记录。 */
-    @Select("SELECT id, user_id, storage_key, expires_at FROM resume_imports "
-            + "WHERE expires_at IS NOT NULL AND expires_at <= #{now} "
-            + "AND status NOT IN ('CONFIRMED', 'EXPIRED') ORDER BY id LIMIT #{limit}")
+    /** 找出已过期但仍保留原文文件或解析快照的简历导入记录；已确认导入也要回收。 */
+    @Select("SELECT id, user_id, status, storage_key, expires_at FROM resume_imports "
+            + "WHERE expires_at IS NOT NULL AND expires_at <= #{now} AND status <> 'EXPIRED' "
+            + "AND (storage_key <> '' OR parsed_snapshot IS NOT NULL) ORDER BY id LIMIT #{limit}")
     List<ResumeImportEntity> listExpired(@Param("now") LocalDateTime now, @Param("limit") int limit);
 
-    @Update("UPDATE resume_imports SET status = 'EXPIRED', parsed_snapshot = NULL, raw_text_key = NULL, "
-            + "updated_at = CURRENT_TIMESTAMP(3) WHERE id = #{id} AND status <> 'EXPIRED'")
+    @Update("UPDATE resume_imports SET status = 'EXPIRED', storage_key = '', parsed_snapshot = NULL, "
+            + "raw_text_key = NULL, updated_at = CURRENT_TIMESTAMP(3) "
+            + "WHERE id = #{id} AND status <> 'EXPIRED'")
     int markExpired(@Param("id") long id);
+
+    /** 已确认导入也要清掉原文件和解析快照，但保留 CONFIRMED 状态供历史追溯。 */
+    @Update("UPDATE resume_imports SET storage_key = '', parsed_snapshot = NULL, raw_text_key = NULL, "
+            + "updated_at = CURRENT_TIMESTAMP(3) WHERE id = #{id} AND status = 'CONFIRMED'")
+    int clearConfirmedFile(@Param("id") long id);
 }

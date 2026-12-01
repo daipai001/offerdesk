@@ -51,14 +51,16 @@ public interface AdminDataRequestMapper {
      * 显式写入 created_at：表上有 ck_del_purge_window 约束
      * （purge_at >= created_at + 7 天），若用库默认值时序会晚于应用侧 now 导致约束失败。
      */
-    @Insert("INSERT INTO deletion_requests (user_id, status, reason, requested_by_admin_id, purge_at, created_at) "
-            + "VALUES (#{userId}, #{status}, #{reason}, #{requestedByAdminId}, #{purgeAt}, #{createdAt})")
+    @Insert("INSERT INTO deletion_requests (user_id, status, reason, previous_user_status, "
+            + "requested_by_admin_id, purge_at, created_at) "
+            + "VALUES (#{userId}, #{status}, #{reason}, #{previousUserStatus}, "
+            + "#{requestedByAdminId}, #{purgeAt}, #{createdAt})")
     @Options(useGeneratedKeys = true, keyProperty = "id", keyColumn = "id")
     int insertDeletion(DeletionRowEntity row);
 
     String DELETION_SELECT = "SELECT d.id, d.user_id, u.nickname AS user_name, d.status, d.reason, "
-            + "ra.email AS requested_by_admin, d.purge_at, pa.email AS processed_by_admin, "
-            + "d.processed_at, d.created_at "
+            + "d.previous_user_status, ra.email AS requested_by_admin, d.purge_at, "
+            + "pa.email AS processed_by_admin, d.processed_at, d.created_at "
             + "FROM deletion_requests d "
             + "LEFT JOIN users u ON u.id = d.user_id "
             + "LEFT JOIN admin_users ra ON ra.id = d.requested_by_admin_id "

@@ -37,7 +37,10 @@ public class AdminOverviewServiceImpl implements AdminOverviewService {
     private static final int DEFAULT_RANGE_DAYS = 7;
     private static final int MAX_RANGE_DAYS = 90;
     private static final BigDecimal SUCCESS_RATE_THRESHOLD = new BigDecimal("0.9");
+    private static final BigDecimal P95_SECONDS_THRESHOLD = new BigDecimal("12");
+    private static final BigDecimal EXPORT_FAILURE_THRESHOLD = new BigDecimal("0.10");
     private static final long PENDING_REQUESTS_THRESHOLD = 5;
+    private static final long ADMIN_LOGIN_FAILURE_THRESHOLD = 5;
 
     private final AdminOverviewMapper adminOverviewMapper;
     private final SystemSettingsService systemSettingsService;
@@ -73,6 +76,11 @@ public class AdminOverviewServiceImpl implements AdminOverviewService {
         }
         cost = cost.setScale(2, RoundingMode.HALF_UP);
         long pending = adminOverviewMapper.countPendingRequests();
+        long exportTotal = adminOverviewMapper.countExports(fromTime, toTime);
+        long exportFailures = adminOverviewMapper.countExportFailures(fromTime, toTime);
+        BigDecimal exportFailureRate = ratio(exportFailures, exportTotal);
+        long deletionDue = adminOverviewMapper.countDeletionDue(LocalDateTime.now(ZoneOffset.UTC));
+        long adminLoginFailures = adminOverviewMapper.countAdminLoginFailures(fromTime, toTime);
 
         List<OverviewVO.TrendPoint> trend = adminOverviewMapper.parseTrend(fromTime, toTime).stream()
                 .map(this::toTrendPoint)
@@ -80,7 +88,8 @@ public class AdminOverviewServiceImpl implements AdminOverviewService {
         List<OverviewVO.ErrorBucket> errors = adminOverviewMapper.errorDistribution(fromTime, toTime).stream()
                 .map(this::toErrorBucket)
                 .toList();
-        List<OverviewVO.Alert> alerts = buildAlerts(parses, parseOk, successRate, pending, cost, days);
+        List<OverviewVO.Alert> alerts = buildAlerts(parses, parseOk, successRate, p95Seconds, pending, cost,
+                exportFailureRate, deletionDue, adminLoginFailures, days);
 
         OverviewVO.Kpis kpis = new OverviewVO.Kpis(activeUsers, newUsers, successRate, p95Seconds, cost, pending);
         return new OverviewVO(kpis, alerts, trend, errors, OffsetDateTime.now(ZoneOffset.UTC));
@@ -89,16 +98,35 @@ public class AdminOverviewServiceImpl implements AdminOverviewService {
     // ------------------------------------------------------------------
 
     private List<OverviewVO.Alert> buildAlerts(long parses, long parseOk, BigDecimal successRate,
-            long pending, BigDecimal cost, long days) {
+            BigDecimal p95Seconds, long pending, BigDecimal cost, BigDecimal exportFailureRate,
+            long deletionDue, long adminLoginFailures, long days) {
         List<OverviewVO.Alert> alerts = new ArrayList<>();
         if (parses > 0 && successRate.compareTo(SUCCESS_RATE_THRESHOLD) < 0) {
             BigDecimal percent = successRate.multiply(BigDecimal.valueOf(100)).setScale(1, RoundingMode.HALF_UP);
             alerts.add(new OverviewVO.Alert("warn", "解析成功率偏低",
                     "成功率 " + percent + "%，失败 " + (parses - parseOk) + " 次", "/parses"));
         }
+        if (p95Seconds.compareTo(P95_SECONDS_THRESHOLD) > 0) {
+            alerts.add(new OverviewVO.Alert("warn", "解析 P95 延迟偏高",
+                    "当前 P95 " + p95Seconds + " 秒，超过 " + P95_SECONDS_THRESHOLD + " 秒阈值", "/parses"));
+        }
         if (pending >= PENDING_REQUESTS_THRESHOLD) {
             alerts.add(new OverviewVO.Alert("warn", "待处理工单积压",
                     "当前 " + pending + " 件待处理（导出/删除）", "/requests"));
+        }
+        if (exportFailureRate.compareTo(EXPORT_FAILURE_THRESHOLD) > 0) {
+            BigDecimal percent = exportFailureRate.multiply(BigDecimal.valueOf(100))
+                    .setScale(1, RoundingMode.HALF_UP);
+            alerts.add(new OverviewVO.Alert("warn", "导出失败率偏高",
+                    "区间内导出失败率 " + percent + "%", "/requests"));
+        }
+        if (deletionDue > 0) {
+            alerts.add(new OverviewVO.Alert("bad", "删除工单已到期待处理",
+                    "有 " + deletionDue + " 张冷静期已结束的删除工单", "/requests"));
+        }
+        if (adminLoginFailures >= ADMIN_LOGIN_FAILURE_THRESHOLD) {
+            alerts.add(new OverviewVO.Alert("warn", "管理员登录失败增多",
+                    "区间内登录失败 " + adminLoginFailures + " 次，请检查异常登录", "/audit"));
         }
         BigDecimal budget = systemSettingsService.modelDailyBudgetCny();
         BigDecimal avgDailyCost = cost.divide(BigDecimal.valueOf(days), 2, RoundingMode.HALF_UP);

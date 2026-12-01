@@ -316,6 +316,13 @@ page {
   margin-top: 18rpx;
 }
 
+.interview-actions,
+.review-actions {
+  justify-content: flex-end;
+  gap: 12rpx;
+  margin-top: 18rpx;
+}
+
 .review-text {
   display: block;
   margin-top: 14rpx;

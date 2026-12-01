@@ -11,6 +11,7 @@ import com.offerdesk.common.web.RequestContext;
 import com.offerdesk.common.ai.AiClient;
 import com.offerdesk.module.user.ai.service.AiGate;
 import com.offerdesk.module.user.ai.service.AiUsageService;
+import com.offerdesk.module.user.account.service.AccountWriteGuard;
 import com.offerdesk.module.user.match.domain.entity.AiAnalysisEntity;
 import com.offerdesk.module.user.job.domain.entity.JobEntity;
 import com.offerdesk.module.user.match.domain.entity.MatchReportEntity;
@@ -70,12 +71,13 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
     private final AiUsageService aiUsageService;
     private final ObjectMapper objectMapper;
     private final RateLimitService rateLimitService;
+    private final AccountWriteGuard accountWriteGuard;
 
     public AiAnalysisServiceImpl(AiAnalysisMapper analysisMapper, MatchReportMapper reportMapper,
             JobMapper jobMapper, ResumeMapper resumeMapper, DesensitizeService desensitizeService,
             AiClient aiClient, AiGate aiGate,
             AiUsageService aiUsageService, ObjectMapper objectMapper,
-            RateLimitService rateLimitService) {
+            RateLimitService rateLimitService, AccountWriteGuard accountWriteGuard) {
         this.analysisMapper = analysisMapper;
         this.reportMapper = reportMapper;
         this.jobMapper = jobMapper;
@@ -86,6 +88,7 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
         this.aiUsageService = aiUsageService;
         this.objectMapper = objectMapper;
         this.rateLimitService = rateLimitService;
+        this.accountWriteGuard = accountWriteGuard;
     }
 
     /** 读取已生成的 AI 分析；没有生成过时返回 null。 */
@@ -102,6 +105,7 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
     public AiAnalysisVO generate(long reportId) {
         long userId = RequestContext.requireUserId();
         rateLimitService.checkUserStrict("ai-analysis", userId, 5, Duration.ofMinutes(10));
+        accountWriteGuard.requireWritable(userId);
         MatchReportEntity report = requireReport(userId, reportId);
         aiGate.requireText(userId);
         JobEntity job = jobMapper.findById(userId, report.jobId);
@@ -111,6 +115,11 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
         String userPrompt = buildPrompt(userId, report, job, version);
         AiClient.AiCompletion completion = aiClient.completeWithUsage(
                 SYSTEM_PROMPT, userPrompt, Math.max(aiClient.maxTokens(), ANALYSIS_MAX_TOKENS));
+        // 模型调用期间用户可能已注销；注销是物理删除，不能在删除后再写回分析或用量。
+        accountWriteGuard.requireWritable(userId);
+        if (reportMapper.findById(userId, reportId) == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "报告已随账号删除");
+        }
         aiUsageService.record(userId, "AI_ANALYSIS", reportId, aiClient.model(),
                 completion, true, null);
         Analysis analysis = parseAnalysis(completion.content());

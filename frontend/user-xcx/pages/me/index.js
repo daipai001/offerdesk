@@ -64,6 +64,9 @@ Page({
     saving: false,
     loading: true,
     loaded: false, // 首屏加载完成后切页只做静默刷新，避免内容闪一下
+    deletionPending: false,
+    deletionRequestedAt: '',
+    deletionPurgeAt: '',
   },
 
   onLoad() {
@@ -109,11 +112,13 @@ Page({
       request('/me'),
       request('/me/reminder-settings'),
       request('/notifications/config'),
+      request('/me/deletion'),
     ])
-      .then(([me, reminders, notification]) => {
+      .then(([me, reminders, notification, deletion]) => {
         this.applyMe(me)
         this.applyReminderSettings(reminders)
         this.applyNotificationConfig(notification)
+        this.applyDeletion(deletion)
         this.setData({ loading: false, loaded: true })
       })
       .catch(err => {
@@ -125,6 +130,32 @@ Page({
         }
         wx.showToast({ title: err.message || '加载失败', icon: 'none' })
       })
+  },
+
+  applyDeletion(data) {
+    const pending = data && data.status === 'PENDING_DELETE'
+    this.setData({
+      deletionPending: pending,
+      deletionRequestedAt: pending ? String(data.requested_at || '').slice(0, 10) : '',
+      deletionPurgeAt: pending ? String(data.purge_at || '').slice(0, 10) : '',
+    })
+  },
+
+  cancelDeletion() {
+    wx.showModal({
+      title: '撤销注销',
+      content: '撤销后账号会恢复到注销前状态，确认继续？',
+      confirmText: '撤销',
+      success: res => {
+        if (!res.confirm) return
+        request('/me/deletion/cancel', { method: 'POST' })
+          .then(() => {
+            wx.showToast({ title: '已撤销注销', icon: 'success' })
+            this.loadMe({ silent: true })
+          })
+          .catch(err => wx.showToast({ title: err.message || '撤销失败', icon: 'none' }))
+      },
+    })
   },
 
   applyMe(data) {

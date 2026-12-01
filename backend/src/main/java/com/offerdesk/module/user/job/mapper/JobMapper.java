@@ -167,6 +167,10 @@ public interface JobMapper {
             + "AND deleted_at IS NULL ORDER BY id DESC LIMIT 1")
     Long findDuplicateId(@Param("userId") long userId, @Param("dedupeHash") String dedupeHash);
 
+    @Select("SELECT id, company, title, city FROM jobs WHERE user_id = #{userId} "
+            + "AND deleted_at IS NULL ORDER BY id DESC LIMIT #{limit}")
+    List<JobEntity> listDedupeCandidates(@Param("userId") long userId, @Param("limit") int limit);
+
     @Select("<script>"
             + "SELECT j.id, j.company, j.title, j.city, j.salary_range, j.parse_status, j.decision, "
             + "(SELECT r.score FROM match_reports r WHERE r.job_id = j.id AND r.user_id = j.user_id "

@@ -88,6 +88,15 @@ public interface ApplicationMapper {
             + "WHERE user_id = #{userId}) stages")
     List<ApplicationStageVO> listStages(@Param("userId") long userId);
 
+    @Select("SELECT application_id AS applicationId, status FROM ("
+            + "SELECT e.application_id, e.to_status AS status FROM application_events e "
+            + "JOIN applications a ON a.id = e.application_id AND a.user_id = e.user_id "
+            + "WHERE e.user_id = #{userId} AND e.to_status IS NOT NULL AND a.applied_at <= #{cutoff} "
+            + "UNION SELECT id AS application_id, current_status AS status FROM applications "
+            + "WHERE user_id = #{userId} AND applied_at <= #{cutoff}) stages")
+    List<ApplicationStageVO> listMaturedStages(@Param("userId") long userId,
+            @Param("cutoff") LocalDateTime cutoff);
+
     @Select("SELECT " + COLUMNS + "FROM applications a " + JOINS
             + "WHERE a.id = #{id} AND a.user_id = #{userId} LIMIT 1")
     ApplicationEntity findById(@Param("userId") long userId, @Param("id") long id);

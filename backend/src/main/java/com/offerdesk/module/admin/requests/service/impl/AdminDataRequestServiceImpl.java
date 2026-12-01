@@ -43,7 +43,7 @@ import com.offerdesk.module.admin.auth.security.AdminPermissions;
  *   <li>导出交付只允许 DONE —— 文件没生成就不算交付；重试只允许 FAILED / EXPIRED；</li>
  *   <li>删除批准必须在冷静期结束后（否则 40905），批准只是转入 PURGE_QUEUED，
  *       真正的物理删除由定时任务调用 purge_user 完成，接口里不直接删数据；</li>
- *   <li>只有冷静期中的工单可以撤销（CANCELED），撤销同时把账号恢复为 ACTIVE；
+ *   <li>只有冷静期中的工单可以撤销（CANCELED），撤销时恢复注销前的 ACTIVE / DISABLED 状态；
  *       已批准的工单不再回退，避免与清理任务竞争出现半清理状态；</li>
  *   <li>所有处理动作都写审计（REQUEST_EXPORT_RETRY / REQUEST_EXPORT_DELIVER /
  *       REQUEST_DELETION_APPROVE / REQUEST_DELETION_CANCEL），与业务同事务。</li>
@@ -214,7 +214,7 @@ public class AdminDataRequestServiceImpl implements AdminDataRequestService {
     }
 
     /**
-     * 撤销注销：驳回冷静期中的工单，并把账号恢复为 ACTIVE。
+     * 撤销注销：驳回冷静期中的工单，并把账号恢复为注销前的 ACTIVE / DISABLED 状态。
      * 已批准的工单（PURGE_QUEUED / PURGED）不可撤销 —— 清理任务随时可能执行，
      * 回退会让同一个账号出现「部分数据已删、状态却是 ACTIVE」的裂开状态。
      */
@@ -233,8 +233,9 @@ public class AdminDataRequestServiceImpl implements AdminDataRequestService {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变更，请刷新后重试");
         }
         if (ticket.userId != null && ticket.purgeAt != null) {
-            // 条件更新：只有用户仍停在本次工单的清理时间上才恢复，避免误改被单独禁用的账号。
-            if (userMapper.restoreFromDeletion(ticket.userId, ticket.purgeAt) == 0) {
+            String restoreStatus = "DISABLED".equals(ticket.previousUserStatus) ? "DISABLED" : "ACTIVE";
+            // 条件更新：只有用户仍停在本次工单的清理时间上才恢复；恢复目标保留注销前状态。
+            if (userMapper.restoreFromDeletion(ticket.userId, ticket.purgeAt, restoreStatus) == 0) {
                 UserEntity user = userMapper.findById(ticket.userId);
                 if (user == null || "PENDING_DELETE".equals(user.status)) {
                     // 用户仍处于待注销状态却没有恢复成功，继续提交会让账号卡死；抛异常回滚工单状态。
@@ -247,6 +248,8 @@ public class AdminDataRequestServiceImpl implements AdminDataRequestService {
         }
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("from", ticket.status);
+        meta.put("restored_status",
+                "DISABLED".equals(ticket.previousUserStatus) ? "DISABLED" : "ACTIVE");
         if (ticket.purgeAt != null) {
             meta.put("purge_at", ticket.purgeAt.toString());
         }

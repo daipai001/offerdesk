@@ -59,6 +59,37 @@ async function api(method, p, body, token) {
   return { status: res.status, json, text };
 }
 
+const crypto = require('crypto');
+const MFA_SECRET = process.env.OFFERDESK_MFA_SECRET || '';
+
+function totp(secret) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const value = String(secret || '').toUpperCase().replace(/=|\s/g, '');
+  let buffer = 0;
+  let bits = 0;
+  const bytes = [];
+  for (const ch of value) {
+    const digit = alphabet.indexOf(ch);
+    if (digit < 0) throw new Error('invalid MFA secret');
+    buffer = (buffer << 5) | digit;
+    bits += 5;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((buffer >> bits) & 0xff);
+    }
+  }
+  const counter = Math.floor(Date.now() / 30000);
+  const data = Buffer.alloc(8);
+  data.writeBigUInt64BE(BigInt(counter));
+  const hash = crypto.createHmac('sha1', Buffer.from(bytes)).update(data).digest();
+  const offset = hash[hash.length - 1] & 0x0f;
+  const binary = ((hash[offset] & 0x7f) << 24)
+    | ((hash[offset + 1] & 0xff) << 16)
+    | ((hash[offset + 2] & 0xff) << 8)
+    | (hash[offset + 3] & 0xff);
+  return String(binary % 1000000).padStart(6, '0');
+}
+
 async function login(email, password) {
   const cap = await api('GET', '/admin/auth/captcha');
   if (!cap.json || !cap.json.data || !cap.json.data.debug_code) {
@@ -68,6 +99,15 @@ async function login(email, password) {
     email, password, captcha_id: cap.json.data.captcha_id, captcha_code: cap.json.data.debug_code
   });
   if (r.status !== 200) throw new Error('login failed: ' + r.text);
+  if (r.json.data && r.json.data.mfa_required) {
+    if (!MFA_SECRET) throw new Error('测试管理员已开启 MFA，请设置 OFFERDESK_MFA_SECRET');
+    const v = await api('POST', '/admin/auth/mfa/verify', {
+      mfa_ticket: r.json.data.mfa_ticket,
+      code: totp(MFA_SECRET)
+    });
+    if (v.status !== 200) throw new Error('mfa verify failed: ' + v.text);
+    return v.json.data;
+  }
   return r.json.data;
 }
 
@@ -135,7 +175,7 @@ async function setTokens(page, access, refresh) {
     await page.goto(APP + '/overview', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.wall', { timeout: 15000 });
     await sleep(1800);
-    check('总览大屏渲染：成功率主指标 + 图表', await hasText(page, '成功率') && !!(await page.$('.plot')));
+    check('总览大屏渲染：成功率主指标 + 图表', await hasText(page, '成功率') && !!(await page.$('svg.chart')));
     await shot(page, '02-overview');
 
     currentPage = 'users';
@@ -151,11 +191,11 @@ async function setTokens(page, access, refresh) {
     await clickByText(page, 'button.btn', '重置');
     await sleep(1200);
     await clickByText(page, 'button.btn--small', '详情');
-    await page.waitForSelector('.drawer-mask', { timeout: 10000 });
+    await page.waitForSelector('.el-drawer', { timeout: 10000 });
     await sleep(900);
     check('用户详情抽屉打开', await hasText(page, '状态'));
     await shot(page, '04-user-detail');
-    await clickByText(page, 'button.btn', '关闭');
+    await clickByText(page, 'button', '关闭');
     await sleep(500);
 
     currentPage = 'settings';
@@ -169,9 +209,13 @@ async function setTokens(page, access, refresh) {
     const origTimeout = settings.json.data.model.timeoutSeconds;
     const probe = origTimeout === 121 ? 122 : 121;
     const setNumber = async (value) => page.evaluate((v) => {
-      const el = document.querySelectorAll('input[type="number"]')[1];
+      const field = Array.from(document.querySelectorAll('label.field'))
+        .find((label) => label.textContent.includes('单次请求超时'));
+      const el = field && field.querySelector('input[type="number"]');
+      if (!el) return false;
       el.value = String(v);
       el.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
     }, value);
     await setNumber(probe);
     await clickByText(page, 'button.btn', '保存设置');
@@ -200,13 +244,15 @@ async function setTokens(page, access, refresh) {
       await clickByText(page, 'button.tab', '删除工单');
       await sleep(1200);
       await clickByText(page, 'button.btn--small', '详情');
-      await page.waitForSelector('.drawer-mask', { timeout: 10000 });
+      await page.waitForSelector('.el-drawer', { timeout: 10000 });
       await sleep(900);
       const hasCancel = await clickByText(page, 'button.btn', '撤销申请');
       check('冷静期工单显示「撤销申请」按钮', hasCancel);
       await shot(page, '07-request-detail');
       if (hasCancel) {
-        await sleep(1600);
+        await page.waitForSelector('.el-message-box', { timeout: 5000 });
+        await clickByText(page, '.el-message-box button', '确定');
+        await sleep(1800);
         const canceled = await api('GET', '/admin/requests/deletions/' + delId, null, mainToken);
         const user = await api('GET', '/admin/users/' + USER_ID, null, mainToken);
         check('UI 撤销后工单 CANCELED', canceled.json.data.status === 'CANCELED', 'status=' + canceled.json.data.status);
@@ -214,7 +260,7 @@ async function setTokens(page, access, refresh) {
         check('抽屉状态刷新为已取消', await hasText(page, '已取消'));
         await shot(page, '08-request-canceled');
       }
-      await clickByText(page, 'button.btn', '关闭');
+      await clickByText(page, 'button', '关闭');
       await sleep(400);
     }
 

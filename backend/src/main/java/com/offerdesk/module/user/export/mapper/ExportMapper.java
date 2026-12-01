@@ -40,6 +40,7 @@ public interface ExportMapper {
     /** 导出前先估算总行数，避免一次性把超大账号全部加载进内存。 */
     @Select("SELECT (SELECT COUNT(*) FROM jobs WHERE user_id = #{userId} AND deleted_at IS NULL) "
             + "+ (SELECT COUNT(*) FROM job_requirements WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM job_sources WHERE user_id = #{userId}) "
             + "+ (SELECT COUNT(*) FROM applications WHERE user_id = #{userId}) "
             + "+ (SELECT COUNT(*) FROM application_events WHERE user_id = #{userId}) "
             + "+ (SELECT COUNT(*) FROM interviews WHERE user_id = #{userId}) "
@@ -47,8 +48,16 @@ public interface ExportMapper {
             + "+ (SELECT COUNT(*) FROM resumes WHERE user_id = #{userId}) "
             + "+ (SELECT COUNT(*) FROM resume_versions WHERE user_id = #{userId}) "
             + "+ (SELECT COUNT(*) FROM resume_items WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM resume_imports WHERE user_id = #{userId} AND deleted_at IS NULL) "
+            + "+ (SELECT COUNT(*) FROM resume_optimizations WHERE user_id = #{userId}) "
             + "+ (SELECT COUNT(*) FROM match_reports WHERE user_id = #{userId}) "
-            + "+ (SELECT COUNT(*) FROM reviews WHERE user_id = #{userId})")
+            + "+ (SELECT COUNT(*) FROM ai_analyses WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM reviews WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM career_events WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM career_direction_feedback WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM user_capability_evidence WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM user_capability_overrides WHERE user_id = #{userId}) "
+            + "+ (SELECT COUNT(*) FROM job_capability_extractions WHERE user_id = #{userId})")
     long countExportRows(@Param("userId") long userId);
 
     @Select("SELECT id, nickname, avatar_url, city, status, agreement_version, "
@@ -123,6 +132,45 @@ public interface ExportMapper {
             + "DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%sZ') AS created_at "
             + "FROM reviews WHERE user_id = #{userId} ORDER BY id")
     List<Map<String, Object>> listReviews(@Param("userId") long userId);
+
+    @Select("SELECT * FROM user_profiles WHERE user_id = #{userId}")
+    Map<String, Object> findProfile(@Param("userId") long userId);
+
+    @Select("SELECT * FROM job_sources WHERE user_id = #{userId} ORDER BY id")
+    List<Map<String, Object>> listJobSources(@Param("userId") long userId);
+
+    @Select("SELECT * FROM ai_analyses WHERE user_id = #{userId} ORDER BY id")
+    List<Map<String, Object>> listAiAnalyses(@Param("userId") long userId);
+
+    @Select("SELECT * FROM resume_imports WHERE user_id = #{userId} AND deleted_at IS NULL ORDER BY id")
+    List<Map<String, Object>> listResumeImports(@Param("userId") long userId);
+
+    @Select("SELECT * FROM resume_optimizations WHERE user_id = #{userId} ORDER BY id")
+    List<Map<String, Object>> listResumeOptimizations(@Param("userId") long userId);
+
+    @Select("SELECT * FROM career_events WHERE user_id = #{userId} ORDER BY id")
+    List<Map<String, Object>> listCareerEvents(@Param("userId") long userId);
+
+    @Select("SELECT * FROM career_direction_feedback WHERE user_id = #{userId} ORDER BY id")
+    List<Map<String, Object>> listCareerFeedback(@Param("userId") long userId);
+
+    @Select("SELECT * FROM user_capability_snapshots WHERE user_id = #{userId}")
+    List<Map<String, Object>> listCapabilitySnapshots(@Param("userId") long userId);
+
+    @Select("SELECT * FROM user_capability_evidence WHERE user_id = #{userId} ORDER BY id")
+    List<Map<String, Object>> listCapabilityEvidence(@Param("userId") long userId);
+
+    @Select("SELECT * FROM user_capability_overrides WHERE user_id = #{userId} ORDER BY id")
+    List<Map<String, Object>> listCapabilityOverrides(@Param("userId") long userId);
+
+    @Select("SELECT * FROM job_capability_extractions WHERE user_id = #{userId} ORDER BY id")
+    List<Map<String, Object>> listJobCapabilityExtractions(@Param("userId") long userId);
+
+    @Select("SELECT * FROM notification_consents WHERE user_id = #{userId} ORDER BY id")
+    List<Map<String, Object>> listNotificationConsents(@Param("userId") long userId);
+
+    @Select("SELECT * FROM reminder_settings WHERE user_id = #{userId}")
+    Map<String, Object> findReminderSettings(@Param("userId") long userId);
 
     /** 找出已过期但仍占用磁盘的导出文件。 */
     @Select("SELECT id, user_id, file_key FROM exports WHERE status IN ('DONE', 'DELIVERED') "

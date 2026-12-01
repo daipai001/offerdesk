@@ -181,6 +181,64 @@ class MatchServiceImplTest {
                 .anyMatch(item -> "经验".equals(item.type()) && "MET".equals(item.judgement())));
     }
 
+    @Test
+    void preferredExperienceIsNotHardGate() {
+        RequirementEntity preferred = requirement(1L, "5 年以上经验优先", "EXPERIENCE", 3);
+        stubBase(List.of(preferred), profile("BACHELOR", "2"), List.of(match(1.0)));
+
+        MatchReportVO report = service.generate(JOB_ID, null);
+
+        assertFalse(report.capped());
+        assertEquals(100, report.score());
+        assertFalse(report.gate().items().stream()
+                .anyMatch(item -> "经验".equals(item.type())));
+    }
+
+    @Test
+    void preferredLanguageIsNotHardGate() {
+        RequirementEntity preferred = requirement(1L, "英语流利优先", "SKILL", 3);
+        stubBase(List.of(preferred), profile("BACHELOR", "3"), List.of(match(1.0)));
+
+        MatchReportVO report = service.generate(JOB_ID, null);
+
+        assertFalse(report.capped());
+        assertEquals(100, report.score());
+        assertFalse(report.gate().items().stream()
+                .anyMatch(item -> "语言".equals(item.type())));
+    }
+
+    @Test
+    void manualEducationMetRemovesCapAndUpdatesGate() {
+        RequirementEntity bachelor = requirement(1L, "本科及以上", "EDUCATION", 3);
+        List<RequirementEntity> requirements = List.of(
+                bachelor,
+                requirement(2L, "Java", "SKILL", 3),
+                requirement(3L, "Spring", "SKILL", 3),
+                requirement(4L, "MySQL", "SKILL", 3),
+                requirement(5L, "Redis", "SKILL", 3));
+        stubBase(requirements, profile("ASSOCIATE", null),
+                List.of(match(1.0), match(1.0), match(1.0), match(1.0), match(1.0)));
+        com.offerdesk.module.user.resume.domain.entity.ResumeVersionEntity version =
+                new com.offerdesk.module.user.resume.domain.entity.ResumeVersionEntity();
+        version.id = 2L;
+        version.userId = USER_ID;
+        version.itemSnapshot = "[]";
+        when(resumeMapper.findVersionIncludingArchived(USER_ID, 2L)).thenReturn(version);
+        when(matchReportMapper.updateManualJudgement(any(MatchReportEntity.class))).thenReturn(1);
+
+        MatchReportVO generated = service.generate(JOB_ID, null);
+        assertEquals(75, generated.score());
+
+        MatchReportVO updated = service.updateJudgement(
+                Long.parseLong(generated.id()), "1",
+                new com.offerdesk.module.user.match.domain.dto.MatchItemJudgementRequest("MET"));
+
+        assertFalse(updated.capped());
+        assertEquals(100, updated.score());
+        assertTrue(updated.gate().items().stream()
+                .anyMatch(item -> "学历".equals(item.type()) && "MET".equals(item.judgement())));
+    }
+
     private void stubBase(List<RequirementEntity> requirements, UserProfileEntity profile,
             List<CapabilityMatchEngine.RequirementMatch> matches) {
         JobEntity job = new JobEntity();

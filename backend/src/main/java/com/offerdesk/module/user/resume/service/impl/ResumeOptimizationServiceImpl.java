@@ -16,6 +16,7 @@ import com.offerdesk.common.ai.AiClient;
 import com.offerdesk.module.user.ai.service.AiGate;
 import com.offerdesk.common.ai.AiUnavailableException;
 import com.offerdesk.module.user.ai.service.AiUsageService;
+import com.offerdesk.module.user.account.service.AccountWriteGuard;
 import com.offerdesk.module.user.resume.domain.dto.ResumeOptimizationAcceptRequest;
 import com.offerdesk.module.user.resume.domain.dto.ResumeOptimizationRequest;
 import com.offerdesk.module.user.job.domain.entity.JobEntity;
@@ -99,12 +100,14 @@ public class ResumeOptimizationServiceImpl implements ResumeOptimizationService 
     private final ObjectMapper objectMapper;
     private final RateLimitService rateLimitService;
     private final ResumeService resumeService;
+    private final AccountWriteGuard accountWriteGuard;
 
     public ResumeOptimizationServiceImpl(ResumeOptimizationMapper optimizationMapper, JobMapper jobMapper,
             ResumeMapper resumeMapper, MatchReportMapper reportMapper,
             DesensitizeService desensitizeService,
             AiClient aiClient, AiGate aiGate, AiUsageService aiUsageService,
-            ObjectMapper objectMapper, RateLimitService rateLimitService, ResumeService resumeService) {
+            ObjectMapper objectMapper, RateLimitService rateLimitService, ResumeService resumeService,
+            AccountWriteGuard accountWriteGuard) {
         this.optimizationMapper = optimizationMapper;
         this.jobMapper = jobMapper;
         this.resumeMapper = resumeMapper;
@@ -116,6 +119,7 @@ public class ResumeOptimizationServiceImpl implements ResumeOptimizationService 
         this.objectMapper = objectMapper;
         this.rateLimitService = rateLimitService;
         this.resumeService = resumeService;
+        this.accountWriteGuard = accountWriteGuard;
     }
 
     /**
@@ -125,6 +129,7 @@ public class ResumeOptimizationServiceImpl implements ResumeOptimizationService 
     public ResumeOptimizationVO create(ResumeOptimizationRequest request) {
         long userId = RequestContext.requireUserId();
         rateLimitService.checkUserStrict("resume-optimization", userId, 5, Duration.ofMinutes(10));
+        accountWriteGuard.requireWritable(userId);
         long jobId = parseId(request.jobId(), "job_id");
         long sourceVersionId = parseId(request.sourceResumeVersionId(), "source_resume_version_id");
         JobEntity job = jobMapper.findById(userId, jobId);
@@ -199,6 +204,11 @@ public class ResumeOptimizationServiceImpl implements ResumeOptimizationService 
         entity.inputSnapshot = inputSnapshot(job, report, sourceVersionId, gaps, actualEngine);
         entity.engine = actualEngine;
         entity.engineVersion = engineVersion;
+        // 模型/规则生成期间用户可能已注销；落库前再次确认账号和来源版本仍然存在。
+        accountWriteGuard.requireWritable(userId);
+        if (resumeMapper.findActiveVersion(userId, sourceVersionId) == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "简历版本已删除");
+        }
         optimizationMapper.insert(entity);
         return toVO(optimizationMapper.findById(userId, entity.id));
     }
@@ -220,6 +230,7 @@ public class ResumeOptimizationServiceImpl implements ResumeOptimizationService 
     @Transactional
     public ResumeVersionVO accept(long id, ResumeOptimizationAcceptRequest request) {
         long userId = RequestContext.requireUserId();
+        accountWriteGuard.requireWritable(userId);
         ResumeOptimizationEntity entity = optimizationMapper.findById(userId, id);
         if (entity == null) {
             throw new BizException(ErrorCode.NOT_FOUND);

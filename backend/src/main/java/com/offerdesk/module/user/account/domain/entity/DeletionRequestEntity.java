@@ -11,6 +11,7 @@ public class DeletionRequestEntity {
     public Long userId;
     public String status;
     public String reason;
+    public String previousUserStatus;
     public LocalDateTime purgeAt;
     public LocalDateTime processedAt;
     public LocalDateTime createdAt;

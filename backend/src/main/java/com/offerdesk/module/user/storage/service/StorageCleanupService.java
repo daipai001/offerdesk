@@ -77,7 +77,7 @@ public class StorageCleanupService {
         List<ResumeImportEntity> imports = resumeImportMapper.listExpired(LocalDateTime.now(ZoneOffset.UTC),
                 BATCH_SIZE);
         for (ResumeImportEntity entity : imports) {
-            if (entity.storageKey != null) {
+            if (entity.storageKey != null && !entity.storageKey.isBlank()) {
                 try {
                     resumeStorage.delete(entity.storageKey);
                 } catch (StorageException ex) {
@@ -85,7 +85,11 @@ public class StorageCleanupService {
                     continue;
                 }
             }
-            resumeImportMapper.markExpired(entity.id);
+            if ("CONFIRMED".equals(entity.status)) {
+                resumeImportMapper.clearConfirmedFile(entity.id);
+            } else {
+                resumeImportMapper.markExpired(entity.id);
+            }
         }
     }
 }

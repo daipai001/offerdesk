@@ -6,6 +6,7 @@ import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.common.web.RequestContext;
 import com.offerdesk.module.user.application.domain.dto.ReviewCreateRequest;
+import com.offerdesk.module.user.application.domain.dto.ReviewUpdateRequest;
 import com.offerdesk.module.user.application.domain.entity.ApplicationEntity;
 import com.offerdesk.module.user.application.domain.entity.ReviewEntity;
 import com.offerdesk.module.user.application.mapper.ApplicationMapper;
@@ -62,6 +63,31 @@ public class ReviewServiceImpl implements ReviewService {
         requireApplication(userId, applicationId);
         return new ReviewListResponse(reviewMapper.listByApplication(userId, applicationId)
                 .stream().map(this::toVO).toList());
+    }
+
+    /** 编辑复盘原文；只允许本人，不改变来源投递。 */
+    @Transactional
+    public ReviewVO update(long reviewId, ReviewUpdateRequest request) {
+        long userId = RequestContext.requireUserId();
+        ReviewEntity review = reviewMapper.findById(userId, reviewId);
+        if (review == null) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
+        review.round = request.round().trim().toUpperCase(Locale.ROOT);
+        review.rawText = request.rawText().trim();
+        if (reviewMapper.update(review) == 0) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
+        return toVO(reviewMapper.findById(userId, reviewId));
+    }
+
+    /** 删除复盘。 */
+    @Transactional
+    public void delete(long reviewId) {
+        long userId = RequestContext.requireUserId();
+        if (reviewMapper.delete(userId, reviewId) == 0) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
     }
 
     private ApplicationEntity requireApplication(long userId, long applicationId) {

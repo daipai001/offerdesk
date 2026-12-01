@@ -69,6 +69,8 @@
   - `docs/migrations/manual/seed-match-aliases.sql`：补充匹配用能力/别名；已有库请手动执行一次
 - 管理端 AI 助手：
   - `2026-12-01-admin-assistant.sql`：新增 `assistant.use` 权限，授予 `OPS_ADMIN` / `OPS_VIEWER`；该权限不要求 MFA，底层解析/匹配/总览仍分别校验 `parse.read` / `match.read` / `user.read`
+- 管理端删除工单状态：
+  - `2026-12-01-admin-deletion-previous-status.sql`：`deletion_requests.previous_user_status`，撤销时恢复注销前的 `ACTIVE` / `DISABLED`，避免误激活已禁用账号
 - 不要把包含 `DROP TABLE` 的 mysqldump 文件放进本目录。
 
 ## 示例

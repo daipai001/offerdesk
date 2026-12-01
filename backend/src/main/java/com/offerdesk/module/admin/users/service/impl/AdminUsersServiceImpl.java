@@ -263,6 +263,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
         ticket.userId = userId;
         ticket.status = "COOLING";
         ticket.reason = reasonFiltered;
+        ticket.previousUserStatus = "DISABLED".equals(row.status) ? "DISABLED" : "ACTIVE";
         ticket.requestedByAdminId = AdminContext.requireAdminId();
         ticket.purgeAt = purgeAt;
         ticket.createdAt = now;
@@ -272,6 +273,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
 
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("purge_at", purgeAt.toString());
+        meta.put("previous_status", ticket.previousUserStatus);
         if (reasonFiltered != null) {
             meta.put("reason", reasonFiltered);
         }

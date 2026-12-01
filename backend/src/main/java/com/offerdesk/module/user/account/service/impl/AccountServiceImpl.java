@@ -67,9 +67,11 @@ public class AccountServiceImpl implements AccountService {
     }
 
     public DeletionStatusVO status() {
-        DeletionRequestEntity latest = deletionMapper.findLatest(RequestContext.requireUserId());
+        long userId = RequestContext.requireUserId();
+        DeletionRequestEntity latest = deletionMapper.findLatest(userId);
         if (latest == null || !"COOLING".equals(latest.status)) {
-            return new DeletionStatusVO("ACTIVE", null, null, false);
+            UserEntity user = userMapper.findById(userId);
+            return new DeletionStatusVO(user == null ? "DELETED" : user.status, null, null, false);
         }
         return new DeletionStatusVO("PENDING_DELETE", UserTime.toOffset(latest.createdAt),
                 UserTime.toOffset(latest.purgeAt), true);
@@ -149,7 +151,10 @@ public class AccountServiceImpl implements AccountService {
             throw new BizException(ErrorCode.DUPLICATE_RESOURCE, "冷静期已结束，无法撤销");
         }
         deletionMapper.cancel(latest.id, LocalDateTime.now(ZoneOffset.UTC));
-        userMapper.updateDeletion(userId, "ACTIVE", null);
+        String restoreStatus = "DISABLED".equals(latest.previousUserStatus) ? "DISABLED" : "ACTIVE";
+        if (userMapper.restoreFromDeletion(userId, latest.purgeAt, restoreStatus) == 0) {
+            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "账号状态已变化，取消失败，请刷新后重试");
+        }
         return status();
     }
 

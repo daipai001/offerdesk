@@ -85,12 +85,28 @@
           </view>
           <text class="interview-time">{{item.timeText}}</text>
           <text wx:if="{{item.note}}" class="interview-note">{{item.note}}</text>
-          <button
-            wx:if="{{!item.completed}}"
-            class="btn small secondary interview-done"
-            data-id="{{item.id}}"
-            bindtap="completeInterview"
-          >标记完成</button>
+          <view class="between interview-actions">
+            <button
+              wx:if="{{!item.completed}}"
+              class="btn small secondary"
+              type="button"
+              data-id="{{item.id}}"
+              bindtap="editInterview"
+            >改期</button>
+            <button
+              wx:if="{{!item.completed}}"
+              class="btn small secondary"
+              type="button"
+              data-id="{{item.id}}"
+              bindtap="completeInterview"
+            >标记完成</button>
+            <button
+              class="btn small danger"
+              type="button"
+              data-id="{{item.id}}"
+              bindtap="deleteInterview"
+            >删除</button>
+          </view>
         </view>
       </view>
       <state-card
@@ -113,6 +129,10 @@
             <text class="review-time">{{item.timeText}}</text>
           </view>
           <text class="review-text">{{item.text}}</text>
+          <view class="between review-actions">
+            <button class="btn small secondary" type="button" data-id="{{item.id}}" bindtap="editReview">编辑</button>
+            <button class="btn small danger" type="button" data-id="{{item.id}}" bindtap="deleteReview">删除</button>
+          </view>
         </view>
       </view>
       <state-card
@@ -133,7 +153,7 @@
   </view>
 </view>
 
-<bottom-sheet visible="{{interviewVisible}}" title="记录面试" bind:close="closeInterview">
+<bottom-sheet visible="{{interviewVisible}}" title="{{editingInterviewId ? '编辑面试' : '记录面试'}}" bind:close="closeInterview">
   <text class="field-label">轮次</text>
   <picker mode="selector" range="{{interviewRounds}}" value="{{interviewRoundIndex}}" bindchange="onInterviewRound">
     <view class="picker-value">{{interviewRounds[interviewRoundIndex]}}</view>
@@ -164,10 +184,10 @@
     />
   </view>
 
-  <button class="sheet-save" loading="{{saving}}" disabled="{{saving}}" bindtap="saveInterview">保存面试</button>
+  <button class="sheet-save" loading="{{saving}}" disabled="{{saving}}" bindtap="saveInterview">{{editingInterviewId ? '更新面试' : '保存面试'}}</button>
 </bottom-sheet>
 
-<bottom-sheet visible="{{reviewVisible}}" title="写复盘" bind:close="closeReview">
+<bottom-sheet visible="{{reviewVisible}}" title="{{editingReviewId ? '编辑复盘' : '写复盘'}}" bind:close="closeReview">
   <text class="field-label">轮次</text>
   <picker mode="selector" range="{{reviewRounds}}" value="{{reviewRoundIndex}}" bindchange="onReviewRound">
     <view class="picker-value">{{reviewRounds[reviewRoundIndex]}}</view>
@@ -183,5 +203,5 @@
     fixed="{{true}}"
   />
 
-  <button class="sheet-save" loading="{{saving}}" disabled="{{saving}}" bindtap="saveReview">保存复盘</button>
+  <button class="sheet-save" loading="{{saving}}" disabled="{{saving}}" bindtap="saveReview">{{editingReviewId ? '更新复盘' : '保存复盘'}}</button>
 </bottom-sheet>

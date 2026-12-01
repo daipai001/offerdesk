@@ -59,6 +59,7 @@ Page({
     saving: false,
     // 面试弹层
     interviewVisible: false,
+    editingInterviewId: '',
     interviewRounds: INTERVIEW_ROUNDS,
     interviewRoundIndex: 0,
     interviewDate: '',
@@ -66,6 +67,7 @@ Page({
     interviewNote: '',
     // 复盘弹层
     reviewVisible: false,
+    editingReviewId: '',
     reviewRounds: REVIEW_ROUNDS,
     reviewRoundIndex: 0,
     reviewText: '',
@@ -153,6 +155,8 @@ Page({
   mapInterviews(items) {
     return items.map(item => ({
       id: item.id,
+      round: item.round,
+      scheduledAt: item.scheduled_at,
       title: `${ROUND_TEXT[item.round] || item.round} · 第 ${item.seq || 1} 场`,
       timeText: item.completed_at
         ? `完成于 ${formatDateTime(item.completed_at)}`
@@ -167,6 +171,7 @@ Page({
   mapReviews(items) {
     return items.map(item => ({
       id: item.id,
+      round: item.round,
       title: `${ROUND_TEXT[item.round] || '其他'}复盘`,
       timeText: formatDate(item.created_at),
       text: item.raw_text,
@@ -279,10 +284,46 @@ Page({
     const now = new Date()
     this.setData({
       interviewVisible: true,
+      editingInterviewId: '',
       interviewRoundIndex: 0,
       interviewDate: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
       interviewTime: '10:00',
       interviewNote: '',
+    })
+  },
+
+  editInterview(event) {
+    const id = String(event.currentTarget.dataset.id || '')
+    const item = (this.data.interviews || []).find(value => String(value.id) === id)
+    if (!item || !item.scheduledAt) return
+    const date = new Date(item.scheduledAt)
+    this.setData({
+      interviewVisible: true,
+      editingInterviewId: id,
+      interviewRoundIndex: Math.max(0, INTERVIEW_ROUND_VALUES.indexOf(item.round)),
+      interviewDate: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+      interviewTime: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+      interviewNote: item.note || '',
+    })
+  },
+
+  deleteInterview(event) {
+    const id = String(event.currentTarget.dataset.id || '')
+    if (!id) return
+    wx.showModal({
+      title: '删除面试',
+      content: '会同时取消这场面试生成的感谢/复盘待办，确认删除？',
+      confirmText: '删除',
+      confirmColor: '#c0392b',
+      success: res => {
+        if (!res.confirm) return
+        request(`/interviews/${id}`, { method: 'DELETE' })
+          .then(() => {
+            wx.showToast({ title: '面试已删除', icon: 'success' })
+            this.load()
+          })
+          .catch(err => wx.showToast({ title: err.message || '删除失败', icon: 'none' }))
+      },
     })
   },
 
@@ -314,17 +355,21 @@ Page({
       return
     }
     this.setData({ saving: true })
-    request(`/applications/${this.data.id}/interviews`, {
-      method: 'POST',
-      data: {
-        round: INTERVIEW_ROUND_VALUES[this.data.interviewRoundIndex],
-        scheduled_at: `${this.data.interviewDate}T${this.data.interviewTime}:00+08:00`,
-        note: this.data.interviewNote,
-      },
+    const editingId = this.data.editingInterviewId
+    const payload = {
+      scheduled_at: `${this.data.interviewDate}T${this.data.interviewTime}:00+08:00`,
+      note: this.data.interviewNote,
+    }
+    if (!editingId) {
+      payload.round = INTERVIEW_ROUND_VALUES[this.data.interviewRoundIndex]
+    }
+    request(editingId ? `/interviews/${editingId}` : `/applications/${this.data.id}/interviews`, {
+      method: editingId ? 'PATCH' : 'POST',
+      data: payload,
     })
       .then(() => {
-        this.setData({ saving: false, interviewVisible: false })
-        wx.showToast({ title: '面试已记录', icon: 'success' })
+        this.setData({ saving: false, interviewVisible: false, editingInterviewId: '' })
+        wx.showToast({ title: editingId ? '面试已更新' : '面试已记录', icon: 'success' })
         this.load()
       })
       .catch(err => {
@@ -356,8 +401,41 @@ Page({
   openReview() {
     this.setData({
       reviewVisible: true,
+      editingReviewId: '',
       reviewRoundIndex: 0,
       reviewText: '',
+    })
+  },
+
+  editReview(event) {
+    const id = String(event.currentTarget.dataset.id || '')
+    const item = (this.data.reviews || []).find(value => String(value.id) === id)
+    if (!item) return
+    this.setData({
+      reviewVisible: true,
+      editingReviewId: id,
+      reviewRoundIndex: Math.max(0, REVIEW_ROUND_VALUES.indexOf(item.round)),
+      reviewText: item.text || '',
+    })
+  },
+
+  deleteReview(event) {
+    const id = String(event.currentTarget.dataset.id || '')
+    if (!id) return
+    wx.showModal({
+      title: '删除复盘',
+      content: '确认删除这条复盘记录？',
+      confirmText: '删除',
+      confirmColor: '#c0392b',
+      success: res => {
+        if (!res.confirm) return
+        request(`/reviews/${id}`, { method: 'DELETE' })
+          .then(() => {
+            wx.showToast({ title: '复盘已删除', icon: 'success' })
+            this.load()
+          })
+          .catch(err => wx.showToast({ title: err.message || '删除失败', icon: 'none' }))
+      },
     })
   },
 
@@ -382,16 +460,17 @@ Page({
     }
     if (this.data.saving) return
     this.setData({ saving: true })
-    request(`/applications/${this.data.id}/reviews`, {
-      method: 'POST',
+    const editingId = this.data.editingReviewId
+    request(editingId ? `/reviews/${editingId}` : `/applications/${this.data.id}/reviews`, {
+      method: editingId ? 'PATCH' : 'POST',
       data: {
         round: REVIEW_ROUND_VALUES[this.data.reviewRoundIndex],
         raw_text: text,
       },
     })
       .then(() => {
-        this.setData({ saving: false, reviewVisible: false })
-        wx.showToast({ title: '复盘已保存', icon: 'success' })
+        this.setData({ saving: false, reviewVisible: false, editingReviewId: '' })
+        wx.showToast({ title: editingId ? '复盘已更新' : '复盘已保存', icon: 'success' })
         this.load()
       })
       .catch(err => {

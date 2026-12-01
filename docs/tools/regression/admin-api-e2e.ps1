@@ -18,6 +18,7 @@ param(
     [string]$DbName = 'offerdesk',
     [string]$DbUser = 'root',
     [string]$DbPassword = '',
+    [string]$MfaSecret = '',
     [int]$UserId = 1,
     [long]$JobId = 3,
     [int]$JobOwnerId = 0,
@@ -114,13 +115,50 @@ function Sql {
     try { return (& $Mysql -uroot -N -B -e "USE $DbName; $Query" 2>$null) } finally { $ErrorActionPreference = $old }
 }
 
+function Get-TotpCode {
+    param([string]$Secret)
+    $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+    $value = $Secret.ToUpperInvariant().Replace('=', '').Replace(' ', '')
+    $buffer = 0; $bits = 0; $bytes = New-Object System.Collections.Generic.List[byte]
+    foreach ($ch in $value.ToCharArray()) {
+        $digit = $alphabet.IndexOf($ch)
+        if ($digit -lt 0) { throw 'MFA secret is not valid Base32' }
+        $buffer = ($buffer -shl 5) -bor $digit
+        $bits += 5
+        if ($bits -ge 8) {
+            $bits -= 8
+            $bytes.Add([byte](($buffer -shr $bits) -band 0xFF))
+        }
+    }
+    $counter = [long][math]::Floor(([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) / 30)
+    $data = New-Object byte[] 8
+    for ($i = 7; $i -ge 0; $i--) {
+        $data[$i] = [byte]($counter -band 0xFF)
+        $counter = $counter -shr 8
+    }
+    $hmac = New-Object System.Security.Cryptography.HMACSHA1((,$bytes.ToArray()))
+    try { $hash = $hmac.ComputeHash($data) } finally { $hmac.Dispose() }
+    $offset = $hash[$hash.Length - 1] -band 0x0F
+    $binary = (($hash[$offset] -band 0x7F) -shl 24) -bor
+              (($hash[$offset + 1] -band 0xFF) -shl 16) -bor
+              (($hash[$offset + 2] -band 0xFF) -shl 8) -bor
+              ($hash[$offset + 3] -band 0xFF)
+    return ($binary % 1000000).ToString('000000')
+}
+
 function Login {
     param([string]$Email, [string]$Password)
     $cap = Send GET '/admin/auth/captcha' $null ''
     if (-not $cap.json.data.debug_code) {
         throw '验证码未返回 debug_code：请在后端本地配置里打开 offerdesk.admin.captcha.debug-code'
     }
-    return Send POST '/admin/auth/login' @{ email = $Email; password = $Password; captcha_id = $cap.json.data.captcha_id; captcha_code = $cap.json.data.debug_code } ''
+    $login = Send POST '/admin/auth/login' @{ email = $Email; password = $Password; captcha_id = $cap.json.data.captcha_id; captcha_code = $cap.json.data.debug_code } ''
+    if ($login.json -and $login.json.data -and $login.json.data.mfa_required) {
+        if (-not $MfaSecret) { throw '测试管理员已开启 MFA，请传 -MfaSecret' }
+        $code = Get-TotpCode $MfaSecret
+        return Send POST '/admin/auth/mfa/verify' @{ mfa_ticket = $login.json.data.mfa_ticket; code = $code } ''
+    }
+    return $login
 }
 
 $TOKEN = ''

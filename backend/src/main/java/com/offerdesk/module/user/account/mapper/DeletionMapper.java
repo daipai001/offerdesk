@@ -15,7 +15,8 @@ import org.apache.ibatis.annotations.Update;
 @Mapper
 public interface DeletionMapper {
 
-    String COLUMNS = "id, user_id, status, reason, purge_at, processed_at, created_at, updated_at ";
+    String COLUMNS = "id, user_id, status, reason, previous_user_status, purge_at, processed_at, "
+            + "created_at, updated_at ";
 
     @Select("SELECT " + COLUMNS + "FROM deletion_requests WHERE user_id = #{userId} "
             + "ORDER BY id DESC LIMIT 1")

@@ -121,6 +121,17 @@ public class InterviewServiceImpl implements InterviewService {
                 .stream().map(this::toVO).toList());
     }
 
+    /** 删除误录的面试，并取消该场面试生成的感谢/复盘待办。 */
+    @Transactional
+    public void delete(long interviewId) {
+        long userId = RequestContext.requireUserId();
+        InterviewEntity interview = requireInterview(userId, interviewId);
+        if (interviewMapper.delete(userId, interviewId) == 0) {
+            throw new BizException(ErrorCode.NOT_FOUND);
+        }
+        taskMapper.cancelPendingByKeyPrefix(userId, userId + ":INTERVIEW:" + interviewId + ":");
+    }
+
     /**
      * 面试完成时按用户提醒规则生成任务：感谢信在 N 小时后，复盘在次日设定整点。
      * 感谢信小时数为 0 表示关闭；同一场面试重复完成不会重复生成。

@@ -111,6 +111,17 @@ public interface CareerMarketMapper {
     @Delete("DELETE FROM job_market_sample_capabilities WHERE sample_id = #{sampleId}")
     int deleteSampleCapabilities(@Param("sampleId") long sampleId);
 
+    @Delete("DELETE FROM job_market_samples WHERE source_hash = #{sourceHash}")
+    int deleteSampleBySourceHash(@Param("sourceHash") String sourceHash);
+
+    @Select("SELECT COUNT(*) FROM jobs WHERE dedupe_hash = #{dedupeHash} AND deleted_at IS NULL")
+    long countActiveJobsByDedupeHash(@Param("dedupeHash") String dedupeHash);
+
+    @Delete("DELETE m FROM job_market_samples m LEFT JOIN jobs j "
+            + "ON j.dedupe_hash = m.source_hash AND j.deleted_at IS NULL "
+            + "WHERE j.id IS NULL")
+    int deleteOrphanSamples();
+
     @Insert("INSERT INTO job_market_sample_capabilities (sample_id, capability_id, importance) "
             + "VALUES (#{sampleId}, #{capabilityId}, #{importance})")
     int insertSampleCapability(@Param("sampleId") long sampleId,

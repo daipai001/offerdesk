@@ -7,6 +7,11 @@ const FORMATS = [
   { key: 'JSON', label: 'JSON', desc: '完整关系快照' },
   { key: 'CSV', label: 'CSV', desc: '岗位与投递摘要' },
 ]
+const SCOPES = [
+  { key: 'ALL', label: '全部数据', desc: '岗位、简历、投递、任务和职业画像' },
+  { key: 'JOBS', label: '岗位与简历', desc: '岗位、来源、要求、匹配报告和简历数据' },
+  { key: 'APPLICATIONS', label: '投递与面试', desc: '投递、状态事件、面试、复盘和跟进任务' },
+]
 const EXPORT_STATUS = {
   RUNNING: '生成中',
   DONE: '已完成',
@@ -19,6 +24,8 @@ Page({
   data: {
     contentTop: 64,
     formats: FORMATS,
+    scopes: SCOPES,
+    scope: 'ALL',
     format: 'JSON',
     exporting: false,
     downloading: false,
@@ -75,12 +82,17 @@ Page({
     this.setData({ format: event.currentTarget.dataset.format })
   },
 
+  chooseScope(event) {
+    if (this.data.exporting) return
+    this.setData({ scope: event.currentTarget.dataset.scope })
+  },
+
   /** 创建异步导出任务；后端返回 RUNNING，前端轮询任务详情。 */
   startExport() {
     if (this.data.exporting) return
     this.clearPolling()
     this.setData({ exporting: true, error: '', task: null })
-    request('/exports', { method: 'POST', data: { scope: 'ALL', format: this.data.format } })
+    request('/exports', { method: 'POST', data: { scope: this.data.scope, format: this.data.format } })
       .then(task => {
         this.setData({ task })
         this.startPolling(task.export_id)
@@ -159,11 +171,21 @@ Page({
 
   /** 下载并转发到微信聊天；小程序不能直接打开 JSON/CSV。 */
   download() {
-    this.downloadFile(false)
+    this.downloadFile(false, this.data.task)
   },
 
-  downloadFile(retried) {
-    const task = this.data.task
+  downloadHistory(event) {
+    const exportId = String(event.currentTarget.dataset.id || '')
+    const task = (this.data.history || []).find(item => String(item.export_id) === exportId)
+    if (!task || task.status !== 'DONE' || !task.download_url) {
+      wx.showToast({ title: '该导出文件不可下载', icon: 'none' })
+      return
+    }
+    this.downloadFile(false, task)
+  },
+
+  downloadFile(retried, taskToDownload) {
+    const task = taskToDownload || this.data.task
     if (!task || this.data.downloading) return
     const tokens = getTokens()
     this.setData({ downloading: true })
@@ -177,7 +199,7 @@ Page({
           refreshTokens()
             .then(() => {
               this.setData({ downloading: false })
-              this.downloadFile(true)
+              this.downloadFile(true, task)
             })
             .catch(() => {
               this.setData({ downloading: false })

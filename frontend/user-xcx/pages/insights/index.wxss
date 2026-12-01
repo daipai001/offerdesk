@@ -106,3 +106,12 @@ page {
   color: var(--muted);
   font-size: 34rpx;
 }
+
+.matured-card {
+  display: grid;
+  gap: 18rpx;
+}
+
+.matured-row {
+  font-size: 24rpx;
+}

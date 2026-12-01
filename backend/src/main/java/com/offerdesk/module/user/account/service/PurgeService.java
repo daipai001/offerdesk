@@ -4,6 +4,7 @@ import com.offerdesk.common.api.BizException;
 import com.offerdesk.common.api.ErrorCode;
 import com.offerdesk.module.user.account.mapper.PurgeMapper;
 import com.offerdesk.module.user.storage.service.FileCleanupService;
+import com.offerdesk.module.user.career.service.CareerMarketService;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -27,10 +28,13 @@ public class PurgeService {
 
     private final PurgeMapper purgeMapper;
     private final FileCleanupService fileCleanupService;
+    private final CareerMarketService careerMarketService;
 
-    public PurgeService(PurgeMapper purgeMapper, FileCleanupService fileCleanupService) {
+    public PurgeService(PurgeMapper purgeMapper, FileCleanupService fileCleanupService,
+            CareerMarketService careerMarketService) {
         this.purgeMapper = purgeMapper;
         this.fileCleanupService = fileCleanupService;
+        this.careerMarketService = careerMarketService;
     }
 
     /**
@@ -77,6 +81,11 @@ public class PurgeService {
         // 定时任务会只在用户行已不存在时推进，避免误删仍有效账号的文件。
         fileCleanupService.enqueue(userId);
         purgeMapper.purgeUser(userId);
+        try {
+            careerMarketService.cleanupOrphanSamples();
+        } catch (Exception ex) {
+            log.warn("career market orphan cleanup after purge user {} failed: {}", userId, ex.getMessage());
+        }
         try {
             // 数据库已删除成功；文件清理失败不能反向报“注销失败”，留给定时任务重试。
             fileCleanupService.readyAndRun(userId);

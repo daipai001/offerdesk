@@ -1,5 +1,6 @@
 package com.offerdesk.module.user.stats.domain.vo;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -10,7 +11,13 @@ public record StatsOverviewResponse(
         Counts counts,
         long total,
         List<FunnelStage> funnel,
-        List<ChannelStat> channels) {
+        List<ChannelStat> channels,
+        Matured matured) {
+
+    /** 21 天成熟样本：只统计已投递至少 21 天的记录，避免把在途投递误读成失败。 */
+    public record Matured(long total, List<FunnelStage> funnel,
+            BigDecimal interviewRate, BigDecimal offerRate) {
+    }
 
     /** 顶部三个数字与暂存岗位数。 */
     public record Counts(long jobs, long activeApplications, long pendingTasks, long stashedJobs) {

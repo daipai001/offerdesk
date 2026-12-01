@@ -14,6 +14,7 @@ public class DeletionRowEntity {
     public String userName;
     public String status;
     public String reason;
+    public String previousUserStatus;
     public String requestedByAdmin;
     public Long requestedByAdminId;
     public LocalDateTime purgeAt;

@@ -40,4 +40,7 @@ public interface InterviewMapper {
             + "result = #{result}, note = #{note}, updated_at = CURRENT_TIMESTAMP(3) "
             + "WHERE id = #{id} AND user_id = #{userId}")
     int update(InterviewEntity interview);
+
+    @org.apache.ibatis.annotations.Delete("DELETE FROM interviews WHERE id = #{id} AND user_id = #{userId}")
+    int delete(@Param("userId") long userId, @Param("id") long id);
 }

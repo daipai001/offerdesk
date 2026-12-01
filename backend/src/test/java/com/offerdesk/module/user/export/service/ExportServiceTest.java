@@ -13,6 +13,7 @@ import com.offerdesk.module.user.export.domain.vo.ExportTaskVO;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,8 +25,10 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.task.TaskRejectedException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
@@ -46,13 +49,15 @@ class ExportServiceTest {
     private ApplicationEventPublisher eventPublisher;
     @Mock
     private FileStorage exportStorage;
+    @Mock
+    private com.offerdesk.module.user.account.service.AccountWriteGuard accountWriteGuard;
 
     private ExportServiceImpl exportService;
 
     @BeforeEach
     void setUp() {
         exportService = new ExportServiceImpl(exportMapper, new ObjectMapper(), rateLimitService,
-                eventPublisher, exportStorage);
+                eventPublisher, exportStorage, accountWriteGuard);
         RequestContext.setUserId(9L);
     }
 
@@ -96,6 +101,7 @@ class ExportServiceTest {
     void generateFailsWhenAccountExceedsExportRowLimit() {
         ExportTaskEntity task = runningTask();
         when(exportMapper.findById(9L, 42L)).thenReturn(task);
+        when(accountWriteGuard.exists(9L)).thenReturn(true);
         when(exportMapper.countExportRows(9L)).thenReturn(50_001L);
 
         exportService.generate(9L, 42L, "ALL", "CSV");
@@ -125,6 +131,48 @@ class ExportServiceTest {
         assertEquals("offerdesk-export-42.json", file.fileName());
         assertEquals("application/json", file.contentType());
         assertEquals(resource, file.resource());
+    }
+
+    @Test
+    void applicationScopeIncludesDataRightsEntitiesAndOmitsJobs() throws Exception {
+        ExportTaskEntity task = runningTask();
+        task.scope = "APPLICATIONS";
+        when(exportMapper.findById(9L, 42L)).thenReturn(task);
+        when(accountWriteGuard.exists(9L)).thenReturn(true);
+        when(exportMapper.countExportRows(9L)).thenReturn(0L);
+        when(exportMapper.findUser(9L)).thenReturn(java.util.Map.of("id", 9L));
+        when(exportMapper.findProfile(9L)).thenReturn(java.util.Map.of(
+                "user_id", 9L, "target_cities", "[\"广州\"]"));
+        when(exportMapper.listApplications(9L)).thenReturn(List.of(java.util.Map.of("id", 1L)));
+        when(exportMapper.listReviews(9L)).thenReturn(List.of(java.util.Map.of("id", 2L)));
+        when(exportMapper.listTasks(9L)).thenReturn(List.of(java.util.Map.of("id", 3L)));
+        when(exportMapper.listResumeImports(9L)).thenReturn(List.of(java.util.Map.of(
+                "id", 4L, "parsed_snapshot", "[]")));
+        when(exportMapper.listCareerEvents(9L)).thenReturn(List.of(java.util.Map.of("id", 5L)));
+
+        java.util.concurrent.atomic.AtomicReference<String> uploaded =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        doAnswer(invocation -> {
+            java.io.InputStream input = invocation.getArgument(1);
+            uploaded.set(new String(input.readAllBytes(), StandardCharsets.UTF_8));
+            return "key";
+        }).when(exportStorage).put(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(java.io.InputStream.class),
+                org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyString());
+
+        exportService.generate(9L, 42L, "APPLICATIONS", "JSON");
+
+        com.fasterxml.jackson.databind.JsonNode entities = new ObjectMapper()
+                .readTree(uploaded.get()).path("entities");
+        assertTrue(entities.has("applications"));
+        assertTrue(entities.has("reviews"));
+        assertTrue(entities.has("tasks"));
+        assertTrue(entities.has("resume_imports"));
+        assertTrue(entities.has("career_events"));
+        assertTrue(entities.has("user_profile"));
+        assertFalse(entities.has("jobs"));
+        assertFalse(entities.has("job_sources"));
+        assertEquals("DONE", task.status);
     }
 
     private ExportTaskEntity runningTask() {

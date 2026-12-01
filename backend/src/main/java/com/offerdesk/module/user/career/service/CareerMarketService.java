@@ -139,12 +139,41 @@ public class CareerMarketService {
                 progress.accept(index + 1);
             }
         }
-        // 全量回填时同步清理没有样本的旧标题簇，并重算所有簇的统计。
+        // 全量回填时同步清理没有源岗位的公共样本和没有样本的旧标题簇，并重算所有簇的统计。
+        cleanupOrphanSamples();
         for (Long clusterId : careerMarketMapper.listClusterIds()) {
             refreshCluster(clusterId);
         }
         return new RebuildResult(jobs.size(), ingested, skipped, failed,
                 careerMarketMapper.countClusters(), careerMarketMapper.countAllActiveSamples());
+    }
+
+    /** 岗位删除后移除对应的公共市场样本；同源 JD 仍被其他岗位引用时由 orphan 清理兜底。 */
+    public void removeJobSample(String dedupeHash) {
+        if (blank(dedupeHash)) {
+            return;
+        }
+        String hash = dedupeHash.trim();
+        if (careerMarketMapper.countActiveJobsByDedupeHash(hash) > 0) {
+            return;
+        }
+        Long clusterId = careerMarketMapper.findSampleClusterId(hash);
+        Long sampleId = careerMarketMapper.findSampleId(hash);
+        if (clusterId == null || sampleId == null) {
+            return;
+        }
+        careerMarketMapper.deleteSampleCapabilities(sampleId);
+        careerMarketMapper.deleteSampleBySourceHash(hash);
+        refreshCluster(clusterId);
+    }
+
+    /** 清理源岗位已删除的公共样本；供注销清理和全量重建复用。 */
+    public void cleanupOrphanSamples() {
+        if (careerMarketMapper.deleteOrphanSamples() > 0) {
+            for (Long clusterId : careerMarketMapper.listClusterIds()) {
+                refreshCluster(clusterId);
+            }
+        }
     }
 
     /** 供岗位选择器按标题归类，不写入公共库。 */

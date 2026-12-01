@@ -129,6 +129,9 @@ public class MatchServiceImpl implements MatchService {
         List<EvidenceItem> evidence = parseSnapshot(version.itemSnapshot);
 
         UserEntity user = userMapper.findById(userId);
+        if (user == null) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "账号已注销或不存在");
+        }
         UserProfileEntity profile = profileMapper.findByUser(userId);
         List<GateResult> hardGates = evaluateGates(job, user, profile, requirements, evidence);
         List<GateResult> preferenceGates = evaluatePreferences(job, profile, userId);
@@ -269,7 +272,12 @@ public class MatchServiceImpl implements MatchService {
         target.put("reason", manualReason(normalized));
 
         List<RequirementResult> results = resultsOf(items);
-        Recalc recalc = recalc(results, report.gateScore, report.capScore);
+        Long targetId = parseLongOrNull(target.path("requirement_id").asText());
+        GateEvaluation gateEvaluation = reevaluateGates(userId, report, items, targetId, normalized);
+        BigDecimal gateScore = gateEvaluation == null ? report.gateScore : gateEvaluation.gateScore();
+        Integer capScore = gateEvaluation == null ? report.capScore : gateEvaluation.capScore();
+        String capReason = gateEvaluation == null ? report.capReason : gateEvaluation.capReason();
+        Recalc recalc = recalc(results, gateScore, capScore);
         report.items = writeJson(items);
         report.gaps = writeJson(buildGaps(results));
         report.coverageWeighted = recalc.weighted();
@@ -277,12 +285,114 @@ public class MatchServiceImpl implements MatchService {
         report.coverageRatio = recalc.ratio();
         report.rawScore = recalc.rawScore();
         report.score = recalc.score();
+        report.gateScore = gateScore;
+        report.capScore = capScore;
+        report.capReason = capReason;
         report.capped = recalc.capped();
+        if (gateEvaluation != null) {
+            report.inputSnapshot = withGateItems(report.inputSnapshot, gateEvaluation.gates());
+        }
         if (matchReportMapper.updateManualJudgement(report) == 0) {
             // 报告已被另一个并发改判更新，不能静默覆盖整份 JSON。
             throw new BizException(ErrorCode.VERSION_CONFLICT, "报告已被更新，请刷新后重试");
         }
         return toVO(matchReportMapper.findById(userId, reportId));
+    }
+
+    private GateEvaluation reevaluateGates(long userId, MatchReportEntity report, ArrayNode items,
+            Long targetId, String judgement) {
+        JobEntity job = jobMapper.findById(userId, report.jobId);
+        UserEntity user = userMapper.findById(userId);
+        if (job == null || user == null) {
+            return null;
+        }
+        ResumeVersionEntity version = report.resumeVersionId == null ? null
+                : resumeMapper.findVersionIncludingArchived(userId, report.resumeVersionId);
+        List<EvidenceItem> evidence = version == null ? List.of() : parseSnapshot(version.itemSnapshot);
+        List<RequirementEntity> requirements = new ArrayList<>();
+        int sortNo = 1;
+        for (JsonNode item : items) {
+            RequirementEntity requirement = new RequirementEntity();
+            requirement.id = parseLongOrNull(item.path("requirement_id").asText());
+            requirement.userId = userId;
+            requirement.jobId = report.jobId;
+            requirement.content = item.path("content").asText("");
+            requirement.reqType = item.path("req_type").asText("OTHER");
+            requirement.weight = item.path("weight").asInt(1);
+            requirement.sortNo = sortNo++;
+            requirements.add(requirement);
+        }
+        JsonNode snapshot = readTree(report.inputSnapshot);
+        UserProfileEntity profile = profileFromSnapshot(userId, snapshot);
+        List<GateResult> hardGates = evaluateGates(job, user, profile, requirements, evidence);
+        if (targetId != null) {
+            for (int index = 0; index < hardGates.size(); index++) {
+                GateResult gate = hardGates.get(index);
+                if (targetId.equals(gate.requirementId())) {
+                    hardGates.set(index, manualGate(gate, judgement));
+                }
+            }
+        }
+        List<GateResult> preferenceGates = evaluatePreferences(job, profile, userId);
+        BigDecimal hardGateScore = gateScore(hardGates);
+        BigDecimal combinedScore = preferenceGates.isEmpty() ? hardGateScore
+                : hardGateScore.multiply(BigDecimal.valueOf(matchRuleProperties.getHardGateWeight()))
+                        .add(gateScore(preferenceGates)
+                                .multiply(BigDecimal.valueOf(100 - matchRuleProperties.getHardGateWeight())))
+                        .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+        boolean gateFail = hardGates.stream().anyMatch(gate -> "FAIL".equals(gate.judgement()));
+        boolean gateNear = hardGates.stream().anyMatch(gate -> "NEAR".equals(gate.judgement()));
+        Integer capScore = gateFail ? Integer.valueOf(matchRuleProperties.getGateFailCap())
+                : gateNear ? Integer.valueOf(matchRuleProperties.getGateNearCap()) : null;
+        String capReason = gateFail ? "GATE_FAIL" : gateNear ? "GATE_NEAR" : null;
+        List<GateResult> gates = new ArrayList<>(hardGates);
+        gates.addAll(preferenceGates);
+        return new GateEvaluation(combinedScore, capScore, capReason, gates);
+    }
+
+    private GateResult manualGate(GateResult gate, String judgement) {
+        String mapped = switch (judgement) {
+            case "MET" -> "MET";
+            case "PARTIAL" -> "NEAR";
+            case "MISSING" -> "FAIL";
+            default -> "NEAR";
+        };
+        return new GateResult(gate.type(), mapped, "人工修正：" + manualReason(judgement),
+                gate.requirementId(), gate.evidenceItemId(), gate.evidenceTitle());
+    }
+
+    private UserProfileEntity profileFromSnapshot(long userId, JsonNode snapshot) {
+        JsonNode profileNode = snapshot == null ? null : snapshot.path("profile");
+        if (profileNode == null || !profileNode.isObject()) {
+            return profileMapper.findByUser(userId);
+        }
+        UserProfileEntity profile = new UserProfileEntity();
+        profile.userId = userId;
+        if (profileNode.hasNonNull("years_experience")) {
+            profile.yearsExperience = profileNode.get("years_experience").decimalValue();
+        }
+        profile.highestDegree = textOrNull(profileNode, "highest_degree");
+        profile.targetCities = writeJson(readStringArray(profileNode.get("target_cities")));
+        profile.expectedSalary = textOrNull(profileNode, "expected_salary");
+        profile.targetFamilies = writeJson(readStringArray(profileNode.get("target_families")));
+        profile.seniority = textOrNull(profileNode, "seniority");
+        return profile;
+    }
+
+    private String withGateItems(String snapshotJson, List<GateResult> gates) {
+        JsonNode root = readTree(snapshotJson);
+        if (root == null || !root.isObject()) {
+            return snapshotJson;
+        }
+        ObjectNode snapshot = (ObjectNode) root;
+        ArrayNode rows = snapshot.putArray("gate_items");
+        for (GateResult gate : gates) {
+            ObjectNode row = rows.addObject();
+            row.put("type", gate.type());
+            row.put("judgement", gate.judgement());
+            row.put("note", gate.note());
+        }
+        return writeJson(snapshot);
     }
 
     /**
@@ -475,6 +585,9 @@ public class MatchServiceImpl implements MatchService {
         RequirementEntity target = null;
         BigDecimal requiredYears = null;
         for (RequirementEntity requirement : requirements) {
+            if (RequirementSupport.isPreferred(requirement.content)) {
+                continue;
+            }
             BigDecimal years = MatchTextRules.requiredYears(requirement.content);
             if (years != null && years.signum() > 0
                     && (requiredYears == null || years.compareTo(requiredYears) > 0)) {
@@ -654,6 +767,7 @@ public class MatchServiceImpl implements MatchService {
 
     private GateResult languageGate(List<RequirementEntity> requirements, List<EvidenceItem> evidence) {
         RequirementEntity requirement = requirements.stream()
+                .filter(item -> !RequirementSupport.isPreferred(item.content))
                 .filter(item -> containsAny(item.content, matchRuleProperties.getLanguageWords()))
                 .findFirst().orElse(null);
         if (requirement == null) {
@@ -865,6 +979,10 @@ public class MatchServiceImpl implements MatchService {
 
     private record Recalc(BigDecimal weighted, BigDecimal totalWeight, BigDecimal ratio,
             int rawScore, int score, boolean capped) {
+    }
+
+    private record GateEvaluation(BigDecimal gateScore, Integer capScore, String capReason,
+            List<GateResult> gates) {
     }
 
     private Map<String, Object> inputSnapshot(JobEntity job, ResumeVersionEntity version,

@@ -53,6 +53,22 @@ public interface AdminOverviewMapper {
             + "WHERE created_at >= #{fromTime} AND created_at < #{toTime}")
     BigDecimal sumModelCost(@Param("fromTime") LocalDateTime fromTime, @Param("toTime") LocalDateTime toTime);
 
+    @Select("SELECT COUNT(*) FROM exports WHERE created_at >= #{fromTime} AND created_at < #{toTime}")
+    long countExports(@Param("fromTime") LocalDateTime fromTime, @Param("toTime") LocalDateTime toTime);
+
+    @Select("SELECT COUNT(*) FROM exports WHERE status IN ('FAILED', 'EXPIRED') "
+            + "AND created_at >= #{fromTime} AND created_at < #{toTime}")
+    long countExportFailures(@Param("fromTime") LocalDateTime fromTime, @Param("toTime") LocalDateTime toTime);
+
+    /** 冷静期已结束但还未批准/清理的删除工单。 */
+    @Select("SELECT COUNT(*) FROM deletion_requests WHERE status = 'COOLING' AND purge_at <= #{now}")
+    long countDeletionDue(@Param("now") LocalDateTime now);
+
+    @Select("SELECT COUNT(*) FROM audit_logs WHERE action = 'ADMIN_LOGIN' AND result = 'FAILED' "
+            + "AND created_at >= #{fromTime} AND created_at < #{toTime}")
+    long countAdminLoginFailures(@Param("fromTime") LocalDateTime fromTime,
+            @Param("toTime") LocalDateTime toTime);
+
     /** 待处理工单：导出进行中 + 删除冷静期/待清理（不看区间，取当前积压）。 */
     @Select("SELECT (SELECT COUNT(*) FROM exports WHERE status IN ('PENDING', 'RUNNING')) "
             + "+ (SELECT COUNT(*) FROM deletion_requests WHERE status IN ('COOLING', 'PURGE_QUEUED'))")

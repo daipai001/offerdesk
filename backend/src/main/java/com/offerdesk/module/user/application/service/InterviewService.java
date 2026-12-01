@@ -9,5 +9,6 @@ public interface InterviewService {
 
     InterviewVO create(long applicationId, InterviewCreateRequest request);
     InterviewVO update(long interviewId, InterviewUpdateRequest request);
+    void delete(long interviewId);
     InterviewListResponse list(long applicationId);
 }

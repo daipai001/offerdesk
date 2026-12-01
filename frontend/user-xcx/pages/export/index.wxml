@@ -40,6 +40,25 @@
     </block>
 
     <block wx:else>
+      <view class="section-title"><b>选择范围</b></view>
+      <view class="format-list">
+        <view
+          class="card format-card {{scope === item.key ? 'selected' : ''}}"
+          wx:for="{{scopes}}"
+          wx:key="key"
+          data-scope="{{item.key}}"
+          bindtap="chooseScope"
+        >
+          <view class="between">
+            <view>
+              <text class="format-name">{{item.label}}</text>
+              <text class="format-desc">{{item.desc}}</text>
+            </view>
+            <view class="format-check">{{scope === item.key ? '✓' : ''}}</view>
+          </view>
+        </view>
+      </view>
+
       <view class="section-title"><b>选择格式</b></view>
       <view class="format-list">
         <view
@@ -72,12 +91,12 @@
       <text>{{history.length}} 条</text>
     </view>
     <view wx:if="{{history.length}}" class="card export-history">
-      <view class="export-history-row" wx:for="{{history}}" wx:key="export_id">
+      <view class="export-history-row" wx:for="{{history}}" wx:key="export_id" data-id="{{item.export_id}}" bindtap="downloadHistory">
         <view class="export-history-main">
           <text class="export-history-name">{{item.format}} · {{item.statusText}}</text>
           <text class="export-history-meta">{{item.createdText}} · {{item.row_count || 0}} 条记录</text>
         </view>
-        <text class="export-history-status {{item.status === 'DONE' ? 'ok' : ''}}">{{item.statusText}}</text>
+        <text class="export-history-status {{item.status === 'DONE' ? 'ok' : ''}}">{{item.status === 'DONE' ? '下载' : item.statusText}}</text>
       </view>
     </view>
   </view>
