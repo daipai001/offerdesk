@@ -7,7 +7,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.3.5</version>
+    <version>3.5.16</version>
     <relativePath/>
   </parent>
 
@@ -19,13 +19,13 @@
 
   <properties>
     <java.version>21</java.version>
-    <mybatis.version>3.0.3</mybatis.version>
-    <jjwt.version>0.12.6</jjwt.version>
-    <springdoc.version>2.6.0</springdoc.version>
-    <poi.version>5.3.0</poi.version>
-    <pdfbox.version>2.0.31</pdfbox.version>
-    <jsoup.version>1.18.3</jsoup.version>
-    <aliyun-oss.version>3.18.4</aliyun-oss.version>
+    <mybatis.version>3.0.5</mybatis.version>
+    <jjwt.version>0.13.0</jjwt.version>
+    <springdoc.version>2.10.1</springdoc.version>
+    <poi.version>5.5.1</poi.version>
+    <pdfbox.version>2.0.37</pdfbox.version>
+    <jsoup.version>1.24.1</jsoup.version>
+    <aliyun-oss.version>3.18.5</aliyun-oss.version>
   </properties>
 
   <dependencies>
@@ -118,19 +118,19 @@
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers</artifactId>
-      <version>1.20.4</version>
+      <version>1.21.4</version>
       <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>mysql</artifactId>
-      <version>1.20.4</version>
+      <version>1.21.4</version>
       <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>junit-jupiter</artifactId>
-      <version>1.20.4</version>
+      <version>1.21.4</version>
       <scope>test</scope>
     </dependency>
   </dependencies>
