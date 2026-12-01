@@ -107,7 +107,7 @@ class AdminAssistantServiceImplTest {
         assertTrue(userPrompt.getValue().contains("parse_success_rate"));
 
         verify(rateLimitService).checkStrict("admin-assistant:1", 10, Duration.ofMinutes(1));
-        verify(aiUsageService).record(eq(1L), eq("ADMIN_ASSISTANT"), eq(0L), eq("deepseek-chat"),
+        verify(aiUsageService).record(eq(1L), eq("ADMIN_CHAT"), eq(0L), eq("deepseek-chat"),
                 any(AiClient.AiCompletion.class), eq(true), isNull());
         verify(adminAuditService).log(isNull(), eq("ASSISTANT_CHAT"), eq("ASSISTANT"), isNull(),
                 eq("SUCCESS"), anyMap(), eq("127.0.0.1"));
@@ -126,7 +126,7 @@ class AdminAssistantServiceImplTest {
         assertThrows(AiUnavailableException.class, () -> service.chat(
                 new AssistantChatRequest("解释这个分数", "MATCH", 9L), "127.0.0.1"));
 
-        verify(aiUsageService).recordFailure(eq(1L), eq("ADMIN_ASSISTANT"), eq(9L),
+        verify(aiUsageService).recordFailure(eq(1L), eq("ADMIN_CHAT"), eq(9L),
                 eq("deepseek-chat"), org.mockito.ArgumentMatchers.anyLong(), eq("AI_UNAVAILABLE"));
         verify(adminAuditService).log(isNull(), eq("ASSISTANT_CHAT"), eq("ASSISTANT"), eq(9L),
                 eq("FAILED"), anyMap(), eq("127.0.0.1"));

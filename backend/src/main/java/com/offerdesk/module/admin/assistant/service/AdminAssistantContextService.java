@@ -170,7 +170,7 @@ public class AdminAssistantContextService {
         report.put("capped", row.capped);
         report.put("cap_score", row.capScore);
         report.put("cap_reason", clean(row.capReason, 32));
-        report.put("cap_reason_text", capReasonText(row.capReason));
+        report.put("cap_reason_text", capReasonText(row.capReason, row.capped));
         report.put("coverage_ratio", row.coverageRatio);
         report.put("gate_score", row.gateScore);
         report.put("evidence_count", row.evidenceCount);
@@ -284,9 +284,16 @@ public class AdminAssistantContextService {
         return contextId;
     }
 
-    private String capReasonText(String capReason) {
+    private String capReasonText(String capReason, Boolean capped) {
         if (capReason == null) {
             return null;
+        }
+        if (!Boolean.TRUE.equals(capped)) {
+            // cap_reason 记录的是硬门槛状态；原始分没有超过封顶线时并没有真正封顶。
+            return switch (capReason) {
+                case "GATE_FAIL", "GATE_NEAR" -> "存在硬门槛预警，但原始分未超过封顶线，未实际封顶";
+                default -> "存在门槛预警，但未实际封顶";
+            };
         }
         return switch (capReason) {
             case "GATE_FAIL" -> "硬门槛失败，最终分被门槛封顶";

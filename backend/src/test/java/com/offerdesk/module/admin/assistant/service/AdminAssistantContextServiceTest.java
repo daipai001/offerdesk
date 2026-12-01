@@ -109,6 +109,33 @@ class AdminAssistantContextServiceTest {
     }
 
     @Test
+    void matchContextExplainsNonEffectiveCapWarning() throws Exception {
+        AssistantMatchRowEntity row = new AssistantMatchRowEntity();
+        row.id = 10L;
+        row.jobTitle = "后端开发";
+        row.score = 15;
+        row.rawScore = 15;
+        row.capped = false;
+        row.capScore = 75;
+        row.capReason = "GATE_NEAR";
+        row.coverageRatio = new BigDecimal("0.0000");
+        row.gateScore = new BigDecimal("0.5000");
+        row.evidenceCount = 8;
+        row.engine = "RULE";
+        row.reviewStatus = "PENDING";
+        row.inputSnapshot = """
+                {"gate_items":[{"type":"城市","judgement":"NEAR","note":"未填城市"}]}
+                """;
+        when(adminAssistantMapper.findMatchContext(10L)).thenReturn(row);
+
+        AssistantContext context = service.build("MATCH", 10L);
+        String json = objectMapper.writeValueAsString(context.data());
+
+        assertTrue(json.contains("未实际封顶"));
+        assertFalse(json.contains("最终分被门槛封顶"));
+    }
+
+    @Test
     void parseContextExcludesIdentityAndRequestIds() throws Exception {
         ParseTaskDetailVO task = new ParseTaskDetailVO("11", "58", "张三", "后端开发", "LLM",
                 "FAILED", new BigDecimal("0.4200"), 1200, 300, new BigDecimal("0.0100"),

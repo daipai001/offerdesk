@@ -41,7 +41,8 @@ public class AdminAssistantServiceImpl implements AdminAssistantService {
 
     private static final Logger log = LoggerFactory.getLogger(AdminAssistantServiceImpl.class);
 
-    private static final String USAGE_SCENE = "ADMIN_ASSISTANT";
+    // analyzer_logs.target_type 只有 VARCHAR(12)，场景名不能超过 12 个字符。
+    private static final String USAGE_SCENE = "ADMIN_CHAT";
     private static final String AUDIT_ACTION = "ASSISTANT_CHAT";
     private static final String AUDIT_RESOURCE = "ASSISTANT";
     private static final int RATE_LIMIT_PER_MINUTE = 10;
