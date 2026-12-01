@@ -4,6 +4,7 @@ import { authState, clearProfile, loadProfile } from '../stores/auth'
 import AppLayout from '../layouts/AppLayout.vue'
 import LoginView from '../views/LoginView.vue'
 import OverviewView from '../views/OverviewView.vue'
+import AssistantView from '../views/AssistantView.vue'
 import UsersView from '../views/UsersView.vue'
 import AuditView from '../views/AuditView.vue'
 import RequestsView from '../views/RequestsView.vue'
@@ -36,6 +37,12 @@ const routes = [
         name: 'overview',
         component: OverviewView,
         meta: { title: '运营总览' }
+      },
+      {
+        path: 'assistant',
+        name: 'assistant',
+        component: AssistantView,
+        meta: { title: 'AI 助手' }
       },
       {
         path: 'users',

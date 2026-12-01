@@ -10,6 +10,9 @@ public final class AdminPermissions {
     public static final String ADMIN_MANAGE = "admin.manage";
     public static final String ADMIN_READ = "admin.read";
 
+    /** 管理端 AI 助手：只看脱敏摘要并生成解释，不参与任何评分或写操作。 */
+    public static final String ASSISTANT_USE = "assistant.use";
+
     public static final String AUDIT_EXPORT = "audit.export";
     public static final String AUDIT_READ = "audit.read";
 

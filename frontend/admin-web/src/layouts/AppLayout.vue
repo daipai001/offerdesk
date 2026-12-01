@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { clearToken, request } from '../api/client'
-import { authState, clearProfile } from '../stores/auth'
+import { authState, can, clearProfile } from '../stores/auth'
 
 /**
  * 管理端外壳：左侧模块导航 + 顶部当前管理员。
@@ -12,6 +12,7 @@ import { authState, clearProfile } from '../stores/auth'
  */
 const MODULES = [
   { name: 'overview', label: '总览', ready: true },
+  { name: 'assistant', label: 'AI 助手', ready: true, permission: 'assistant.use' },
   { name: 'users', label: '用户管理', ready: true },
   { name: 'parses', label: '解析任务', ready: true },
   { name: 'matches', label: '匹配质量', ready: true },
@@ -26,6 +27,9 @@ const router = useRouter()
 
 const title = computed(() => router.currentRoute.value.meta.title || '运营管理后台')
 const profile = computed(() => authState.profile)
+const modules = computed(() =>
+  MODULES.filter((item) => !item.permission || can(item.permission))
+)
 
 async function logout() {
   // 先让服务端吊销会话（失败不阻断退出），再清本地令牌；吊销后旧 access 令牌立即失效
@@ -51,7 +55,7 @@ async function logout() {
         </div>
       </div>
       <nav class="nav">
-        <template v-for="item in MODULES" :key="item.label">
+        <template v-for="item in modules" :key="item.label">
           <router-link v-if="item.ready" class="nav-item" :to="{ name: item.name }">
             {{ item.label }}
           </router-link>

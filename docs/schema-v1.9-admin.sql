@@ -371,7 +371,8 @@ INSERT IGNORE INTO admin_permissions (code, description) VALUES
   ('settings.read', '查看系统设置'),
   ('settings.update', '修改系统设置'),
   ('admin.read', '查看管理员与角色'),
-  ('admin.manage', '管理管理员与角色');
+  ('admin.manage', '管理管理员与角色'),
+  ('assistant.use', '使用管理端 AI 助手');
 
 INSERT IGNORE INTO admin_role_permissions (role_id, permission_id)
 SELECT r.id, p.id
@@ -384,7 +385,7 @@ SELECT r.id, p.id
 FROM admin_roles r
 CROSS JOIN admin_permissions p
 WHERE r.code = 'OPS_VIEWER'
-  AND p.code IN ('user.read', 'parse.read', 'match.read', 'rule.read', 'audit.read', 'request.read', 'settings.read', 'admin.read');
+  AND p.code IN ('user.read', 'parse.read', 'match.read', 'rule.read', 'audit.read', 'request.read', 'settings.read', 'admin.read', 'assistant.use');
 
 INSERT IGNORE INTO admin_role_permissions (role_id, permission_id)
 SELECT r.id, p.id
