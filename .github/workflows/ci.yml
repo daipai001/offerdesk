@@ -71,10 +71,8 @@ jobs:
           --health-retries=30
     steps:
       - uses: actions/checkout@v4
-      - name: Install MySQL client
-        # ubuntu-latest 已升级到 26.04，mysql-client 元包会连带安装 mysql-server，
-        # 其 postinst 在 runner 上会失败；只装 core client 即可运行 mysql CLI。
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mysql-client-core
+      # 不在宿主 apt 安装 mysql-client：ubuntu-26.04 runner 自带一个配置失败的
+      # mysql-server，任何 mysql 客户端安装都会触发其 postinst 报错。直接用官方镜像。
       - name: Initialize schema and migrations
         env:
           MYSQL_HOST: 127.0.0.1
@@ -82,19 +80,27 @@ jobs:
           MYSQL_ROOT_USER: root
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: offerdesk
-          SCHEMA_DIR: ${{ github.workspace }}/docs
+          SCHEMA_DIR: /work/docs
           SEED_CAREER: 'true'
         run: |
           chmod +x deploy/init-db.sh
-          bash deploy/init-db.sh
+          docker run --rm --network host \
+            -v "$PWD:/work" -w /work \
+            -e MYSQL_HOST -e MYSQL_PORT -e MYSQL_ROOT_USER -e MYSQL_ROOT_PASSWORD \
+            -e MYSQL_DATABASE -e SCHEMA_DIR -e SEED_CAREER \
+            mysql:8.4 bash deploy/init-db.sh
       - name: Assert seed data
         env:
           MYSQL_PWD: root
         run: |
           set -e
-          tables=$(mysql -h127.0.0.1 -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='offerdesk'")
-          capabilities=$(mysql -h127.0.0.1 -uroot -N offerdesk -e "SELECT COUNT(*) FROM capability_taxonomy")
-          aliases=$(mysql -h127.0.0.1 -uroot -N offerdesk -e "SELECT COUNT(*) FROM capability_aliases")
+          query() {
+            docker run --rm --network host -e MYSQL_PWD=root mysql:8.4 \
+              mysql -h127.0.0.1 -uroot -N "$@"
+          }
+          tables=$(query -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='offerdesk'")
+          capabilities=$(query offerdesk -e "SELECT COUNT(*) FROM capability_taxonomy")
+          aliases=$(query offerdesk -e "SELECT COUNT(*) FROM capability_aliases")
           echo "tables=$tables capabilities=$capabilities aliases=$aliases"
           test "$tables" -ge 49
           test "$capabilities" -ge 88
