@@ -72,7 +72,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install MySQL client
-        run: sudo apt-get update && sudo apt-get install -y mysql-client
+        # ubuntu-latest 已升级到 26.04，mysql-client 元包会连带安装 mysql-server，
+        # 其 postinst 在 runner 上会失败；只装 core client 即可运行 mysql CLI。
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mysql-client-core
       - name: Initialize schema and migrations
         env:
           MYSQL_HOST: 127.0.0.1
