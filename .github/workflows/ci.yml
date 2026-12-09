@@ -30,6 +30,12 @@ jobs:
           cache: maven
       - name: Run Maven tests
         run: mvn -B test
+      - name: Upload JaCoCo report
+        uses: actions/upload-artifact@v4
+        with:
+          name: offerdesk-jacoco
+          path: backend/target/site/jacoco
+          if-no-files-found: error
 
   admin-build:
     name: Admin build

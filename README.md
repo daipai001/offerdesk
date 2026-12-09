@@ -1,5 +1,51 @@
 # OfferDesk
 
+[![CI](https://github.com/daipai001/offerdesk/actions/workflows/ci.yml/badge.svg)](https://github.com/daipai001/offerdesk/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+> An AI-assisted job-search workspace for WeChat mini-program users: turn raw JDs into structured requirements, evidence-backed match reports, tailored resumes, and a tracked application pipeline.
+
+**Live:** https://myhyw.asia · **Admin console:** protected deployment, demo access on request.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  MP[WeChat Mini Program] --> GW[Nginx / HTTPS]
+  AD[Vue 3 Admin Web] --> GW
+  GW --> API[Spring Boot 3 API<br/>Java 21]
+  API --> DB[(MySQL 8)]
+  API --> RD[(Redis)]
+  API --> FS[(Local / OSS storage)]
+  API --> AI[DeepSeek / Vision APIs]
+  API --> JOBS[Async jobs<br/>parse · match · export · backup]
+```
+
+## English overview
+
+OfferDesk is a production-deployed job-search workspace. It covers the full loop from job capture and JD parsing to resume versions, match reports, application tracking, interview notes, career direction, and data export/deletion. The admin console adds RBAC, audit logs, rule publishing, user operations, data requests, and AI budget controls.
+
+- **User app:** native WeChat mini program (18 pages)
+- **Admin app:** Vue 3 + Vite + Element Plus (11 views)
+- **Backend:** Spring Boot 3, Java 21, MyBatis, MySQL 8, Redis
+- **AI:** DeepSeek-compatible chat API, consent gate, budget/usage accounting, rule fallback
+- **Delivery:** Docker Compose, GitHub Actions CI/CD, versioned SQL migrations, daily encrypted backups
+- **Quality:** 267 backend tests, user/admin API regression suites, admin UI walkthrough, JaCoCo report in CI
+- **Data rights:** scoped export, deletion cooling period, self-cancel, AI consent
+
+Quick start:
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+See [`docs/architecture.md`](docs/architecture.md) and [`docs/deployment.md`](docs/deployment.md) for details. Licensed under the [MIT License](LICENSE).
+
+---
+
+## 中文文档
+
 OfferDesk 求职投递作战台：Spring Boot 3 + MySQL 8 + Redis 后端，微信小程序用户端 + Vue 3 运营管理后台。
 
 ## 目录
