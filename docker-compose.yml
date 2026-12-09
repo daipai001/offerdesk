@@ -15,6 +15,13 @@ services:
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
+      # 2C4G 小库：关闭 performance_schema/X Plugin，收紧日志缓冲和连接数。
+      - --performance-schema=OFF
+      - --mysqlx=OFF
+      - --innodb-buffer-pool-size=96M
+      - --innodb-log-buffer-size=16M
+      - --table-open-cache=400
+      - --max-connections=60
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: offerdesk
@@ -78,6 +85,8 @@ services:
         condition: service_healthy
       db-init:
         condition: service_completed_successfully
+    # 固定小堆，避免容器未设限时按宿主内存放大；原镜像的 MaxRAMPercentage=75 会被覆盖。
+    entrypoint: ["sh", "-c", "exec java -Xms96m -Xmx320m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m -jar /app/offerdesk-backend.jar"]
     environment:
       SERVER_PORT: 8080
       FORWARD_HEADERS_STRATEGY: ${FORWARD_HEADERS_STRATEGY:-native}
