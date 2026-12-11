@@ -21,6 +21,10 @@ flowchart LR
   API --> JOBS[Async jobs<br/>parse · match · export · backup]
 ```
 
+![OfferDesk architecture](docs/showcase/assets/offerdesk-architecture.png)
+
+<sub>PNG fallback for platforms that do not render Mermaid. Vector source: [`offerdesk-architecture.svg`](docs/showcase/assets/offerdesk-architecture.svg).</sub>
+
 ## English overview
 
 OfferDesk is a production-deployed job-search workspace. It covers the full loop from job capture and JD parsing to resume versions, match reports, application tracking, interview notes, career direction, and data export/deletion. The admin console adds RBAC, audit logs, rule publishing, user operations, data requests, and AI budget controls.
@@ -30,7 +34,7 @@ OfferDesk is a production-deployed job-search workspace. It covers the full loop
 - **Backend:** Spring Boot 3, Java 21, MyBatis, MySQL 8, Redis
 - **AI:** DeepSeek-compatible chat API, consent gate, budget/usage accounting, rule fallback
 - **Delivery:** Docker Compose, GitHub Actions CI/CD, versioned SQL migrations, daily encrypted backups
-- **Quality:** 267 backend tests, user/admin API regression suites, admin UI walkthrough, JaCoCo report in CI
+- **Quality:** 304 backend tests, user/admin API regression suites, admin UI walkthrough, 45% line coverage (JaCoCo report in CI)
 - **Data rights:** scoped export, deletion cooling period, self-cancel, AI consent
 
 Quick start:
