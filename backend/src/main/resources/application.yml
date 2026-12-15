@@ -211,9 +211,6 @@ springdoc:
     # 默认关闭，生产不暴露完整接口和权限码；本地联调/导出契约时设置 SPRINGDOC_ENABLED=true
     enabled: ${SPRINGDOC_ENABLED:false}
     path: /v3/api-docs
-  swagger-ui:
-    enabled: ${SPRINGDOC_UI_ENABLED:${SPRINGDOC_ENABLED:false}}
-    path: /swagger-ui.html
 
 logging:
   level:

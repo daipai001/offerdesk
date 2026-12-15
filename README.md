@@ -197,7 +197,7 @@ java -jar target/offerdesk-backend-0.1.0-SNAPSHOT.jar --spring.profiles.active=l
 ```
 
 健康检查：`http://127.0.0.1:8080/api/v1/health`  
-接口文档：`http://127.0.0.1:8080/swagger-ui.html`
+接口契约：`docs/contracts/`（本地导出用 `docs/tools/export-api-contract.ps1`；默认不启动 Swagger UI）
 
 > **启动踩坑**：如果控制台代码页不是 936（例如被切成 UTF-8/65001），Java 进程会收不到中文路径参数，
 > `mvn spring-boot:run` 会报 `ClassNotFoundException: com.offerdesk.OfferDeskApplication`（不是因为类没编译出来）。

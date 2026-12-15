@@ -79,16 +79,12 @@
       <scope>runtime</scope>
     </dependency>
 
+    <!-- API contract only: production disables Springdoc, and Swagger UI's bundled
+         DOMPurify currently triggers OWASP CVSS 9+ findings. Use docs/contracts for UI. -->
     <dependency>
       <groupId>org.springdoc</groupId>
-      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+      <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
       <version>${springdoc.version}</version>
-    </dependency>
-    <!-- Override the transitive swagger-ui 5.17.14 (DOMPurify 3.1.4) flagged by OWASP. -->
-    <dependency>
-      <groupId>org.webjars</groupId>
-      <artifactId>swagger-ui</artifactId>
-      <version>5.36.0</version>
     </dependency>
     <dependency>
       <groupId>org.apache.poi</groupId>

@@ -2,8 +2,6 @@ springdoc:
   api-docs:
     # 本地联调和 docs/tools/export-api-contract.ps1 需要
     enabled: true
-  swagger-ui:
-    enabled: true
 
 spring:
   datasource:
