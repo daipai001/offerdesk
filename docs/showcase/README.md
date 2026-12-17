@@ -63,14 +63,27 @@ mysql --default-character-set=utf8mb4 -uroot -p offerdesk \
 ## 6. Repository checklist
 
 - [ ] Run a secret scan over the working tree and full Git history.
-- [ ] Confirm `.env`, backups, local configs, and admin bootstrap SQL are ignored.
-- [ ] Add `LICENSE` (MIT), `SECURITY.md`, and a support/contact section.
-- [ ] Add English README first screen and Mermaid architecture diagram.
-- [ ] Add 3-5 sanitized screenshots and a 30-60 second demo GIF.
-- [ ] Add measured metrics only: test counts, CI status, coverage, load-test results.
-- [ ] Verify the live demo and health endpoint before publishing.
+- [x] Confirm `.env`, backups, local configs, and admin bootstrap SQL are ignored.
+- [x] Add `LICENSE` (MIT), `SECURITY.md`, and a support/contact section.
+- [x] Add English README first screen and Mermaid architecture diagram (plus PNG/SVG fallback).
+- [x] Add 5 sanitized screenshots under `docs/showcase/assets/` (from synthetic prototype source). Demo GIF is deferred.
+- [x] Add measured metrics only: [`metrics.md`](metrics.md) records test counts, coverage, CI/security posture, and deployment facts; no unverified claims.
+- [x] Verify the live site and health endpoint before publishing.
 - [ ] Enable GitHub secret scanning, Dependabot alerts, and branch protection.
 - [ ] Tag a release (for example `v1.0.0-showcase`) so the showcased commit is stable.
+
+## 9. Published showcase index
+
+- [`case-study.md`](case-study.md) — problem, implementation, engineering trade-offs, next steps
+- [`metrics.md`](metrics.md) — measured test/coverage/security/deployment facts and limitations
+- `assets/` — architecture diagram (PNG/SVG) and sanitized prototype screenshots:
+  - `offerdesk-today.png`
+  - `offerdesk-jobs.png`
+  - `offerdesk-match-report.png`
+  - `offerdesk-resume.png`
+  - `offerdesk-insights.png`
+
+Demo data note: `docs/migrations/manual/seed-demo-data.sql` is intended for a local/demo database only. It seeds synthetic profile/rule data for a demo account; do not run it against production and do not publish real account identifiers.
 
 ## 7. Suggested public case-study structure
 
