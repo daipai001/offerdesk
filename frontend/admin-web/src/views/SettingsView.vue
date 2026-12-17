@@ -116,6 +116,7 @@ const message = ref('')
 const backupBusy = ref(false)
 const backupError = ref('')
 const backups = ref([])
+const offsiteEnabled = ref(false)
 const mfaSetup = ref(null)
 const mfaCode = ref('')
 const mfaBusy = ref(false)
@@ -175,6 +176,7 @@ async function loadBackups() {
   try {
     const data = await getBackups()
     backups.value = data.files || []
+    offsiteEnabled.value = Boolean(data.offsite_enabled)
   } catch (err) {
     backupError.value = err.message
   }
@@ -187,6 +189,7 @@ async function runBackup() {
   try {
     const data = await runBackupNow()
     backups.value = data.files || []
+    offsiteEnabled.value = Boolean(data.offsite_enabled)
     notifySuccess('数据库备份已完成')
   } catch (err) {
     backupError.value = err.message
@@ -727,7 +730,7 @@ onMounted(load)
         <div class="backup-head">
           <div>
             <strong>数据库备份</strong>
-            <p class="hint">每天 03:20 自动执行；保留 {{ form.retention.backupDays }} 天。</p>
+            <p class="hint">每天 03:20 自动执行；保留 {{ form.retention.backupDays }} 天。{{ offsiteEnabled ? '异地 OSS 备份已启用。' : '当前仅本地备份。' }}</p>
           </div>
           <button class="btn" type="button" :disabled="backupBusy || !canUpdate" @click="runBackup">
             {{ backupBusy ? '备份中…' : '立即备份' }}

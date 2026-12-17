@@ -1,5 +1,6 @@
 package com.offerdesk.module.admin.settings.service;
 
+import com.offerdesk.common.backup.BackupOffsiteStore;
 import com.offerdesk.common.security.BackupCipher;
 import com.offerdesk.common.settings.service.SystemSettingsService;
 import com.offerdesk.common.util.AdminTime;
@@ -51,6 +52,7 @@ public class DatabaseBackupService {
     private final int timeoutSeconds;
     private final boolean disableSsl;
     private final BackupCipher backupCipher;
+    private final BackupOffsiteStore offsiteStore;
 
     public DatabaseBackupService(SystemSettingsService systemSettingsService,
             @Value("${spring.datasource.url}") String jdbcUrl,
@@ -64,7 +66,8 @@ public class DatabaseBackupService {
             @Value("${offerdesk.backup.disable-ssl:true}") boolean disableSsl,
             @Value("${offerdesk.backup.encryption-enabled:true}") boolean encryptionEnabled,
             @Value("${offerdesk.backup.encryption-key:}") String encryptionKey,
-            @Value("${offerdesk.admin.jwt.secret:}") String adminJwtSecret) {
+            @Value("${offerdesk.admin.jwt.secret:}") String adminJwtSecret,
+            BackupOffsiteStore backupOffsiteStore) {
         this.systemSettingsService = systemSettingsService;
         this.jdbcUrl = jdbcUrl;
         this.dbUser = dbUser;
@@ -78,6 +81,16 @@ public class DatabaseBackupService {
         this.disableSsl = disableSsl;
         String material = encryptionKey == null || encryptionKey.isBlank() ? adminJwtSecret : encryptionKey;
         this.backupCipher = encryptionEnabled ? new BackupCipher(material) : null;
+        this.offsiteStore = backupOffsiteStore == null
+                ? BackupOffsiteStore.disabled() : backupOffsiteStore;
+        if (this.backupCipher == null && this.offsiteStore.enabled()) {
+            throw new IllegalStateException(
+                    "启用异地备份时必须开启 DB_BACKUP_ENCRYPTION_ENABLED=true，避免明文备份上传到 OSS");
+        }
+    }
+
+    public boolean offsiteEnabled() {
+        return offsiteStore.enabled();
     }
 
     public synchronized BackupResult backupNow(String trigger) {
@@ -132,11 +145,8 @@ public class DatabaseBackupService {
             }
 
             writeBackup(temp, target, backupCipher);
-            cleanupExpired();
-            long size = Files.size(target);
-            log.info("database backup done: file={}, size={}, trigger={}", fileName, size, trigger);
-            return new BackupResult(fileName, size, AdminTime.toOffset(now));
         } catch (Exception ex) {
+            // 本地备份尚未生成（或写入失败）时才删除目标文件。
             deleteQuietly(target);
             log.error("database backup failed, trigger={}: {}", trigger, ex.getMessage());
             throw new IllegalStateException("数据库备份失败：" + ex.getMessage(), ex);
@@ -145,6 +155,39 @@ public class DatabaseBackupService {
                 deleteQuietly(temp);
             }
         }
+
+        long size;
+        try {
+            size = Files.size(target);
+        } catch (IOException ex) {
+            deleteQuietly(target);
+            log.error("database backup stat failed, file={}: {}", fileName, ex.getMessage());
+            throw new IllegalStateException("数据库备份失败：无法读取备份文件大小", ex);
+        }
+
+        boolean offsiteUploaded = false;
+        if (offsiteStore.enabled()) {
+            try {
+                offsiteStore.upload(target, fileName);
+                offsiteUploaded = true;
+                log.info("database backup uploaded offsite: file={}, size={}, trigger={}",
+                        fileName, size, trigger);
+            } catch (Exception ex) {
+                // 本地备份保留，不因为异地上传失败而删除；通过异常让手动备份/定时任务显式报错。
+                log.error("offsite backup upload failed; local backup kept: file={}, error={}",
+                        fileName, ex.getMessage());
+                throw new IllegalStateException("本地备份已生成（" + fileName
+                        + "），但异地备份上传失败：" + ex.getMessage(), ex);
+            }
+        }
+        try {
+            cleanupExpired();
+        } catch (Exception ex) {
+            log.warn("cleanup database backups failed: {}", ex.getMessage());
+        }
+        log.info("database backup done: file={}, size={}, trigger={}, offsite={}",
+                fileName, size, trigger, offsiteUploaded);
+        return new BackupResult(fileName, size, AdminTime.toOffset(now), offsiteUploaded);
     }
 
     /**
@@ -196,6 +239,18 @@ public class DatabaseBackupService {
     /** 按管理端 backupDays 清理过期备份；由备份任务和日志保留任务共同调用。 */
     public int cleanupExpired() {
         int days = systemSettingsService.backupRetentionDays();
+        int deleted = cleanupLocalExpired(days);
+        if (offsiteStore.enabled()) {
+            try {
+                offsiteStore.cleanupExpired(days);
+            } catch (Exception ex) {
+                log.warn("offsite backup cleanup failed: {}", ex.getMessage());
+            }
+        }
+        return deleted;
+    }
+
+    private int cleanupLocalExpired(int days) {
         if (!Files.isDirectory(backupDir)) {
             return 0;
         }
@@ -294,7 +349,8 @@ public class DatabaseBackupService {
     private record DatabaseSpec(String host, int port, String database) {
     }
 
-    public record BackupResult(String fileName, long size, java.time.OffsetDateTime createdAt) {
+    public record BackupResult(String fileName, long size, java.time.OffsetDateTime createdAt,
+            boolean offsiteUploaded) {
     }
 
     public record BackupFile(String fileName, long size, java.time.OffsetDateTime createdAt) {

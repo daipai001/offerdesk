@@ -72,6 +72,38 @@ gunzip -c /tmp/offerdesk.sql.gz | mysql -uroot -p offerdesk
 
 备份密钥优先取 `BACKUP_ENCRYPTION_KEY`，未设置时回退到 `ADMIN_JWT_SECRET`；生产建议单独设置，轮换前先确认旧备份仍能解密。生产还应使用专用备份账号（不要 root）并开启 MySQL TLS，账号授权示例见 `docs/sql/create-backup-user.example.sql`；创建后设置 `DB_BACKUP_USER` / `DB_BACKUP_PASSWORD`，TLS 可用时设 `DB_BACKUP_DISABLE_SSL=false`。
 
+### 异地备份（OSS）
+
+默认只保留本地备份。要防范主机/磁盘故障，可在 `.env` 打开异地备份，把每日加密备份同步到阿里云 OSS 的独立前缀（推荐独立私有 bucket，至少保证 `backups/` 前缀不公开）：
+
+```text
+BACKUP_OFFSITE_ENABLED=true
+BACKUP_OFFSITE_TYPE=oss
+BACKUP_OFFSITE_ENDPOINT=https://oss-cn-hangzhou.aliyuncs.com
+BACKUP_OFFSITE_BUCKET=your-private-bucket
+BACKUP_OFFSITE_PREFIX=backups/
+BACKUP_OFFSITE_ACCESS_KEY_ID=...
+BACKUP_OFFSITE_ACCESS_KEY_SECRET=...
+```
+
+- endpoint / bucket / AK / SK 留空时回退到 `OSS_ENDPOINT` / `OSS_BUCKET` / `OSS_ACCESS_KEY_ID` / `OSS_ACCESS_KEY_SECRET`；已经用 OSS 存文件的部署可只加 `BACKUP_OFFSITE_ENABLED=true`。
+- IAM 最小权限：`oss:PutObject`、`oss:GetObject`、`oss:DeleteObject`、`oss:ListObjects`，资源限定到 `acs:oss:*:*:bucket` 与 `acs:oss:*:*:bucket/backups/*`。
+- 开启异地备份时必须保持 `DB_BACKUP_ENCRYPTION_ENABLED=true`（否则启动失败）；上传到 OSS 的是已完成 gzip + AES-GCM 加密的 `.sql.gz.enc`。
+- 失败行为：本地备份先生成并保留；异地上传失败时 `backupNow` 抛出明确错误（手动备份接口返回失败、定时任务记录错误日志），不会删除本地文件，也不会执行过期清理；OSS 清理失败只记录 warn，不影响备份结果。系统设置页会显示异地备份是否启用。
+- OSS 过期清理沿用管理端「备份保留」天数，按对象最后修改时间删除 `backups/offerdesk-*.sql.gz` / `.sql.gz.enc` 的过期对象。
+
+恢复演练建议至少每季度做一次，并优先使用 OSS 上的异地副本：
+
+1. 从 OSS 下载最新一份并核对文件大小：`ossutil cp oss://your-private-bucket/backups/offerdesk-YYYYMMDD-HHMMSS.sql.gz.enc /tmp/`。
+2. 按上面的 `BackupCipher` 命令用当前 `BACKUP_ENCRYPTION_KEY`（或回退的 `ADMIN_JWT_SECRET`）解密，并用 `gunzip -t /tmp/offerdesk.sql.gz` 校验压缩包完整。
+3. 导入临时恢复库（不要直接覆盖生产库）：
+   ```bash
+   mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS offerdesk_restore"
+   gunzip -c /tmp/offerdesk.sql.gz | mysql -uroot -p offerdesk_restore
+   ```
+   再检查 `admin_users`、`users`、`applications` 等关键表行数，并确认可以用备份时的账号登录管理端。
+4. 若确实需要恢复生产：先停掉写入流量并额外备份当前库，导入完成后检查 `/api/v1/health/ready` 和管理端登录。
+
 城市、关键词和岗位族 JSON 放在独立目录 `data/dictionaries/`（Docker 挂载到 `/app/dictionaries`），
 不要放回源码目录，避免 CD 发布覆盖运营修改。把默认文件从 `backend/src/main/resources/data/`
 复制到该目录后即可编辑；应用在 30 秒内自动加载，不需要重建镜像。外部文件损坏会回退到镜像内

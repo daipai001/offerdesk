@@ -170,6 +170,7 @@ public class AdminSettingsServiceImpl implements AdminSettingsService {
     public AdminBackupVO backups() {
         AdminContext.requirePermission(AdminPermissions.SETTINGS_READ);
         return new AdminBackupVO(systemSettingsService.backupRetentionDays(),
+                databaseBackupService.offsiteEnabled(),
                 databaseBackupService.list().stream()
                         .map(file -> new AdminBackupVO.BackupFile(file.fileName(), file.size(), file.createdAt()))
                         .toList());
@@ -180,7 +181,8 @@ public class AdminSettingsServiceImpl implements AdminSettingsService {
         AdminContext.requirePermission(AdminPermissions.SETTINGS_UPDATE);
         DatabaseBackupService.BackupResult result = databaseBackupService.backupNow("MANUAL");
         adminAuditService.log(null, "DATABASE_BACKUP", "SYSTEM", null, "SUCCESS",
-                Map.of("file", result.fileName(), "size", result.size()), ip);
+                Map.of("file", result.fileName(), "size", result.size(),
+                        "offsite", result.offsiteUploaded()), ip);
         return backups();
     }
 

@@ -181,6 +181,15 @@ offerdesk:
     # 备份默认加密；未配置 BACKUP_ENCRYPTION_KEY 时回退到 admin JWT secret
     encryption-enabled: ${DB_BACKUP_ENCRYPTION_ENABLED:true}
     encryption-key: ${BACKUP_ENCRYPTION_KEY:}
+    # 异地备份（OSS）：默认关闭；开启时要求加密开启，未单独配置的项回退到 OSS_*
+    offsite:
+      enabled: ${BACKUP_OFFSITE_ENABLED:false}
+      type: ${BACKUP_OFFSITE_TYPE:oss}
+      endpoint: ${BACKUP_OFFSITE_ENDPOINT:}
+      bucket: ${BACKUP_OFFSITE_BUCKET:}
+      prefix: ${BACKUP_OFFSITE_PREFIX:backups/}
+      access-key-id: ${BACKUP_OFFSITE_ACCESS_KEY_ID:}
+      access-key-secret: ${BACKUP_OFFSITE_ACCESS_KEY_SECRET:}
   storage:
     # local：本地磁盘；oss：阿里云 OSS
     type: ${STORAGE_TYPE:local}
