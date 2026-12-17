@@ -6,10 +6,19 @@ FROM maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eb
 
 WORKDIR /build
 COPY backend/pom.xml ./
-RUN mvn -B -DskipTests dependency:go-offline
+# Maven Central occasionally returns 429 during CI image builds; retry with backoff.
+RUN set -e; for i in 1 2 3; do \
+      mvn -B -DskipTests dependency:go-offline && break; \
+      [ "$i" = "3" ] && exit 1; \
+      sleep $((i * 10)); \
+    done
 
 COPY backend/src ./src
-RUN mvn -B -DskipTests package
+RUN set -e; for i in 1 2 3; do \
+      mvn -B -DskipTests package && break; \
+      [ "$i" = "3" ] && exit 1; \
+      sleep $((i * 10)); \
+    done
 
 FROM eclipse-temurin:21-jre-jammy@sha256:a8bff88f760e87e0c8844f8461f807c203fd5e8f78c951c843024647e965eaf5
 
