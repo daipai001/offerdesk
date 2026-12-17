@@ -31,7 +31,12 @@ spring:
       password: ${REDIS_PASSWORD:}
       database: ${REDIS_DB:0}
       timeout: 2s
-  jackson:
+  # Spring Boot 4 defaults to Jackson 3; this codebase uses Jackson 2 (com.fasterxml).
+  # springdoc 3.3 brings Jackson 3 transitively, so explicitly prefer the Jackson 2 MVC converter.
+  http:
+    converters:
+      preferred-json-mapper: jackson2
+  jackson2:
     property-naming-strategy: SNAKE_CASE
     default-property-inclusion: non_null
     time-zone: UTC
