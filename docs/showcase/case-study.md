@@ -6,7 +6,7 @@ OfferDesk is a job-search workspace for WeChat mini-program users and an operati
 
 - **Live:** https://myhyw.asia (health: `GET /api/v1/health/ready`)
 - **Repo:** https://github.com/daipai001/offerdesk (MIT)
-- **Stack:** Java 21, Spring Boot 3, MyBatis, MySQL 8, Redis, Vue 3, native WeChat mini program, Docker Compose, GitHub Actions.
+- **Stack:** Java 21, Spring Boot 4.0.10 / Spring Framework 7.0.11, MyBatis, MySQL 8, Redis, Vue 3, native WeChat mini program, Docker Compose, GitHub Actions.
 
 ## The problem
 
@@ -41,12 +41,12 @@ OfferDesk splits the problem into a deterministic matching core, an optional AI 
 | AI gate (consent + budget + fallback) | Prevent surprise cost or external data sharing; keep features usable when AI is off | Some features degrade to rule-based output |
 | Separate user/admin JWT keys and sessions | Prevent mini-program tokens from reaching `/admin/**`; support instant session revocation | Two auth stacks |
 | Remove Swagger UI webjar, keep API-only Springdoc | Bundled DOMPurify triggered OWASP findings; production already disabled Springdoc | Developers use snapshots in `docs/contracts/` |
-| Mid-60s coverage with focus on risk | Tests on auth/MFA, deletion, backup, imports, admin read/write, job lifecycle and resume optimization | Not a "high coverage" claim; some large application/match services remain lower coverage |
-| Spring Boot 3.5 + explicit OSV exceptions | Three Spring 6.2 advisories only fix in Spring 7/Boot 4; a rushed major migration is risky | Exceptions are time-boxed (expire 2027-03-31) and tracked |
+| 70% coverage with focus on risk | Tests on auth/MFA, deletion, backup, imports, job lifecycle, application state machine, match scoring, resume versions and real MySQL/Redis integration | Not a "high coverage" claim; some smaller helper/client branches remain uncovered |
+| Spring Boot 4.0.10 + Spring Framework 7.0.11 | Cleared three Spring 6.2 advisories and removed `backend/osv-scanner.toml`; restored `spring-boot-restclient` after Boot 4 starter split | Business code kept on Jackson 2 via `spring-boot-jackson2` + `preferred-json-mapper=jackson2`; migrating to Jackson 3 is a separate refactor |
 
 ## Delivery & operations
 
-- GitHub Actions: CI (backend tests, admin tests/build, DB init smoke, Docker build, mini-program syntax), CD (SSH deploy with health check/rollback), Security (OSV + npm audit).
+- GitHub Actions: CI (backend tests incl. Docker-based MySQL/Redis Testcontainers, admin tests/build, DB init smoke, Docker build, full Compose health check, mini-program syntax), CD (SSH deploy with health check/rollback), Security (OSV + npm audit).
 - Docker Compose deployment with Nginx TLS, MySQL 8, Redis, `db-init` migrations, persistent data volume.
 - Backups encrypted locally with AES-GCM; optional OSS offsite copy with retention cleanup and a documented restore drill.
 - Admin MFA: code and UI are deployed; the production admin must bind a real Authenticator before high-risk operations are enabled.
@@ -55,16 +55,17 @@ OfferDesk splits the problem into a deterministic matching core, an optional AI 
 
 See [`metrics.md`](metrics.md) for test counts, coverage, security posture, and deployment facts. Headline numbers as of 2026-12-17:
 
-- **426 backend tests** (1 Testcontainers skipped locally), **16 admin-web tests**
-- **63.9% instruction / 62.8% line / 49.8% branch** coverage
-- `Security` workflow passing with OSV-Scanner v2.8.0 + npm audit
+- **521 backend tests** (0 failures; 3 real MySQL/Redis Testcontainers tests run in CI and skip locally without Docker), **16 admin-web tests**
+- **70.0% instruction / 68.3% line / 56.6% branch** coverage
+- `ApplicationServiceImpl` 98.3%, `MatchServiceImpl` 96.4%, `ResumeServiceImpl` 97.5% instruction coverage
+- `Security` workflow passing with OSV-Scanner v2.8.0 + npm audit; 0 affected runtime packages without exceptions
 
 ## What I would do next
 
-1. Migrate to Spring Boot 4 / Spring Framework 7 and remove the temporary OSV exceptions.
-2. Raise coverage on the next tier (`ApplicationServiceImpl`, `MatchServiceImpl`, `ResumeServiceImpl`); add real MySQL/Redis integration tests for critical flows.
-3. Collect feedback from a small cohort of real job seekers; measure parse accuracy, report usefulness, and task completion before making any growth claims.
-4. Add a small sanitized demo environment with a seeded synthetic account and scheduled reset.
+1. Evaluate migrating business code from the Jackson 2 compatibility layer to Jackson 3 and remove the dual-Jackson auto-configuration.
+2. Collect feedback from a small cohort of real job seekers; measure parse accuracy, report usefulness, and task completion before making any growth claims.
+3. Add a small sanitized demo environment with a seeded synthetic account and scheduled reset.
+4. Keep raising coverage on the remaining smaller helper and client branches.
 
 ## Screenshots
 

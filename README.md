@@ -13,7 +13,7 @@
 flowchart LR
   MP[WeChat Mini Program] --> GW[Nginx / HTTPS]
   AD[Vue 3 Admin Web] --> GW
-  GW --> API[Spring Boot 3 API<br/>Java 21]
+  GW --> API[Spring Boot 4 API<br/>Java 21]
   API --> DB[(MySQL 8)]
   API --> RD[(Redis)]
   API --> FS[(Local / OSS storage)]
@@ -31,10 +31,10 @@ OfferDesk is a production-deployed job-search workspace. It covers the full loop
 
 - **User app:** native WeChat mini program (18 pages)
 - **Admin app:** Vue 3 + Vite + Element Plus (11 views)
-- **Backend:** Spring Boot 3, Java 21, MyBatis, MySQL 8, Redis
+- **Backend:** Spring Boot 4.0.10 (Spring Framework 7.0.11), Java 21, MyBatis, MySQL 8, Redis
 - **AI:** DeepSeek-compatible chat API, consent gate, budget/usage accounting, rule fallback
 - **Delivery:** Docker Compose, GitHub Actions CI/CD, versioned SQL migrations, daily encrypted backups
-- **Quality:** 426 backend tests, user/admin API regression suites, admin UI walkthrough, 63% line coverage (JaCoCo report in CI)
+- **Quality:** 521 backend tests (including real MySQL/Redis Testcontainers integration tests), user/admin API regression suites, admin UI walkthrough, 70.0% instruction / 68.3% line coverage (JaCoCo report in CI)
 - **Data rights:** scoped export, deletion cooling period, self-cancel, AI consent
 
 Quick start:
@@ -64,7 +64,7 @@ See [`docs/architecture.md`](docs/architecture.md) and [`docs/deployment.md`](do
 
 ## 中文文档
 
-OfferDesk 求职投递作战台：Spring Boot 3 + MySQL 8 + Redis 后端，微信小程序用户端 + Vue 3 运营管理后台。
+OfferDesk 求职投递作战台：Spring Boot 4 + MySQL 8 + Redis 后端，微信小程序用户端 + Vue 3 运营管理后台。
 
 ## 目录
 
@@ -419,7 +419,7 @@ npm run test:integration   # miniprogram-automator + node:test
 GitHub Actions 已配置：
 
 - `.github/workflows/ci.yml`：后端测试与打包、管理端测试/生产依赖审计/构建、数据库初始化冒烟、Docker 镜像构建、小程序 JS 语法检查；自托管 runner 可用时还会跑真实小程序回归；
-- `.github/workflows/security.yml`：每周 OSV-Scanner（Maven 依赖）与 npm 生产依赖审计；`.github/dependabot.yml` 每周检查 Maven/npm/Actions 更新；
+- `.github/workflows/security.yml`：每周 OSV-Scanner（Maven 依赖，无需豁免例外）与 npm 生产依赖审计；`.github/dependabot.yml` 每周检查 Maven/npm/Actions 更新；
 - `.github/workflows/cd.yml`：在测试通过后打包 release，通过 SSH 部署到生产服务器，自动执行未应用的数据库迁移、切换 release 软链、重启后端、reload Nginx，并支持健康检查和失败回滚。
 
 生产部署前请按 [`docs/deployment.md`](docs/deployment.md) 配置 GitHub Secrets / Variables（`DEPLOY_ENABLED`、`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、目录与服务名等）以及服务器的 systemd / Nginx 模板。

@@ -27,7 +27,7 @@
 
   <text x="80" y="86" class="title">OfferDesk · Architecture</text>
   <text x="80" y="124" class="subtitle">AI-assisted job-search workspace · WeChat mini-program + admin console</text>
-  <text x="1200" y="82" class="note">MIT · Spring Boot 3 · Java 21</text>
+  <text x="1200" y="82" class="note">MIT · Spring Boot 4 · Java 21</text>
 
   <text x="80" y="178" class="label">CLIENTS</text>
   <text x="440" y="178" class="label">EDGE</text>
@@ -55,7 +55,7 @@
     <text x="470" y="411" class="light-text">security headers</text>
 
     <rect x="720" y="198" width="430" height="560" rx="26" fill="#FFFFFF" stroke="#E4E1D8"/>
-    <text x="750" y="236" class="box-title">Spring Boot 3 API</text>
+    <text x="750" y="236" class="box-title">Spring Boot 4 API</text>
     <text x="750" y="260" class="box-text">modular monolith · Java 21 · MyBatis</text>
 
     <rect x="748" y="286" width="174" height="60" rx="14" fill="#F1F7D4"/>
@@ -133,6 +133,6 @@
   <text x="1156" y="300" class="note">SQL / cache / objects / AI</text>
 
   <text x="80" y="836" class="note">github.com/daipai001/offerdesk</text>
-  <text x="80" y="862" class="note">myhyw.asia · Java 21 · Spring Boot 3 · MySQL 8 · Redis · Vue 3</text>
+  <text x="80" y="862" class="note">myhyw.asia · Java 21 · Spring Boot 4 · MySQL 8 · Redis · Vue 3</text>
   <text x="1250" y="850" class="note">Portfolio architecture · 2026</text>
 </svg>
