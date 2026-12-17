@@ -10,20 +10,21 @@ permissions:
 
 jobs:
   dependency-check:
-    name: OWASP dependency check
+    name: OSV dependency scan
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
-      - name: Check Maven dependencies
-        run: mvn -B -DskipTests org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=9
+      - name: Install OSV-Scanner
+        run: |
+          curl -fsSL -o /tmp/osv-scanner \
+            https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_amd64
+          sudo install -m 0755 /tmp/osv-scanner /usr/local/bin/osv-scanner
+          osv-scanner --version
+      - name: Scan backend Maven dependencies
+        working-directory: backend
+        # OSV resolves direct and transitive Maven dependencies and uses OSV.dev,
+        # avoiding NVD API rate limits that made the previous scanner flaky.
+        run: osv-scanner scan source -r . --format=table
 
   npm-audit:
     name: NPM production audit
