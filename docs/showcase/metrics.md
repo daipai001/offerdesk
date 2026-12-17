@@ -20,15 +20,15 @@ Measured with `mvn -B test` in `backend/` (JaCoCo report in `target/site/jacoco/
 
 | Metric | Value |
 |---|---:|
-| Backend tests | **396** passing, 1 Testcontainers test skipped locally |
+| Backend tests | **426** passing, 1 Testcontainers test skipped locally |
 | Admin-web tests | **16** passing (Vitest) |
-| Backend instruction coverage | **55.9%** |
-| Backend line coverage | **55.2%** |
-| Backend branch coverage | **43.1%** |
+| Backend instruction coverage | **63.9%** |
+| Backend line coverage | **62.8%** |
+| Backend branch coverage | **49.8%** |
 
-Interpretation: coverage is mid-50s with deliberate tests on high-risk service flows (auth/MFA, account deletion, permissions, AI gates, backup/offsite backup, import parsing, admin read/write paths). It is **not** a "high coverage" project, and the remaining 0% hotspots are `JobServiceImpl` and `ResumeOptimizationServiceImpl`.
+Interpretation: coverage is mid-60s with deliberate tests on high-risk service flows (auth/MFA, account deletion, permissions, AI gates, backup/offsite backup, import parsing, admin read/write paths, job lifecycle and resume optimization). It is **not** a "high coverage" project; remaining lower-coverage areas are large application/match/resume services.
 
-Coverage history in this repo: 41.2% → 45.1% → **55.9%** instruction coverage across the 2026-12 hardening rounds.
+Coverage history in this repo: 41.2% → 45.1% → 55.9% → **63.9%** instruction coverage across the 2026-12 hardening rounds. In the latest round, `JobServiceImpl` rose from 0% to **97.0%** instruction coverage and `ResumeOptimizationServiceImpl` from 0% to **97.6%**.
 
 ## Security & operations
 

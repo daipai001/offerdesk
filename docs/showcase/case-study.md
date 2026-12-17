@@ -41,7 +41,7 @@ OfferDesk splits the problem into a deterministic matching core, an optional AI 
 | AI gate (consent + budget + fallback) | Prevent surprise cost or external data sharing; keep features usable when AI is off | Some features degrade to rule-based output |
 | Separate user/admin JWT keys and sessions | Prevent mini-program tokens from reaching `/admin/**`; support instant session revocation | Two auth stacks |
 | Remove Swagger UI webjar, keep API-only Springdoc | Bundled DOMPurify triggered OWASP findings; production already disabled Springdoc | Developers use snapshots in `docs/contracts/` |
-| Mid-50s coverage with focus on risk | Tests on auth/MFA, deletion, backup, imports, admin reads/writes | Not a "high coverage" claim; huge job/resume services remain 0% |
+| Mid-60s coverage with focus on risk | Tests on auth/MFA, deletion, backup, imports, admin read/write, job lifecycle and resume optimization | Not a "high coverage" claim; some large application/match services remain lower coverage |
 | Spring Boot 3.5 + explicit OSV exceptions | Three Spring 6.2 advisories only fix in Spring 7/Boot 4; a rushed major migration is risky | Exceptions are time-boxed (expire 2027-03-31) and tracked |
 
 ## Delivery & operations
@@ -55,14 +55,14 @@ OfferDesk splits the problem into a deterministic matching core, an optional AI 
 
 See [`metrics.md`](metrics.md) for test counts, coverage, security posture, and deployment facts. Headline numbers as of 2026-12-17:
 
-- **396 backend tests** (1 Testcontainers skipped locally), **16 admin-web tests**
-- **55.9% instruction / 55.2% line / 43.1% branch** coverage
+- **426 backend tests** (1 Testcontainers skipped locally), **16 admin-web tests**
+- **63.9% instruction / 62.8% line / 49.8% branch** coverage
 - `Security` workflow passing with OSV-Scanner v2.8.0 + npm audit
 
 ## What I would do next
 
 1. Migrate to Spring Boot 4 / Spring Framework 7 and remove the temporary OSV exceptions.
-2. Raise coverage on `JobServiceImpl` and `ResumeOptimizationServiceImpl`; add real MySQL/Redis integration tests for critical flows.
+2. Raise coverage on the next tier (`ApplicationServiceImpl`, `MatchServiceImpl`, `ResumeServiceImpl`); add real MySQL/Redis integration tests for critical flows.
 3. Collect feedback from a small cohort of real job seekers; measure parse accuracy, report usefulness, and task completion before making any growth claims.
 4. Add a small sanitized demo environment with a seeded synthetic account and scheduled reset.
 
