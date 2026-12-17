@@ -1,0 +1,17 @@
+# OSV-Scanner exceptions for the backend Maven dependencies.
+# Every entry must include a reason and an expiry date; revisit before it expires.
+
+[[IgnoredVulns]]
+id = "GHSA-j9f9-w8pj-32f8"
+effectiveUntil = 2027-03-31
+reason = "Spring Framework 6.2.19 is the latest 6.2.x release and fixed only in 7.0.9 (Spring Boot 4 migration). OfferDesk is a JSON REST API and does not expose server-side view rendering or SSE endpoints."
+
+[[IgnoredVulns]]
+id = "GHSA-pc63-qcmh-9cmg"
+effectiveUntil = 2027-03-31
+reason = "Spring Framework 6.2.19 is the latest 6.2.x release and fixed only in 7.0.9 (Spring Boot 4 migration). OfferDesk does not use XsltView or server-side view rendering."
+
+[[IgnoredVulns]]
+id = "GHSA-549f-4rpc-3rw9"
+effectiveUntil = 2027-03-31
+reason = "Spring Framework 6.2.19 is the latest 6.2.x release and fixed only in 7.0.9 (Spring Boot 4 migration). OfferDesk returns JSON error envelopes and does not render server-side views."
