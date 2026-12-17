@@ -35,7 +35,12 @@
   4. `spring.jackson` 配置块改为 `spring.jackson2`（`SNAKE_CASE`、`non_null`、`UTC` 行为已通过测试验证）；
   5. 新增 `JacksonBoot4SmokeTest` 守卫：验证 Jackson 2 ObjectMapper 可注入、MVC 选择 Jackson 2 转换器配置、输出符合 `spring.jackson2` 的 snake_case / non_null 设置。
 
-### 3. 代码改动
+### 3. Boot 4 Starter 模块化补齐
+
+- Boot 4 将 `RestClient.Builder` 自动配置拆出 web starter；`WeChatClient` 构造注入 `RestClient.Builder` 在完整 Compose 冒烟中暴露启动失败。
+- 显式引入 `org.springframework.boot:spring-boot-restclient`（不引入 Jackson 3 starter）。
+
+### 4. 代码改动
 
 **无需修改任何 Java 业务代码**。全部 426 个既有测试在 Boot 4 下直接通过；新增 1 个 Jackson 兼容性守卫测试。
 
@@ -48,6 +53,7 @@
 | OSV 依赖扫描（按 `mvn dependency:list` 150 个 runtime 包查询 OSV API） | **0 个受影响包**，无需任何例外 |
 | Jackson 行为守卫 | 通过（`{"first_name":"a"}`，null 字段省略） |
 | 编译 | 通过，零业务代码改动 |
+| Compose 全链路冒烟 | 补充 `spring-boot-restclient` 后通过（见 CI `Docker image build` job） |
 
 ## 合并前仍需要做的事
 
