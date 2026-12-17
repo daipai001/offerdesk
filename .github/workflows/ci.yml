@@ -126,7 +126,11 @@ jobs:
         run: |
           cp .env.docker.example .env
           sed -i 's/__MYSQL_ROOT_PASSWORD__/rootpass/; s/__DB_PASSWORD__/dbpass/; s/__JWT_SECRET__/0123456789abcdef0123456789abcdef0123456789abcdef/; s/__ADMIN_JWT_SECRET__/abcdef0123456789abcdef0123456789abcdef0123456789/' .env
-          docker compose up -d --build
+          if ! docker compose up -d --build; then
+            docker compose ps
+            docker compose logs --tail=200 backend
+            exit 1
+          fi
       - name: Wait for backend and admin
         run: |
           ok=0
