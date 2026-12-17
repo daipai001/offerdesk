@@ -34,7 +34,7 @@ OfferDesk is a production-deployed job-search workspace. It covers the full loop
 - **Backend:** Spring Boot 3, Java 21, MyBatis, MySQL 8, Redis
 - **AI:** DeepSeek-compatible chat API, consent gate, budget/usage accounting, rule fallback
 - **Delivery:** Docker Compose, GitHub Actions CI/CD, versioned SQL migrations, daily encrypted backups
-- **Quality:** 304 backend tests, user/admin API regression suites, admin UI walkthrough, 45% line coverage (JaCoCo report in CI)
+- **Quality:** 396 backend tests, user/admin API regression suites, admin UI walkthrough, 55% line coverage (JaCoCo report in CI)
 - **Data rights:** scoped export, deletion cooling period, self-cancel, AI consent
 
 Quick start:
@@ -45,6 +45,20 @@ docker compose up -d --build
 ```
 
 See [`docs/architecture.md`](docs/architecture.md) and [`docs/deployment.md`](docs/deployment.md) for details. Licensed under the [MIT License](LICENSE).
+
+### Showcase
+
+- [Case study](docs/showcase/case-study.md) — problem framing, key engineering decisions, trade-offs, and next steps.
+- [Measured metrics](docs/showcase/metrics.md) — tests, coverage, security posture, backup/ops facts, and honest limitations.
+- [Public showcase plan](docs/showcase/README.md) — redaction rules, demo-data guidance, and publishing checklist.
+
+<p>
+  <img src="docs/showcase/assets/offerdesk-today.png" width="240" alt="Today tasks" />
+  <img src="docs/showcase/assets/offerdesk-jobs.png" width="240" alt="Job library" />
+  <img src="docs/showcase/assets/offerdesk-match-report.png" width="240" alt="Match report" />
+</p>
+
+> Screenshots come from the synthetic prototype dataset in `docs/prototype/png-app/`; no production user data is included. Public demo access is on request.
 
 ---
 
@@ -405,7 +419,7 @@ npm run test:integration   # miniprogram-automator + node:test
 GitHub Actions 已配置：
 
 - `.github/workflows/ci.yml`：后端测试与打包、管理端测试/生产依赖审计/构建、数据库初始化冒烟、Docker 镜像构建、小程序 JS 语法检查；自托管 runner 可用时还会跑真实小程序回归；
-- `.github/workflows/security.yml`：每周 OWASP 依赖扫描与 npm 生产依赖审计；`.github/dependabot.yml` 每周检查 Maven/npm/Actions 更新；
+- `.github/workflows/security.yml`：每周 OSV-Scanner（Maven 依赖）与 npm 生产依赖审计；`.github/dependabot.yml` 每周检查 Maven/npm/Actions 更新；
 - `.github/workflows/cd.yml`：在测试通过后打包 release，通过 SSH 部署到生产服务器，自动执行未应用的数据库迁移、切换 release 软链、重启后端、reload Nginx，并支持健康检查和失败回滚。
 
 生产部署前请按 [`docs/deployment.md`](docs/deployment.md) 配置 GitHub Secrets / Variables（`DEPLOY_ENABLED`、`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、目录与服务名等）以及服务器的 systemd / Nginx 模板。
