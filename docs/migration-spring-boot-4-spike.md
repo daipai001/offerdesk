@@ -55,7 +55,7 @@
 | Jackson 行为守卫 | 通过（`{"first_name":"a"}`，null 字段省略） |
 | 编译 | 通过，零业务代码改动 |
 | GitHub Actions CI（spike 修复后 & 合并后 `4427dd4`） | **success**：backend tests、admin build、db-init smoke、Docker image build、完整 Compose 栈健康检查全部通过 |
-| 合并后 main 全量验证（2026-12-17） | **通过**：521 测试（0 失败，本地 3 个 Testcontainers 跳过）；JaCoCo **70.0% instruction / 68.3% line / 56.6% branch** |
+| 合并后 main 全量验证（2026-12-17） | **通过**：522 测试（0 失败，本地 4 个 Testcontainers 跳过）；JaCoCo **70.0% instruction / 68.3% line / 56.6% branch** |
 | 合并后 CI（`4427dd4`） | **success**（run `50023225403`；CD run `50023225623` 的 Deploy production 按 `ENABLEDEPLOY` 配置跳过） |
 
 ## 合并后状态与后续可选事项
@@ -63,8 +63,8 @@
 1. **已合并**：`spike/spring-boot-4` 通过 merge commit `4427dd4` 合入 main；staging Compose 冒烟与 CI 均通过。
 2. **Jackson 3 策略**：短期保留 Jackson 2 作为 MVC/业务 ObjectMapper；长期可评估将业务代码迁移到 Jackson 3（`tools.jackson`）并移除 `spring-boot-jackson2` 与双 Jackson，那将是独立重构。
 3. **版本选择**：当前选择 Boot 4.0.10（同一 4.0 线最新补丁，改动面最小）；如后续升级 Boot 4.1.x，需重新核对 BOM、OpenTelemetry、springdoc 3.3.0 与测试。
-4. **Actuator / 配置兼容**：CI 完整 Compose 冒烟已覆盖真实启动与 `/api/v1/health/ready`；仍可补充 `@SpringBootTest` 级上下文测试覆盖 health/info 端点与生产 profile 配置。
-5. **安全扫描**：3 个 OSV 例外已删除，`backend/osv-scanner.toml` 不再存在；依赖扫描无需豁免。
+4. **Actuator / 配置兼容**：CI 完整 Compose 冒烟已覆盖真实启动与 `/api/v1/health/ready`；新增 `OfferDeskApplicationContextIntegrationTest` 在真实 MySQL/Redis 上启动完整 Spring Boot 4 上下文，守卫生产安全默认值（mock-login/captcha debug/springdoc 关闭）、Jackson 2 配置与 readiness。
+5. **安全扫描**：3 个 OSV 例外已删除，`backend/osv-scanner.toml` 不再存在；手动触发 Security 工作流（OSV + npm audit）通过，无需豁免。
 
 ## 结论
 

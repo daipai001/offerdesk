@@ -34,7 +34,7 @@ OfferDesk is a production-deployed job-search workspace. It covers the full loop
 - **Backend:** Spring Boot 4.0.10 (Spring Framework 7.0.11), Java 21, MyBatis, MySQL 8, Redis
 - **AI:** DeepSeek-compatible chat API, consent gate, budget/usage accounting, rule fallback
 - **Delivery:** Docker Compose, GitHub Actions CI/CD, versioned SQL migrations, daily encrypted backups
-- **Quality:** 521 backend tests (including real MySQL/Redis Testcontainers integration tests), user/admin API regression suites, admin UI walkthrough, 70.0% instruction / 68.3% line coverage (JaCoCo report in CI)
+- **Quality:** 522 backend tests (including real MySQL/Redis Testcontainers integration tests and full Spring Boot 4 context smoke), user/admin API regression suites, admin UI walkthrough, 70.0% instruction / 68.3% line coverage (JaCoCo report in CI)
 - **Data rights:** scoped export, deletion cooling period, self-cancel, AI consent
 
 Quick start:

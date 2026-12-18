@@ -55,7 +55,7 @@ OfferDesk splits the problem into a deterministic matching core, an optional AI 
 
 See [`metrics.md`](metrics.md) for test counts, coverage, security posture, and deployment facts. Headline numbers as of 2026-12-17:
 
-- **521 backend tests** (0 failures; 3 real MySQL/Redis Testcontainers tests run in CI and skip locally without Docker), **16 admin-web tests**
+- **522 backend tests** (0 failures; 4 real MySQL/Redis Testcontainers tests including full Spring Boot 4 context smoke run in CI and skip locally without Docker), **16 admin-web tests**
 - **70.0% instruction / 68.3% line / 56.6% branch** coverage
 - `ApplicationServiceImpl` 98.3%, `MatchServiceImpl` 96.4%, `ResumeServiceImpl` 97.5% instruction coverage
 - `Security` workflow passing with OSV-Scanner v2.8.0 + npm audit; 0 affected runtime packages without exceptions

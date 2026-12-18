@@ -20,13 +20,13 @@ Measured with `mvn -B verify` in `backend/` (JaCoCo report in `target/site/jacoc
 
 | Metric | Value |
 |---|---:|
-| Backend tests | **521** passing (0 failures; 3 real MySQL/Redis Testcontainers tests skip locally when Docker is unavailable and run in GitHub Actions CI) |
+| Backend tests | **522** passing (0 failures; 4 real MySQL/Redis Testcontainers tests skip locally when Docker is unavailable and run in GitHub Actions CI) |
 | Admin-web tests | **16** passing (Vitest) |
 | Backend instruction coverage | **70.0%** |
 | Backend line coverage | **68.3%** |
 | Backend branch coverage | **56.6%** |
 
-Interpretation: coverage is now ~70% instruction / ~68% line with deliberate tests on high-risk service flows (auth/MFA, account deletion, permissions, AI gates, backup/offsite backup, import parsing, admin read/write paths, job lifecycle, resume optimization, application state machine, match gates/scoring, and resume/version lifecycle). The latest round lifted the three previously weak large services: `ApplicationServiceImpl` **98.3%**, `MatchServiceImpl` **96.4%**, `ResumeServiceImpl` **97.5%** instruction coverage, and added real MySQL 8.4 + Redis 7 Testcontainers integration tests. Remaining gaps are concentrated in smaller helper/client branches rather than the large application/match/resume services.
+Interpretation: coverage is now ~70% instruction / ~68% line with deliberate tests on high-risk service flows (auth/MFA, account deletion, permissions, AI gates, backup/offsite backup, import parsing, admin read/write paths, job lifecycle, resume optimization, application state machine, match gates/scoring, and resume/version lifecycle). The latest round lifted the three previously weak large services: `ApplicationServiceImpl` **98.3%**, `MatchServiceImpl` **96.4%**, `ResumeServiceImpl` **97.5%** instruction coverage, and added real MySQL 8.4 + Redis 7 Testcontainers integration tests, including a full `@SpringBootTest` context smoke covering Boot 4 production defaults, health/readiness and Jackson 2 configuration. Remaining gaps are concentrated in smaller helper/client branches rather than the large application/match/resume services.
 
 Coverage history in this repo: 41.2% → 45.1% → 55.9% → 63.9% → **70.0%** instruction coverage across the 2026-12 hardening rounds. In the previous round, `JobServiceImpl` rose from 0% to **97.0%** instruction coverage and `ResumeOptimizationServiceImpl` from 0% to **97.6%**.
 
@@ -49,6 +49,6 @@ Coverage history in this repo: 41.2% → 45.1% → 55.9% → 63.9% → **70.0%**
 - No real-user growth, retention, or revenue metrics are claimed; the project has not been validated with a large user cohort.
 - OfferDesk is a modular monolith, not microservices; this is an intentional trade-off for a solo-maintained deployment.
 - Business code remains on Jackson 2 while Boot 4/springdoc bring Jackson 3 transitively; migrating business code to Jackson 3 is deferred as a separate refactor.
-- Real MySQL/Redis integration tests require Docker and run in GitHub Actions; local runs without Docker skip the three Testcontainers tests.
+- Real MySQL/Redis integration tests require Docker and run in GitHub Actions; local runs without Docker skip the four Testcontainers tests.
 - Real WeChat mini-program regression runs only when a self-hosted runner is available; CI otherwise runs syntax checks and Playwright/browser tests where applicable.
 - Screenshots in `docs/showcase/assets/` are generated from the synthetic prototype dataset (`docs/prototype/png-app/`), not production accounts.
