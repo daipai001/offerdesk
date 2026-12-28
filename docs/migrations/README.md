@@ -23,7 +23,7 @@
   `backend/scripts/migrate.ps1 -Baseline`
   该命令只登记现有迁移，不重复执行 SQL。
 - 备份文件已移到 `docs/backups/`，不会被迁移脚本执行。
-- 历史增量 `schema-v1.10` ~ `schema-v1.15` 已归档到 `docs/archive/schema/`，仅用于对照，不要重复执行。
+- 历史增量 `schema-v1.10` ~ `schema-v1.15` 已由当前迁移链取代，不再单独保留；如需追溯请查看 Git 历史，不要重复执行。
 - 多简历相关增量按顺序执行：
   1. `2026-10-27-multi-resume.sql`：新增 `resumes`，能力条目和版本挂到 `resume_id`
   2. `2026-10-27-multi-resume-purge.sql`：注销清理补充 `resumes`

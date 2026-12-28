@@ -47,36 +47,23 @@ node docs/tools/import-career-corpus.js --file ./jds.jsonl --user-id $env:CORPUS
 docs/tools/export-api-contract.ps1
 
 # 2. 导出 Word 正文做对照
-docs/tools/extract-docx-text.ps1 -Path docs/OfferDesk-接口文档-v1.9.2.docx -Out $env:TEMP/api.txt
+docs/tools/extract-docx-text.ps1 -Path docs/OfferDesk-接口文档-v1.9.7.docx -Out $env:TEMP/api.txt
 
-# 3. 由契约 JSON 生成接口文档（用户端 + 管理端；模板用当前手册，保留标题样式与页眉页脚）
-java -jar target/docx-patcher-1.0.0-shaded.jar new-api-doc ../../docs/contracts/openapi-user.json  ../../OfferDesk-操作手册-v1.19.docx ../../OfferDesk-接口文档-v1.9.7.docx out.log
-java -jar target/docx-patcher-1.0.0-shaded.jar new-api-doc ../../docs/contracts/openapi-admin.json ../../OfferDesk-操作手册-v1.19.docx ../../OfferDesk-管理端接口文档-v1.10.docx out.log
-
-# 4. 修订 Word 文档（生成新版本文件，原文件不动）
+# 3. 由契约 JSON 生成接口文档（模板用当前手册，保留标题样式与页眉页脚）
+#    以下 java 命令在 docs/tools/docx-patcher 目录执行
 cd docs/tools/docx-patcher
 mvn -q -DskipTests package
-java -jar target/docx-patcher-1.0.0.jar fix-api ../../OfferDesk-接口文档-v1.9.2.docx ../../OfferDesk-接口文档-v1.9.3.docx
-java -jar target/docx-patcher-1.0.0.jar fix-db  ../../OfferDesk-数据库设计文档-v1.10.docx ../../OfferDesk-数据库设计文档-v1.11.docx
-java -jar target/docx-patcher-1.0.0.jar fix-prd ../../OfferDesk-需求文档-v0.3.12.docx ../../OfferDesk-需求文档-v0.3.13.docx
+java -jar target/docx-patcher-1.0.0-shaded.jar new-api-doc ../../docs/contracts/openapi-user.json ../../docs/OfferDesk-操作手册-v1.19.docx ../../docs/OfferDesk-接口文档-v1.9.7.docx out.log
+java -jar target/docx-patcher-1.0.0-shaded.jar new-api-doc ../../docs/contracts/openapi-admin.json ../../docs/OfferDesk-操作手册-v1.19.docx ../../docs/OfferDesk-管理端接口文档-v1.10.docx out.log
 
-# 5. 合并两份文档（含图片重导入）并按当前实现更新操作手册
-java -jar target/docx-patcher-1.0.0.jar merge ../../OfferDesk-原型操作手册-v1.0.docx ../../OfferDesk-后台操作手册-v1.0.docx merged.docx "第二部分 · 运营管理后台操作手册"
-java -jar target/docx-patcher-1.0.0.jar fix-manual merged.docx ../../OfferDesk-操作手册-v1.2.docx
+# 4. 重建操作手册（输出到新文件，原文件不动；小程序部分需先在微信开发者工具中开启服务端口并完成截图）
+java -jar target/docx-patcher-1.0.0-shaded.jar rebuild-manual ../../docs/tools/manual-src/miniprogram-manual.txt ../../docs/OfferDesk-操作手册-v1.19.docx ../../docs/prototype/png-app $env:TEMP/OfferDesk-操作手册-next.docx out.log
+java -jar target/docx-patcher-1.0.0-shaded.jar rebuild-admin ../../docs/tools/manual-src/admin-manual.txt ../../docs/OfferDesk-操作手册-v1.19.docx ../../docs/tools/admin-shots $env:TEMP/OfferDesk-操作手册-next.docx out.log
 
-# 6. 重建操作手册的小程序部分（实机截图 + 新文案），后台部分原样保留
-#    先在微信开发者工具里开启服务端口，跑一遍截图；再重建 Word
-node docs/tools/miniprogram-shots/seed-data.js
-powershell -File docs/tools/miniprogram-shots/capture.ps1
-java -jar target/docx-patcher-1.0.0.jar rebuild-manual ../../docs/tools/manual-src/miniprogram-manual.txt ../../OfferDesk-操作手册-v1.3.docx ../../docs/prototype/png-app ../../OfferDesk-操作手册-v1.4.docx out.log
-
-# 7. 重建操作手册的运营后台部分（真实后台截图 + 新文案），小程序部分原样保留
-java -jar target/docx-patcher-1.0.0-shaded.jar rebuild-admin ../../docs/tools/manual-src/admin-manual.txt ../../OfferDesk-操作手册-v1.9.docx ../../docs/tools/admin-shots ../../OfferDesk-操作手册-v1.10.docx out.log
-
-# 8. 只读定位：确认段落 / 表格位置后再改（最后一个参数是日志文件，避免控制台中文乱码）
-java -jar target/docx-patcher-1.0.0.jar inspect ../../OfferDesk-数据库设计文档-v1.10.docx "索引与约束" out.log
-java -jar target/docx-patcher-1.0.0.jar table   ../../OfferDesk-数据库设计文档-v1.10.docx 0 0 31 out.log
-java -jar target/docx-patcher-1.0.0.jar info    ../../OfferDesk-操作手册-v1.3.docx out.log
+# 5. 只读定位：确认段落 / 表格位置后再改（最后一个参数是日志文件，避免控制台中文乱码）
+java -jar target/docx-patcher-1.0.0.jar inspect ../../docs/OfferDesk-数据库设计文档-v1.12.docx "索引与约束" out.log
+java -jar target/docx-patcher-1.0.0.jar table   ../../docs/OfferDesk-数据库设计文档-v1.12.docx 0 0 31 out.log
+java -jar target/docx-patcher-1.0.0.jar info    ../../docs/OfferDesk-操作手册-v1.19.docx out.log
 ```
 
 > 传给 `java` 的路径不要含中文：控制台代码页不是 936 时，Java 收不到参数（报 `Unable to access jarfile`）。
@@ -91,5 +78,5 @@ java -jar target/docx-patcher-1.0.0.jar info    ../../OfferDesk-操作手册-v1.
 - 内容源里表格单元格不能包含半角竖线 `|`（它是指令分隔符），需要竖线时用全角 `｜`。
 - 接口文档改为**由契约自动生成**：`docs/contracts/openapi-*.json` → `new-api-doc` → `OfferDesk-接口文档-v1.9.7.docx`（用户端）与 `OfferDesk-管理端接口文档-v1.10.docx`（管理端）。`fix-api` 只用于历史版本（v1.8 → v1.9.1 → v1.9.2 → v1.9.3）的定点修补，不再手改接口文档正文。生成的文档会在正文注明契约文件名，因此跑命令时契约要放在名为 `openapi-admin.json` / `openapi-user.json` 的位置。
 - 生成接口文档时以当前手册 docx 作模板：只清空正文，保留页面设置、页眉页脚与 Heading 样式；模板里的图片会被当作孤儿图片清理。
-- 历史契约（`docs/archive/openapi-user-v1.8.3.yaml`）只用于对照，不再维护。
+- 当前契约以 `docs/contracts/openapi-*.json` 为准，历史版本不再保留。
 - 文档修订统一用 `docx-patcher`（Java），不再引入 Python 依赖；历史上的一次性脚本已移除，需要时从 git 历史里取。

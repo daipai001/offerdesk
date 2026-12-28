@@ -14,10 +14,9 @@
 管理端契约（OpenAPI 1.9.1，数据库 v1.9；用户端 OpenAPI 1.8.3 按本次 application_channel 增量同步）：
 
 - 数据库迁移：`../schema-v1.9-admin.sql`
-- 管理端 OpenAPI：`../openapi-admin-v1.9.yaml`
-- 用户端 `schema-v1.8.sql` + `2026-10-24-application-channel.sql` 增量 / `openapi-user-v1.8.3.yaml`
-- PRD v0.3.10 与 Word 接口文档 v1.9.1 已补“运营管理端”章节
-- 旧版 PRD v0.3.8 / 接口文档 v1.8 保留作历史；当前契约以新版本为准
+- 当前管理端契约：`../contracts/openapi-admin.md` / `.json`（`../planned/openapi-admin-v1.9.yaml` 为设计快照）
+- 当前用户端契约：`../contracts/openapi-user.md` / `.json`
+- 原型为历史设计参考，当前实现以契约和最新 Word 文档为准
 
 ## 用户端 PC 版（web.html）
 
@@ -57,7 +56,7 @@
 node docs/prototype/build-pages.js
 ```
 
-构建会同时检查 42 张图片、42 个页面和全部跳转目标，发现缺图、缺页或死链时直接报错。`clickable-demo-v0.html` 是早期仅覆盖主流程的旧版交互演示，完整可操作流程请使用 `app.html`。
+构建会同时检查 42 张图片、42 个页面和全部跳转目标，发现缺图、缺页或死链时直接报错。完整可操作流程请使用 `app.html`。
 
 ## 本次补全
 

@@ -33,8 +33,8 @@ powershell -File docs/tools/export-api-contract.ps1 -BaseUrl http://127.0.0.1:80
 ```powershell
 java -jar docs/tools/docx-patcher/target/docx-patcher-1.0.0-shaded.jar `
   new-api-doc docs/contracts/openapi-user.json `
-  docs/archive/legacy-docs/OfferDesk-接口文档-v1.9.5.docx `
-  docs/OfferDesk-接口文档-v1.9.6.docx `
+  docs/OfferDesk-操作手册-v1.19.docx `
+  docs/OfferDesk-接口文档-v1.9.7.docx `
   $env:TEMP/api-doc.log
 ```
 
@@ -59,4 +59,4 @@ java -jar docs/tools/docx-patcher/target/docx-patcher-1.0.0-shaded.jar `
 
 ## 旧版本
 
-旧的 Word 版本已移动到 `docs/archive/legacy-docs/`，仅用于对照，不要作为当前交付物。`docs/archive/schema/` 中旧 schema 同理。
+当前只保留上表列出的最新版本；历史 Word、旧 schema 和旧 OpenAPI 已清理，如需追溯请查看 Git 历史。

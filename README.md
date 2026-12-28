@@ -472,4 +472,4 @@ MFA（TOTP 动态码，不接短信网关）已前后端完整接入，入口在
 AI 成本：所有文本/视觉模型调用都经统一闸门检查全局开关、用户授权和每日预算；
 token 用量与费用写入 `analyzer_logs`，达到每日预算后自动模式回退规则、显式 LLM 返回预算不足。
 
-`docs/archive/` 中的旧 OpenAPI 仅用于历史对照。
+旧的 Word 文档、旧 schema 和旧 OpenAPI 已清理；当前契约以 `docs/contracts/` 为准。
